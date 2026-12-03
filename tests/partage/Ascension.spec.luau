@@ -67,6 +67,35 @@ return function()
 			expect(Ascension.estClassable(tentative({ debut = false }))).to.equal(false)
 		end)
 
+		it(
+			"au sommet (chrono arrêté), l'état affiché reste classable, mais rien ne se classe une seconde fois",
+			function()
+				expect(Ascension.classableAffiche(tentative())).to.equal(true)
+				expect(Ascension.classableAffiche(tentative({ debut = false }))).to.equal(true)
+				expect(Ascension.estClassable(tentative({ debut = false }))).to.equal(false)
+			end
+		)
+
+		it("l'état affiché n'est pas classable après une alerte (vol compris), ni hors tentative", function()
+			expect(Ascension.classableAffiche(tentative({ alertes = 1 }))).to.equal(false)
+			expect(Ascension.classableAffiche(tentative({ alertes = 1, debut = false }))).to.equal(false)
+			expect(Ascension.classableAffiche(nil)).to.equal(false)
+		end)
+
+		it("un record de temps est un temps classable plus court ; la première montée classable en est un", function()
+			expect(Ascension.estRecordTemps(0, 60, true, 15)).to.equal(true) -- comme le premier temps à Sup de Vinci
+			expect(Ascension.estRecordTemps(60, 59, true, 15)).to.equal(true)
+			expect(Ascension.estRecordTemps(60, 60, true, 15)).to.equal(false)
+			expect(Ascension.estRecordTemps(60, 75, true, 15)).to.equal(false)
+		end)
+
+		it("jamais de record de temps non classable (alerte, vol) ou plus court que possible", function()
+			expect(Ascension.estRecordTemps(0, 60, false, 15)).to.equal(false)
+			expect(Ascension.estRecordTemps(60, 30, false, 15)).to.equal(false)
+			expect(Ascension.estRecordTemps(60, 14.9, true, 15)).to.equal(false)
+			expect(Ascension.estRecordTemps(60, 15, true, 15)).to.equal(true)
+		end)
+
 		it("un record de hauteur est une hauteur plus grande que l'ancienne", function()
 			expect(Ascension.estRecordHauteur(0, 42)).to.equal(true)
 			expect(Ascension.estRecordHauteur(42, 80)).to.equal(true)
@@ -146,6 +175,26 @@ return function()
 			expect(Ascension.versStudsEntiers(182.4)).to.equal(182)
 			expect(Ascension.versStudsEntiers(182.6)).to.equal(183)
 			expect(Ascension.versStudsEntiers(-5)).to.equal(0)
+		end)
+	end)
+
+	describe("les classements de la tour dépendent de la version de tour", function()
+		it("la version 1 donne exactement les noms actuels (rien ne repart à vide à la livraison)", function()
+			local noms = Ascension.nomsClassementsTour(1)
+			expect(noms.hauteur).to.equal("HauteurAscension_v1")
+			expect(noms.temps).to.equal("TempsAscension_v1")
+		end)
+
+		it("la version 2 ouvre des classements neufs", function()
+			local noms = Ascension.nomsClassementsTour(2)
+			expect(noms.hauteur).to.equal("HauteurAscension_v2")
+			expect(noms.temps).to.equal("TempsAscension_v2")
+		end)
+
+		it("le réglage du jeu est un entier à partir de 1", function()
+			local Reglages = require(ReplicatedStorage.Partage.Reglages)
+			expect(type(Reglages.VERSION_TOUR)).to.equal("number")
+			expect(Reglages.VERSION_TOUR >= 1 and Reglages.VERSION_TOUR % 1 == 0).to.equal(true)
 		end)
 	end)
 end

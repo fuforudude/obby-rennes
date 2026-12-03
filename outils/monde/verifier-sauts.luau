@@ -1,6 +1,8 @@
 -- Usage : lune run outils/monde/verifier-sauts.luau [fichier.rbxm] (défaut monde/Parcours.rbxm ; après lune run outils/monde/generer.luau).
--- Vérifie le tracé : depuis le départ, peut-on atteindre chaque checkpoint en sautant de plateforme en plateforme ?
--- Saut possible si : montée <= 4,5 ; vide horizontal (entre bords) <= 6,5 (+ 1 par tranche de 4 de descente, max 9).
+-- Vérifie le tracé : depuis le départ, peut-on atteindre chaque checkpoint en sautant de plateforme en plateforme, sans
+-- qu'un solide barre le saut (couloirs.luau) ?
+-- Saut possible si : montée <= 4,5 ; vide horizontal (entre bords) <= 6,5 (+ 1 par tranche de 4 de descente, au plus 2,5) ;
+-- ces valeurs sont les CONTROLE_* de src/partage/Reglages.luau, lues au lancement.
 --
 -- Les capacités de déplacement (spec 2026-11-18) changent ces limites, mais seulement là où elles sont déjà
 -- débloquées : une pièce taguée « DeblocageCapacite » porte l'attribut « Capacite » (« course », « doubleSaut » ou
@@ -23,21 +25,30 @@ local roblox = require("@lune/roblox")
 -- Physique réelle du moteur (outils/monde/physique.luau) : elle ne sert qu'à la preuve de stricte nécessité des
 -- portes, plus bas. Le modèle prudent ci-dessous reste la règle pour tout le reste.
 local Physique = require("./physique")
+local Formes = require("./formes")
+local Couloirs = require("./couloirs")
 
 local modele = roblox.deserializeModel(fs.readFile(process.args[1] or "monde/Parcours.rbxm"))[1]
 
 -- Limites de saut du personnage par défaut (WalkSpeed 16, JumpPower 50) et ce que chaque capacité y ajoute.
 -- Le temps en l'air ne dépend pas de la vitesse : courir allonge la portée horizontale du même facteur que la
 -- vitesse. Le double saut, lui, sert à monter (la spec ne lui promet pas de portée en plus).
-local MONTEE = 4.5 -- montée franchissable d'un saut debout
-local VIDE = 6.5 -- vide franchissable à plat, à l'arrêt
-local BONUS_DESCENTE = 2.5 -- au plus ; 1 stud de vide en plus par tranche de 4 studs de descente
-local COURSE_FACTEUR = 1.5 -- course : vitesse ×1,5, donc vide ×1,5 (9,75)
-local DOUBLE_SAUT_MONTEE = 9 -- double saut : montée totale des deux sauts
-local DASH_VIDE = 8 -- dash : studs de vide en plus (borne basse de la fourchette 8 à 12 de la spec)
+-- Valeurs lues dans src/partage/Reglages.luau (bloc CONTROLE_*), jamais recopiées ici.
+local Reglages = Physique.Reglages
+local MONTEE = Reglages.CONTROLE_MONTEE -- montée franchissable d'un saut debout
+local VIDE = Reglages.CONTROLE_VIDE -- vide franchissable à plat, à l'arrêt
+local BONUS_DESCENTE = Reglages.CONTROLE_BONUS_DESCENTE -- au plus ; 1 stud par CONTROLE_DESCENTE_PAS descendus
+local DESCENTE_PAS = Reglages.CONTROLE_DESCENTE_PAS
+local COURSE_FACTEUR = Reglages.COURSE_FACTEUR -- course : vitesse × COURSE_FACTEUR, donc vide × COURSE_FACTEUR
+local DOUBLE_SAUT_MONTEE = Reglages.CONTROLE_MONTEE_DOUBLE -- double saut : montée totale des deux sauts
+local DASH_VIDE = Reglages.CONTROLE_DASH_VIDE -- dash : studs de vide en plus
+local HAUTEUR_LIBRE = Reglages.CONTROLE_HAUTEUR_LIBRE -- en dessous : plafond trop bas
 
-local CAPACITES = Physique.CAPACITES -- course = 1, doubleSaut = 2, dash = 4
-local ORDRE = { "course", "doubleSaut", "dash" }
+local CAPACITES = Physique.CAPACITES
+local ORDRE = Physique.ORDRE
+local TOUTES = Physique.TOUTES
+-- Un état (plateforme, capacités en main) se code en un seul nombre : plateforme × ETATS + capacités.
+local ETATS = TOUTES + 1
 
 type Plateforme = {
 	nom: string,
@@ -49,38 +60,69 @@ type Plateforme = {
 	bas: number?,
 	cp: number?,
 	donne: number?,
+	bord: boolean?, -- bord décoratif (garde-corps, pignon, décor des événements) : on peut s'y poser, on n'y passe pas
 }
 local plateformes: { Plateforme } = {}
 local solides = {}
 local mortels: { Plateforme } = {}
 local defauts = 0
 
-local function emprise(p, dx, dz)
-	local s, pos = p.Size, p.CFrame.Position
-	return pos.X - s.X / 2 + math.min(0, dx),
-		pos.X + s.X / 2 + math.max(0, dx),
-		pos.Z - s.Z / 2 + math.min(0, dz),
-		pos.Z + s.Z / 2 + math.max(0, dz)
+-- Demi-dimensions de la boîte alignée sur les axes (une pièce peut être tournée : rive, pignon).
+local function demis(p): (number, number, number)
+	local a, b, c =
+		p.CFrame.XVector * (p.Size.X / 2), p.CFrame.YVector * (p.Size.Y / 2), p.CFrame.ZVector * (p.Size.Z / 2)
+	return math.abs(a.X) + math.abs(b.X) + math.abs(c.X),
+		math.abs(a.Y) + math.abs(b.Y) + math.abs(c.Y),
+		math.abs(a.Z) + math.abs(b.Z) + math.abs(c.Z)
 end
 
+local function emprise(p, dx, dz)
+	local pos = p.CFrame.Position
+	local hx, _, hz = demis(p)
+	return pos.X - hx + math.min(0, dx),
+		pos.X + hx + math.max(0, dx),
+		pos.Z - hz + math.min(0, dz),
+		pos.Z + hz + math.max(0, dz)
+end
+
+local pieces = modele:GetDescendants()
+-- Le décor solide des événements (chaussée, voies, échafaudages) prolonge des plateformes du tuto : on peut s'y poser.
+if fs.isFile("monde/Evenements.rbxm") then
+	for _, d in roblox.deserializeModel(fs.readFile("monde/Evenements.rbxm"))[1]:GetDescendants() do
+		if d:IsA("BasePart") and d.CanCollide and d.CanQuery and not d:HasTag("Balancier") then
+			table.insert(pieces, d)
+		end
+	end
+end
+-- Tout ce qui peut barrer un saut (couloirs.luau) : les solides qui ne bougent pas, plateformes ou non.
+local obstacles = {}
 for _, d in modele:GetDescendants() do
+	if d:IsA("BasePart") and d.CanCollide and not (d:HasTag("Tournant") or d:HasTag("Mobile")) then
+		table.insert(obstacles, Formes.lire(d))
+	end
+end
+for _, d in pieces do
 	if not d:IsA("BasePart") then
 		continue
 	end
-	local estZone = d.Parent and d.Parent.Name:match("^%d_") ~= nil
-	if not estZone then
+	local estZone = d.Parent and d.Parent.Name:match("^%d+_") ~= nil
+	local duDecor = not d:IsDescendantOf(modele)
+	if duDecor then
+		table.insert(obstacles, Formes.lire(d))
+	elseif not estZone then
 		continue
 	end
 	if d:HasTag("Mortel") then
 		local x1, x2, z1, z2 = emprise(d, 0, 0)
+		local _, hy = demis(d)
 		table.insert(mortels, {
 			nom = d.Parent.Name .. "/" .. d.Name,
 			x1 = x1,
 			x2 = x2,
 			z1 = z1,
 			z2 = z2,
-			haut = d.CFrame.Position.Y + d.Size.Y / 2,
-			bas = d.CFrame.Position.Y - d.Size.Y / 2,
+			haut = d.CFrame.Position.Y + hy,
+			bas = d.CFrame.Position.Y - hy,
 		})
 	end
 	if d.CanCollide and not d:HasTag("Mortel") and d.Transparency < 1 then
@@ -94,7 +136,8 @@ for _, d in modele:GetDescendants() do
 			dx, dz = dep.X, dep.Z
 		end
 		local x1, x2, z1, z2 = emprise(d, dx, dz)
-		local haut = d.CFrame.Position.Y + d.Size.Y / 2
+		local _, hy = demis(d)
+		local haut = d.CFrame.Position.Y + hy
 		local n = d:GetAttribute("Numero")
 		local donne = 0
 		if d:HasTag("DeblocageCapacite") then
@@ -114,6 +157,8 @@ for _, d in modele:GetDescendants() do
 			haut = haut,
 			cp = n,
 			donne = donne,
+			-- Le chemin porte un contour (Parcours.luau) ou un checkpoint ; le reste n'en est que le bord.
+			bord = duDecor or not (d:HasTag("Checkpoint") or d:FindFirstChild("Contour")),
 		})
 	end
 end
@@ -148,8 +193,22 @@ local function sautPossible(a: Plateforme, b: Plateforme, capacites: number, ree
 	if montee > monteeMax then
 		return false
 	end
-	local bonus = if montee < 0 then math.min(BONUS_DESCENTE, -montee / 4) else 0
+	local bonus = if montee < 0 then math.min(BONUS_DESCENTE, -montee / DESCENTE_PAS) else 0
 	return vide(a, b) <= videMax + bonus
+end
+
+-- Un saut du modèle prudent doit aussi passer : au moins COULOIR_MIN de ses arcs se posent malgré les solides. Le
+-- parcours garde tous ses checkpoints jusqu'à 0,3 : la marge est d'un facteur trois. Retenu par paire et capacités.
+local COULOIR_MIN = 0.1
+local couloirs: { [number]: number } = {}
+local function couloir(i: number, j: number, capacites: number): number
+	local cle = (i * #plateformes + j) * ETATS + capacites
+	local part = couloirs[cle]
+	if not part then
+		part = Couloirs.partLibre(plateformes[i], plateformes[j], capacites, obstacles, COULOIR_MIN)
+		couloirs[cle] = part
+	end
+	return part
 end
 
 local depart
@@ -186,8 +245,10 @@ end
 -- des capacités que l'on refuse de donner : avec 0 on explore le parcours tel qu'il se joue, avec le masque d'une
 -- capacité on vérifie que son passage d'apprentissage barre bien la route. Rend, par plateforme atteinte, les
 -- capacités dont on y dispose, et par quelle plateforme on y est arrivé (pour afficher la route trouvée quand une
--- porte ne tient pas : c'est elle qu'il faut corriger).
-local function explorer(privee: number, reel: boolean?): ({ [number]: number }, { [number]: number })
+-- porte ne tient pas : c'est elle qu'il faut corriger). Les bords décoratifs ne comptent qu'en physique réelle : pour
+-- prouver qu'une porte tient, tout appui compte ; pour dire qu'un joueur passe, il lui faut le chemin. `degage` : on
+-- exige en plus un couloir dégagé (seulement pour dire que le parcours se fait, jamais pour prouver une porte).
+local function explorer(privee: number, reel: boolean?, degage: boolean?): ({ [number]: number }, { [number]: number })
 	local atteint: { [number]: number } = {}
 	local venant: { [number]: number } = {}
 	local file = {}
@@ -208,9 +269,19 @@ local function explorer(privee: number, reel: boolean?): ({ [number]: number }, 
 		local i = table.remove(file, 1)
 		local capacites = atteint[i]
 		for j, q in plateformes do
-			if sautPossible(plateformes[i], q, capacites, reel) then
-				pousser(j, capacites, i)
+			if (q.bord and not reel) or not sautPossible(plateformes[i], q, capacites, reel) then
+				continue
 			end
+			if degage then
+				local avec = bit32.bor(capacites, q.donne or 0)
+				if atteint[j] and bit32.band(avec, bit32.bnot(atteint[j])) == 0 then
+					continue -- déjà atteinte avec ces capacités : rien à rejouer
+				end
+				if couloir(i, j, capacites) < COULOIR_MIN then
+					continue
+				end
+			end
+			pousser(j, capacites, i)
 		end
 	end
 	return atteint, venant
@@ -228,15 +299,17 @@ local function inatteignables(atteint: { [number]: number }): { number }
 	return manquants
 end
 
-local atteint = explorer(0)
+local atteint = explorer(0, false, true)
 local manquants = inatteignables(atteint)
+-- Les portes se jugent sans les couloirs : un saut barré ne prouve pas qu'une capacité est nécessaire.
+local coupes = inatteignables(explorer(0))
 print(
 	`{#plateformes} plateformes, checkpoints inatteignables : {if #manquants == 0
 		then "aucun"
 		else table.concat(manquants, ", ")}`
 )
 for i, p in plateformes do
-	if not atteint[i] then
+	if not atteint[i] and not p.bord then
 		print("  inatteignable : " .. p.nom .. string.format(" (x %.0f, haut %.1f)", (p.x1 + p.x2) / 2, p.haut))
 	end
 end
@@ -298,19 +371,19 @@ local function exigences(c: number): (number, { string })
 		venant[k] = etape
 		table.insert(if gratuit then tete else queue, k)
 	end
-	local depuisDepart = depart * 8 + bit32.bor(acquises, plateformes[depart].donne or 0)
+	local depuisDepart = depart * ETATS + bit32.bor(acquises, plateformes[depart].donne or 0)
 	poser(depuisDepart, 0, nil, true)
 	while #tete > 0 or #queue > 0 do
 		local k = if #tete > 0 then table.remove(tete) else table.remove(queue, 1)
-		local caps = k % 8
-		local i = (k - caps) // 8
+		local caps = k % ETATS
+		local i = (k - caps) // ETATS
 		local c0 = cout[k]
 		for j, q in plateformes do
-			if j == i or not sautPossible(plateformes[i], q, caps) then
+			if j == i or q.bord or not sautPossible(plateformes[i], q, caps) then
 				continue
 			end
 			local exigeant = not sautPossible(plateformes[i], q, bit32.band(caps, bit32.bnot(c)))
-			local suivant = j * 8 + bit32.bor(caps, q.donne or 0)
+			local suivant = j * ETATS + bit32.bor(caps, q.donne or 0)
 			poser(
 				suivant,
 				c0 + (if exigeant then 1 else 0),
@@ -321,7 +394,7 @@ local function exigences(c: number): (number, { string })
 	end
 	local arrivee, coutArrivee = nil, math.huge
 	for k, c0 in cout do
-		if plateformes[(k - k % 8) // 8].cp == dernierCp and c0 < coutArrivee then
+		if plateformes[(k - k % ETATS) // ETATS].cp == dernierCp and c0 < coutArrivee then
 			arrivee, coutArrivee = k, c0
 		end
 	end
@@ -368,18 +441,18 @@ for _, nom in ORDRE do
 			posees[nom],
 			montee,
 			videMax,
-			#sans - #manquants,
+			#sans - #coupes,
 			table.concat(sans, ", ")
 		)
 	)
 	-- On ne juge les portes que sur un parcours entier : s'il est déjà coupé ailleurs, tout est inatteignable de
 	-- toute façon et l'écart ne veut plus rien dire.
-	if #manquants == 0 and #sans == 0 then
+	if #coupes == 0 and #sans == 0 then
 		print(`  DÉFAUT : le passage d'apprentissage de {nom} se franchit sans elle (porte sans effet)`)
 		defauts += 1
 	end
 	-- Une capacité ne doit pas servir qu'une fois : après sa dalle, le parcours doit l'exiger encore.
-	if #manquants == 0 then
+	if #coupes == 0 then
 		local combien, sauts = exigences(CAPACITES[nom])
 		print(`    {combien} saut(s) exigent {nom} sur la route la moins exigeante (minimum {MIN_EXIGENCES}) :`)
 		for _, n in sauts do
@@ -420,7 +493,7 @@ print(
 		Physique.MARGE_BORD
 	)
 )
-for caps = 0, 7 do
+for caps = 0, TOUTES do
 	print(
 		string.format(
 			"  plafond réel avec %-28s : vide %5.2f à plat, %5.2f en montant de 4, montée %.1f",
@@ -432,7 +505,7 @@ for caps = 0, 7 do
 	)
 end
 for _, nom in ORDRE do
-	if not posees[nom] or #manquants > 0 then
+	if not posees[nom] or #coupes > 0 then
 		continue
 	end
 	local atteintReel, venantReel = explorer(CAPACITES[nom], true)
@@ -482,10 +555,11 @@ local bas = 0
 for _, p in plateformes do
 	for _, s in solides do
 		local sx1, sx2, sz1, sz2 = emprise(s, 0, 0)
-		local dessous = s.CFrame.Position.Y - s.Size.Y / 2
+		local _, hy = demis(s)
+		local dessous = s.CFrame.Position.Y - hy
 		local chevauche = math.min(p.x2, sx2) - math.max(p.x1, sx1) > 0.5
 			and math.min(p.z2, sz2) - math.max(p.z1, sz1) > 0.5
-		if chevauche and dessous > p.haut + 0.01 and dessous < p.haut + 5.5 then
+		if chevauche and dessous > p.haut + 0.01 and dessous < p.haut + HAUTEUR_LIBRE then
 			bas += 1
 			print(
 				string.format(

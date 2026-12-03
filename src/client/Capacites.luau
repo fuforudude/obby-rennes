@@ -36,6 +36,7 @@ local Effets = require(script.Parent.EffetsVisuels)
 local RegleEffets = require(ReplicatedStorage.Partage.EffetsCapacites)
 local Reglages = require(ReplicatedStorage.Partage.Reglages)
 local Remotes = require(ReplicatedStorage.Partage.Remotes)
+local Sons = require(script.Parent.Sons)
 local Vol = require(script.Parent.Vol)
 
 local TOUCHE_DASH = Enum.KeyCode.Q -- la touche marquée A sur un clavier français (AZERTY)
@@ -44,8 +45,8 @@ local TOUCHE_VOL = Enum.KeyCode.F
 local DUREE_FOV = 0.2 -- secondes : le champ de vision de la course s'élargit et revient en douceur
 local DUREE_FOV_DASH = 0.06 -- secondes : le champ de vision s'élargit « d'un coup » au départ du dash
 local TAILLE_BOUTON = 64 -- pixels
-local ATTRIBUT_DOUBLE_SAUT = "CapaciteDoubleSautPrete"
-local ATTRIBUT_DASH = "CapaciteDashPrete"
+local ATTRIBUT_DOUBLE_SAUT = Mouvement.ATTRIBUT_DOUBLE_SAUT_PRET
+local ATTRIBUT_DASH = Mouvement.ATTRIBUT_DASH_PRET
 -- Silence minimal entre deux JumpRequest pour que le second compte comme un appui neuf. Tant que la touche est tenue,
 -- JumpRequest se répète à chaque image (16 à 100 ms selon la fréquence d'images) : 0,15 s sépare sûrement un appui
 -- maintenu d'un relâchement suivi d'un nouvel appui.
@@ -193,9 +194,11 @@ end
 
 -- Réplication des effets ---------------------------------------------------------------------------------------------
 
---- Joue l'effet de la capacité sur son propre personnage tout de suite, puis prévient le serveur, qui le relaie aux autres
---- joueurs (EffetCapacite). Le serveur refuse ce qui est trop fréquent ou invraisemblable : rien d'autre n'en dépend.
+--- Joue le son et l'effet de la capacité sur son propre personnage tout de suite, puis prévient le serveur, qui
+--- relaie l'effet aux autres joueurs (EffetCapacite). Le serveur refuse ce qui est trop fréquent ou invraisemblable :
+--- rien d'autre n'en dépend.
 local function jouerEffet(capacite: string, s: Session)
+	Sons.jouer(capacite) -- les clés "dash" et "doubleSaut" du catalogue d'effets
 	Effets.jouer(capacite, s.personnage)
 	local remote = signalerEffet
 	if remote then
@@ -532,6 +535,9 @@ local function noterDebloquee(nom: string)
 end
 
 local function surEtat(etat: any)
+	-- L'état en file au démarrage n'est remis qu'à la première connexion, celle d'ici : on le passe aux sons. Dans son
+	-- propre fil : une erreur de son ne bloque pas les capacités.
+	task.spawn(Sons.surEtat, etat)
 	-- `capacites` est ajouté à EtatCourse par la progression ; absent, on ne change rien.
 	local liste = if typeof(etat) == "table" then etat.capacites else nil
 	if typeof(liste) ~= "table" then

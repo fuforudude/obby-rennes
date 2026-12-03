@@ -1,8 +1,9 @@
 -- Construction des événements, des balanciers et des panneaux d'anecdotes de « Partiel maintenu ».
 --
--- Même forme que outils/monde/Parcours.luau : renvoie une fonction qui reçoit R (constructeurs Roblox) et rend le
--- modèle construit (monde/Evenements.rbxm par outils/monde/generer.luau, ou aperçu dans Studio).
--- Les coordonnées des plateformes et des checkpoints viennent de Parcours.luau (elles ne bougent pas) ;
+-- Même forme que outils/monde/Parcours.luau : renvoie une fonction qui reçoit R (constructeurs Roblox) et la
+-- bibliothèque commune (outils/monde/biblio.luau), et rend le modèle construit (monde/Evenements.rbxm par
+-- outils/monde/generer.luau). Les checkpoints et leurs panneaux viennent de la source unique
+-- (outils/monde/donnees/parcours.luau) ; les coordonnées des plateformes, de Parcours.luau (elles ne bougent pas) ;
 -- outils/monde/verifier-evenements.luau contrôle les horaires et les positions par rapport à monde/Parcours.rbxm.
 --
 -- Contrats (spec docs/specs/2026-11-13-evenements-batiments-interface.md) :
@@ -17,13 +18,13 @@
 --   ZoneControleMax, la boîte que le joueur traverse, où l'on mesure la fenêtre de passage.
 -- - tag « PanneauAnecdote » + Numero (0 à 15) : SurfaceGui (face avant) avec deux TextLabel vides, « Titre » et « Corps ».
 
-return function(R)
+return function(R, biblio)
 	local Instance, Vector3, Color3, CFrame, Enum, UDim2 = R.Instance, R.Vector3, R.Color3, R.CFrame, R.Enum, R.UDim2
 	local UDim = R.UDim
 	local NumberRange, NumberSequence, ColorSequence = R.NumberRange, R.NumberSequence, R.ColorSequence
 
 	math.randomseed(1312)
-	local SOL = -10
+	local SOL = biblio.SOL
 
 	local racine = Instance.new("Model")
 	racine.Name = "Evenements"
@@ -35,49 +36,14 @@ return function(R)
 		return d
 	end
 
-	local accents = {
-		coloc = Color3.fromRGB(255, 140, 60),
-		fac = Color3.fromRGB(160, 90, 255),
-		metro = Color3.fromRGB(255, 60, 80),
-		cortege = Color3.fromRGB(255, 200, 30),
-		tour = Color3.fromRGB(120, 230, 40),
-		soif = Color3.fromRGB(255, 80, 190),
-		vilaine = Color3.fromRGB(40, 190, 255),
-		parlement = Color3.fromRGB(255, 215, 90),
-		thabor = Color3.fromRGB(60, 220, 120),
-		vinci = Color3.fromRGB(60, 140, 255),
-	}
+	local accents = biblio.accents
 
 	---------------------------------------------------------------------------------------------------------------
 	-- Outils.
 
-	local DEBOUT = CFrame.Angles(0, 0, math.rad(90)) -- un cylindre Roblox est couché sur X : on le redresse
-
-	-- Pièce ancrée placée par son CFrame (jamais par Position : non enregistrée dans le .rbxm).
-	local function piece(parent, nom: string, sx, sy, sz, cf, couleur, materiau, forme)
-		local p = Instance.new("Part")
-		p.Name = nom
-		p.Anchored = true
-		p.Size = Vector3.new(sx, sy, sz)
-		p.CFrame = cf
-		p.Color = couleur
-		p.Material = materiau or Enum.Material.SmoothPlastic
-		p.TopSurface = Enum.SurfaceType.Smooth
-		p.BottomSurface = Enum.SurfaceType.Smooth
-		if forme then
-			p.Shape = forme
-		end
-		p.Parent = parent
-		return p
-	end
-
-	-- Décor qu'on traverse : sans collision, ne déclenche rien.
-	local function fantome(p)
-		p.CanCollide = false
-		p.CanTouch = false
-		p.CanQuery = false
-		return p
-	end
+	-- Pièces et décor : la bibliothèque commune (outils/monde/biblio.luau). `piece` est solide, de forme facultative ;
+	-- `fantome` la rend traversable et sans effet.
+	local piece, fantome, DEBOUT = biblio.brut, biblio.fantome, biblio.DEBOUT
 
 	local function boite(parent, nom, x1, x2, y1, y2, z1, z2, couleur, materiau)
 		return fantome(
@@ -94,202 +60,19 @@ return function(R)
 		)
 	end
 
+	-- Décor qui prolonge une surface où l'on marche : solide, et compté comme plateforme par verifier-sauts (CanQuery).
+	local function appui(p)
+		p.CanCollide = true
+		p.CanQuery = true
+		return p
+	end
+
 	-- Rotation autour de la verticale pour que la face avant (-Z local) regarde dans la direction (dx, dz).
 	local function versLaDirection(dx, dz)
 		return CFrame.Angles(0, math.atan2(-dx, -dz), 0)
 	end
 
-	-- Texte des SurfaceGui : TOUJOURS une taille fixe calculée, jamais TextScaled (en jeu, TextScaled rend un texte
-	-- minuscule sur ces panneaux ; la taille fixe est la seule qui a été vue lisible). Les deux constructions
-	-- (Parcours.luau et Evenements.luau) portent le même bloc ; outils/monde/verifier-evenements.luau le compare, s'en
-	-- sert pour contrôler les textes écrits à l'exécution et refuse tout TextScaled ou TextSize < 12 sur une SurfaceGui.
-	-- DEBUT TEXTE_PUR
-	local TAILLE_MIN, TAILLE_MAX = 12, 100 -- TextSize : Roblox le borne à 100
-	local REMPLISSAGE_LARGEUR = 0.95 -- marge d'erreur sur la largeur estimée des caractères
-
-	-- Par police : largeur moyenne (en fraction de la taille) d'une minuscule, d'une majuscule, d'un chiffre, d'une
-	-- espace et d'un autre signe ; puis hauteur d'une ligne (en fraction de la taille). Estimations prudentes ; la
-	-- police Code est à chasse fixe (0,6).
-	local METRIQUES = {
-		Gotham = { 0.54, 0.70, 0.62, 0.27, 0.42, 1.2 },
-		GothamBold = { 0.57, 0.73, 0.64, 0.27, 0.44, 1.2 },
-		GothamBlack = { 0.61, 0.78, 0.68, 0.28, 0.46, 1.2 },
-		Code = { 0.6, 0.6, 0.6, 0.6, 0.6, 1.1 },
-	}
-
-	local function largeurCaractere(c: number, m): number
-		if (c >= 97 and c <= 122) or (c >= 0xDF and c <= 0xFF) then
-			return m[1]
-		elseif (c >= 65 and c <= 90) or (c >= 0xC0 and c <= 0xDE) then
-			return m[2]
-		elseif c >= 48 and c <= 57 then
-			return m[3]
-		elseif c == 32 then
-			return m[4]
-		end
-		return m[5]
-	end
-
-	-- Le texte en paragraphes (séparés par \n), chacun une liste de largeurs de mots (en fraction de la taille).
-	local function decouperTexte(contenu: string, m)
-		local paragraphes = {}
-		for ligne in string.gmatch(contenu .. "\n", "([^\n]*)\n") do
-			local mots = {}
-			for mot in string.gmatch(ligne, "%S+") do
-				local w = 0
-				for _, c in utf8.codes(mot) do
-					w += largeurCaractere(c, m)
-				end
-				table.insert(mots, w)
-			end
-			table.insert(paragraphes, mots)
-		end
-		return paragraphes
-	end
-
-	-- Nombre de lignes après retour à la ligne glouton, `capacite` étant la largeur de ligne en fraction de la taille.
-	local function compterLignes(paragraphes, espace: number, capacite: number): number
-		local n = 0
-		for _, mots in paragraphes do
-			n += 1
-			local courante = 0
-			for i, w in mots do
-				if i > 1 and courante + espace + w <= capacite then
-					courante += espace + w
-				else
-					if i > 1 then
-						n += 1
-					end
-					if w > capacite then -- mot plus long qu'une ligne : coupé
-						local en_plus = math.ceil(w / capacite) - 1
-						n += en_plus
-						courante = w - en_plus * capacite
-					else
-						courante = w
-					end
-				end
-			end
-		end
-		return n
-	end
-
-	-- La plus grande taille entière (12 à `plafond`, 100 par défaut) pour laquelle `contenu` tient dans largeur ×
-	-- hauteur pixels, à la ligne ; rend la taille et le nombre de lignes. 12 si rien ne tient.
-	local function ajusterTexte(contenu: string, police: string, largeur: number, hauteur: number, plafond: number?)
-		local m = METRIQUES[police] or METRIQUES.GothamBold
-		local paragraphes = decouperTexte(contenu, m)
-		local utile = largeur * REMPLISSAGE_LARGEUR
-		local function lignesA(s: number): number
-			return compterLignes(paragraphes, m[4], utile / s)
-		end
-		local function tient(s: number): boolean
-			return lignesA(s) * m[6] * s <= hauteur
-		end
-		local bas, haut = TAILLE_MIN, math.max(TAILLE_MIN, math.floor(plafond or TAILLE_MAX))
-		while bas < haut and tient(bas) do
-			local milieu = (bas + haut + 1) // 2
-			if tient(milieu) then
-				bas = milieu
-			else
-				haut = milieu - 1
-			end
-		end
-		return bas, lignesA(bas)
-	end
-
-	-- La seule règle de taille de texte : fixe, à la ligne, texte brut, entier entre 12 et 100.
-	local function reglerTexte(label, largeur: number, hauteur: number, contenu: string, plafond: number?)
-		local taille, lignes = ajusterTexte(contenu, label.Font.Name, largeur, hauteur, plafond)
-		label.TextScaled = false
-		label.TextWrapped = true
-		label.RichText = false
-		label.TextSize = taille
-		return taille, lignes
-	end
-	-- FIN TEXTE_PUR
-
-	-- Densité des SurfaceGui. Le plancher est de 40 px/stud pour toute face dont la plus petite dimension fait moins
-	-- de 15 studs (panneaux, tableaux, enseignes courantes). Seules les très grandes enseignes (15 studs et plus)
-	-- gardent une toile d'environ 600 px sur leur plus petite dimension (jamais moins de 8 px/stud), pour ne pas
-	-- gaspiller de mémoire de texture. Une enseigne d'un seul texte dont la taille calculée dépasserait 100 px (la
-	-- limite de TextSize) voit sa densité baissée d'autant : le texte garde 100 px mais couvre plus de studs.
-	local DENSITE = 40
-	local DENSITE_MIN = 8
-	local GRANDE_FACE = 15
-	local TOILE_GRANDE = 600
-
-	-- Largeur et hauteur, en studs, de la face d'une pièce qui porte un SurfaceGui.
-	local function dimensionsFace(part, face)
-		local s = part.Size
-		if face == Enum.NormalId.Left or face == Enum.NormalId.Right then
-			return s.Z, s.Y
-		elseif face == Enum.NormalId.Top or face == Enum.NormalId.Bottom then
-			return s.X, s.Z
-		end
-		return s.X, s.Y
-	end
-
-	local function densiteDe(part, face)
-		local l, h = dimensionsFace(part, face)
-		local petite = math.min(l, h)
-		if petite < GRANDE_FACE then
-			return DENSITE
-		end
-		return math.clamp(TOILE_GRANDE / petite, DENSITE_MIN, DENSITE)
-	end
-
-	-- Le texte le plus long que le code ou le client peut écrire dans un label dont le texte est vide à la
-	-- construction : l'attribut « TexteLePlusLong » du label porte ce texte et sert à dimensionner la taille fixe.
-	local function texteDeCalcul(label): string
-		return label:GetAttribute("TexteLePlusLong") or label.Text
-	end
-
-	-- Largeur et hauteur utiles (pixels) d'un TextLabel posé sur une toile de largeur × hauteur pixels.
-	local function dimensionsLabel(label, largeur: number, hauteur: number)
-		local s = label.Size
-		local w = s.X.Scale * largeur + s.X.Offset
-		local h = s.Y.Scale * hauteur + s.Y.Offset
-		local marge = label:FindFirstChildOfClass("UIPadding")
-		if marge then
-			w -= marge.PaddingLeft.Offset + marge.PaddingRight.Offset + (marge.PaddingLeft.Scale + marge.PaddingRight.Scale) * w
-			h -= marge.PaddingTop.Offset + marge.PaddingBottom.Offset + (marge.PaddingTop.Scale + marge.PaddingBottom.Scale) * h
-		end
-		return w, h
-	end
-
-	-- À appeler en fin de construction : règle la densité de chaque SurfaceGui d'après la face qui la porte, puis la
-	-- taille fixe de chacun de ses TextLabel (attribut TexteLePlusLong, sinon son texte).
-	local function calibrerSurfaces(racine)
-		for _, gui in racine:GetDescendants() do
-			if not (gui:IsA("SurfaceGui") and gui.Parent and gui.Parent:IsA("BasePart")) then
-				continue
-			end
-			local l, h = dimensionsFace(gui.Parent, gui.Face)
-			local densite = densiteDe(gui.Parent, gui.Face)
-			local labels = {}
-			for _, d in gui:GetDescendants() do
-				if d:IsA("TextLabel") then
-					table.insert(labels, d)
-				end
-			end
-			if #labels == 1 then
-				local seul = labels[1]
-				local s = seul.Size
-				if s.X.Scale == 1 and s.Y.Scale == 1 and s.X.Offset == 0 and s.Y.Offset == 0 then
-					local brut = ajusterTexte(texteDeCalcul(seul), seul.Font.Name, l * densite, h * densite, 100000)
-					if brut > TAILLE_MAX then
-						densite = math.clamp(densite * TAILLE_MAX / brut, DENSITE_MIN, densite)
-					end
-				end
-			end
-			gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-			gui.PixelsPerStud = densite
-			for _, label in labels do
-				local w, hauteur = dimensionsLabel(label, l * densite, h * densite)
-				reglerTexte(label, w, hauteur, texteDeCalcul(label))
-			end
-		end
-	end
+	local calibrerSurfaces = biblio.calibrerSurfaces -- textes à taille fixe (règle : outils/monde/biblio/texte.luau)
 
 	local function texteFixe(part, face, contenu: string, encre, fond)
 		local gui = Instance.new("SurfaceGui")
@@ -593,18 +376,21 @@ return function(R)
 			TAILLE_FEU
 		)
 		finir(m, corps)
-		-- Décor : voie sous l'escalator, tunnels aux deux bouts, poteau et boîtier du feu.
-		boite(
-			decor,
-			"Voie",
-			x - 2,
-			x + 2,
-			dessus - 2.2,
-			dessus - 1,
-			-zMoins - 12,
-			zPlus + 12,
-			Color3.fromRGB(120, 125, 135),
-			Enum.Material.Concrete
+		-- Décor : voie sous l'escalator (solide : elle le prolonge), tunnels aux deux bouts (on y entre : solide, leur
+		-- toit contournerait l'escalator en panne), poteau et boîtier du feu.
+		appui(
+			boite(
+				decor,
+				"Voie",
+				x - 2,
+				x + 2,
+				dessus - 2.2,
+				dessus - 1,
+				-zMoins - 12,
+				zPlus + 12,
+				Color3.fromRGB(120, 125, 135),
+				Enum.Material.Concrete
+			)
 		)
 		for _, bout in { -zMoins, zPlus } do
 			boite(
@@ -710,28 +496,32 @@ return function(R)
 			{ Vector3.new(0, 9 + decalageLampe, 0) },
 			TAILLE_FEU
 		)
-		boite(
-			decor,
-			"TubeEchafaudage",
-			tx - 0.18,
-			tx + 0.18,
-			SOL,
-			dessus + 4.2 + decalageLampe,
-			tz - 0.18,
-			tz + 0.18,
-			Color3.fromRGB(240, 160, 40),
-			Enum.Material.Metal
+		appui(
+			boite(
+				decor,
+				"TubeEchafaudage",
+				tx - 0.18,
+				tx + 0.18,
+				SOL,
+				dessus + 4.2 + decalageLampe,
+				tz - 0.18,
+				tz + 0.18,
+				Color3.fromRGB(240, 160, 40),
+				Enum.Material.Metal
+			)
 		)
-		boite(
-			decor,
-			"BoitierFeu",
-			tx - 0.4,
-			tx + 0.4,
-			dessus + 4.2 + decalageLampe,
-			dessus + 5.2 + decalageLampe,
-			tz - 0.4,
-			tz + 0.4,
-			Color3.fromRGB(120, 20, 20)
+		appui(
+			boite(
+				decor,
+				"BoitierFeu",
+				tx - 0.4,
+				tx + 0.4,
+				dessus + 4.2 + decalageLampe,
+				dessus + 5.2 + decalageLampe,
+				tz - 0.4,
+				tz + 0.4,
+				Color3.fromRGB(120, 20, 20)
+			)
 		)
 		tubesPoses[cle] = true
 		return finir(m, corps)
@@ -751,7 +541,7 @@ return function(R)
 	-- à 12 studs au-dessus de la bande (y ≈ 22) et à z = ±8, devant le mur (face en z = ±9 ; un disque de 2 studs qui
 	-- se tourne vers la caméra déborde de 1 stud, d'où 8 et non 8,6). Hors de la voie, hors du balayage des véhicules,
 	-- et rien d'opaque entre lui et l'auvent ou la terrasse (contrôlé par verifier-evenements.luau). Le toit des
-	-- portes (y 30 à 31) est bien plus haut : un « ! » posé dessus (y 33) était caché derrière lui.
+	-- portes (y 43 à 44) est bien plus haut : un « ! » posé dessus était caché derrière lui.
 	local soif = dossier(racineEvenements, "RueDeLaSoif")
 	local VOIE_X, DESSUS_TERRASSE = 518.8, 10
 	local nbVehicules = 0
@@ -908,40 +698,72 @@ return function(R)
 	trottinette(-1, 12, 2.1)
 	voiture(-1, 24, 17.7)
 
-	-- Les portes cochères (décor sans collision), au-delà de la portée de l'enseigne, et la chaussée entre elles et
-	-- la terrasse.
+	-- Les portes cochères, au-delà de la portée de l'enseigne, et la chaussée entre elles et la terrasse : solides, la
+	-- terrasse continue jusque sous les arches. Leur toit est à 44 : depuis l'auvent (24), les deux sauts enchaînés
+	-- montent de 14,4 ; plus bas, il contournerait la terrasse, son trafic et son enseigne.
+	local HAUT_PORTE = 43
 	local pierre = Color3.fromRGB(225, 205, 175)
 	for _, cote in { -1, 1 } do
 		local z1, z2 = if cote < 0 then -16.4 else 9, if cote < 0 then -9 else 16.4
-		boite(decor, "PorteCochere", 511.5, VOIE_X - 2.1, SOL, 30, z1, z2, pierre, Enum.Material.Brick)
-		boite(decor, "PorteCochere", VOIE_X + 2.1, 524, SOL, 30, z1, z2, pierre, Enum.Material.Brick)
-		boite(decor, "PorteCochere", VOIE_X - 2.1, VOIE_X + 2.1, 17, 30, z1, z2, pierre, Enum.Material.Brick)
-		boite(
-			decor,
-			"PorteCochere",
-			VOIE_X - 2.1,
-			VOIE_X + 2.1,
-			SOL,
-			9.9,
-			z1,
-			z2,
-			Color3.fromRGB(70, 70, 75),
-			Enum.Material.Asphalt
+		appui(boite(decor, "PorteCochere", 511.5, VOIE_X - 2.1, SOL, HAUT_PORTE, z1, z2, pierre, Enum.Material.Brick))
+		appui(boite(decor, "PorteCochere", VOIE_X + 2.1, 524, SOL, HAUT_PORTE, z1, z2, pierre, Enum.Material.Brick))
+		appui(
+			boite(
+				decor,
+				"PorteCochere",
+				VOIE_X - 2.1,
+				VOIE_X + 2.1,
+				17,
+				HAUT_PORTE,
+				z1,
+				z2,
+				pierre,
+				Enum.Material.Brick
+			)
+		)
+		appui(
+			boite(
+				decor,
+				"PorteCochere",
+				VOIE_X - 2.1,
+				VOIE_X + 2.1,
+				SOL,
+				9.9,
+				z1,
+				z2,
+				Color3.fromRGB(70, 70, 75),
+				Enum.Material.Asphalt
+			)
 		)
 		local za, zb = if cote < 0 then -9 else 5, if cote < 0 then -5 else 9
-		boite(
-			decor,
-			"Chaussee",
-			VOIE_X - 2.1,
-			VOIE_X + 2.1,
-			9.3,
-			9.9,
-			za,
-			zb,
-			Color3.fromRGB(70, 70, 75),
-			Enum.Material.Asphalt
+		appui(
+			boite(
+				decor,
+				"Chaussee",
+				VOIE_X - 2.1,
+				VOIE_X + 2.1,
+				9.3,
+				9.9,
+				za,
+				zb,
+				Color3.fromRGB(70, 70, 75),
+				Enum.Material.Asphalt
+			)
 		)
-		local toit = boite(decor, "Toit", 511, 524.5, 30, 31, z1, z2, Color3.fromRGB(85, 95, 120), Enum.Material.Slate)
+		local toit = appui(
+			boite(
+				decor,
+				"Toit",
+				511,
+				524.5,
+				HAUT_PORTE,
+				HAUT_PORTE + 1,
+				z1,
+				z2,
+				Color3.fromRGB(85, 95, 120),
+				Enum.Material.Slate
+			)
+		)
 		toit.CastShadow = true
 	end
 
@@ -1062,17 +884,20 @@ return function(R)
 				Vector3.new(246, 14.5, -2),
 				Vector3.new(248, 19, 2)
 			)
-			local valideur = boite(
-				station,
-				"Valideur",
-				246.5,
-				247.5,
-				14,
-				19.4,
-				6.05 * cote - 0.25,
-				6.05 * cote + 0.25,
-				Color3.fromRGB(60, 65, 75),
-				Enum.Material.Metal
+			-- Solide, contre la dalle mais hors du balayage du battant (qui va jusqu'à 6,05).
+			local valideur = appui(
+				boite(
+					station,
+					"Valideur",
+					246.5,
+					247.5,
+					13,
+					19.4,
+					6.4 * cote - 0.25,
+					6.4 * cote + 0.25,
+					Color3.fromRGB(60, 65, 75),
+					Enum.Material.Metal
+				)
 			)
 			valideur.CastShadow = true
 			boite(
@@ -1082,8 +907,8 @@ return function(R)
 				247.6,
 				18.4,
 				19,
-				6.05 * cote - 0.3,
-				6.05 * cote + 0.3,
+				6.4 * cote - 0.28,
+				6.4 * cote + 0.28,
 				Color3.fromRGB(80, 230, 90),
 				Enum.Material.Neon
 			)
@@ -1195,19 +1020,33 @@ return function(R)
 		)
 	end
 
-	-- Bôme d'une péniche amarrée le long du ponton (599, 5) : elle balaie le ponton à hauteur de taille.
+	-- Bôme sur un mât planté dans l'eau, le long du ponton (599, 5) : elle balaie le ponton à hauteur de taille. La
+	-- péniche, elle, est échouée au loin derrière la Vilaine (x 653, z -70, au ras du sol) : traversable, elle reste
+	-- hors de portée de saut de toute surface solide, les trois capacités en main (outils/monde/physique.luau). Rien ne
+	-- l'est dans la rivière : le bord le plus éloigné du chemin y est encore 15,7 studs trop près.
 	do
 		local d = dossier(decor, "PenicheAmarree")
-		boite(d, "Coque", 591, 604, 1.5, 3.6, -12.5, -5.9, Color3.fromRGB(40, 70, 120), Enum.Material.Wood)
-		boite(d, "Rouf", 593, 602, 3.6, 5.2, -11.8, -8.2, Color3.fromRGB(235, 225, 200), Enum.Material.Wood)
+		boite(d, "Coque", 653, 666, SOL, SOL + 2.1, -76.6, -70, Color3.fromRGB(40, 70, 120), Enum.Material.Wood)
+		boite(
+			d,
+			"Rouf",
+			655,
+			664,
+			SOL + 2.1,
+			SOL + 3.7,
+			-75.9,
+			-72.3,
+			Color3.fromRGB(235, 225, 200),
+			Enum.Material.Wood
+		)
 		fantome(
 			piece(
 				d,
 				"Mat",
-				14,
+				15.1,
 				0.5,
 				0.5,
-				CFrame.new(599, 9.6, -6.4) * DEBOUT,
+				CFrame.new(599, 9.05, -6.4) * DEBOUT,
 				Color3.fromRGB(200, 190, 170),
 				Enum.Material.Wood,
 				Enum.PartType.Cylinder
@@ -1281,7 +1120,7 @@ return function(R)
 	-- le contrôle sur les 16 étapes) : titre = nom de zone le plus long, corps = anecdote, ligne vide, vanne.
 	local panneaux = dossier(racine, "PanneauxAnecdotes")
 	local LARGEUR, HAUTEUR = 12, 7.5
-	local ZONE_LA_PLUS_LONGUE = "Sur le toit du Parlement" -- 24 caractères
+	local ZONE_LA_PLUS_LONGUE = "Le dernier bar avant le partiel" -- n°10, le plus large à l'écran (n°15 de peu derrière)
 	local CORPS_LE_PLUS_LONG =
 		"Le viaduc de la ligne B est l'un des ouvrages les plus photographiés de Rennes, et les rames y passent toutes les quatre minutes, même quand tu es en retard.\n\nRéveil à 7 h 52, métro bloqué, partiel à 8 h : ton aura est en danger critique." -- ~235 caractères
 
@@ -1367,23 +1206,16 @@ return function(R)
 		return panneau(numero, cf, accent, piedDepuis)
 	end
 
-	aCote(0, -5, 40, 0, 14, -1, 4.5, accents.coloc, SOL)
-	aCote(1, 54, 10, 0, 12, 1, 4.5, accents.fac, SOL)
-	aCote(2, 119, 31, 0, 8, -1, -3, accents.fac, 22)
-	aCote(3, 202, 34, 0, 12, -1, 3, accents.metro, SOL)
-	aCote(4, 243, 14, 0, 12, -1, 4.5, accents.metro, SOL)
-	aCote(5, 298, 19, 0, 12, -1, -4.5, accents.cortege, SOL)
-	aCote(6, 342, 19, 0, 12, -1, 4.5, accents.cortege, SOL)
-	aCote(7, 374, 24, 0, 8, 1, 0, accents.tour, SOL)
-	aCote(8, 404.5, 66, 0, 6, 1, -2.5, accents.tour, 63, true)
-	aCote(9, 488, 28, 0, 12, -1, -4.5, accents.soif, SOL)
-	aCote(10, 559, 10, 0, 12, -1, 4.5, accents.soif, SOL)
-	aCote(11, 611, 5, 0, 12, -1, 4.5, accents.vilaine, 2)
-	aCote(12, 647, 17, 0, 12, -1, 4.5, accents.vilaine, 2)
-	aCote(13, 715, 42, 0, 8, -1, 4.5, accents.parlement, 40.6)
-	aCote(14, 810, 18, 0, 12, -1, 4.5, accents.thabor, 12)
-	-- Salle de partiel (checkpoint 15, dalle 828..840 × 2..14) : panneau au mur ouest, face à la salle.
-	panneau(15, CFrame.new(826.3, 46.5, 8) * versLaDirection(1, 0), accents.vinci, nil)
+	-- Un panneau par checkpoint, dans l'ordre des numéros (source unique : biblio.parcours.checkpoints).
+	for _, c in biblio.parcours.checkpoints do
+		local q = c.panneau
+		if q.mural then
+			local m = q.mural
+			panneau(c.numero, CFrame.new(m.x, m.y, m.z) * versLaDirection(m.dx, m.dz), accents[c.zone], nil)
+		else
+			aCote(c.numero, c.x, c.dessus, c.z, c.taille, q.cote, q.dx, accents[c.zone], q.pied or SOL, q.droit)
+		end
+	end
 
 	calibrerSurfaces(racine)
 	return racine

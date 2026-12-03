@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Capacites = require(script.Parent.Capacites)
 local Classement = require(script.Parent.Classement)
 local Donnees = require(script.Parent.Donnees)
+local Mesures = require(script.Parent.Mesures)
 local Reglages = require(ReplicatedStorage.Partage.Reglages)
 local Regles = require(ReplicatedStorage.Partage.Regles)
 local Remotes = require(ReplicatedStorage.Partage.Remotes)
@@ -73,7 +74,7 @@ end
 --- fonction que l'ouverture de l'ascension côté src/serveur/Ascension.luau : les deux services doivent toujours dire
 --- la même chose, sinon ils se disputent la réapparition.
 local function placeParAscension(joueur: Player, donnees: Regles.Donnees): boolean
-	return Regles.placeParAscension(joueur:GetAttribute("EnAscension") == true, donnees)
+	return Regles.placeParAscension(joueur:GetAttribute(Regles.ATTRIBUT_EN_ASCENSION) == true, donnees)
 end
 
 --- Pose le personnage sur son dernier checkpoint, tourné vers la suite du parcours (+X).
@@ -147,6 +148,7 @@ local function surCheckpoint(numero: number, touche: BasePart)
 	local course = courses[joueur]
 	if course then
 		course.serie += 1
+		Mesures.checkpoint(joueur, numero, course.vol)
 		if Regles.auraCompte(course) then
 			donnees.aura += Regles.gainCheckpoint(course.serie, Reglages)
 			majAura(joueur, donnees)
@@ -168,6 +170,7 @@ local function surChute(joueur: Player)
 	end
 	course.serie = 0
 	course.chutes += 1
+	Mesures.mort(joueur, donnees.etape, course.vol)
 	if Regles.auraCompte(course) then
 		donnees.aura = Regles.auraApresChute(donnees.aura, Reglages)
 		majAura(joueur, donnees)
@@ -270,6 +273,7 @@ function Parcours.passerEtape(joueur: Player): boolean
 	donnees.etape += 1
 	course.passages += 1
 	course.serie = 0 -- une étape achetée ne rapporte pas d'aura et casse la série
+	Mesures.checkpoint(joueur, donnees.etape, course.vol) -- pour les mesures, un checkpoint fait
 	placer(joueur) -- prévient la surveillance lui-même
 	if donnees.etape == Reglages.NB_ETAPES then
 		terminer(joueur)

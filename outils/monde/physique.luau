@@ -67,14 +67,22 @@ local HAUTEUR_DOUBLE = Jeu.hauteurEnvol({ doubleSaut = true }, P) -- et des deux
 
 local Physique = {}
 
+-- Les capacités en masque de bits : le seul endroit où ce masque est défini (les contrôles le lisent ici).
 Physique.CAPACITES = { course = 1, doubleSaut = 2, dash = 4 }
-Physique.TOUTES = 7
+Physique.ORDRE = { "course", "doubleSaut", "dash" } -- ordre d'affichage et de déblocage
+Physique.TOUTES = 0
+for _, bit in Physique.CAPACITES do
+	Physique.TOUTES = bit32.bor(Physique.TOUTES, bit)
+end
+-- Les réglages du jeu, déjà chargés ici : les contrôles y lisent NB_ETAPES et les CONTROLE_* du modèle prudent.
+Physique.Reglages = Reglages
 
 -- Le joueur ne part pas du bord exact et ne se pose pas sur le bord exact : son corps déborde un peu des deux
 -- côtés. On lui offre ces studs en plus avant de déclarer un vide infranchissable, pour que la preuve tienne même
 -- quand il décolle au dernier pixel.
 Physique.MARGE_BORD = 2
 
+Physique.V0, Physique.G = V0, G -- décollage et gravité, pour rejouer un arc (couloirs.luau)
 Physique.HAUTEUR_SIMPLE = HAUTEUR_SIMPLE
 Physique.HAUTEUR_DOUBLE = HAUTEUR_DOUBLE
 
@@ -104,6 +112,11 @@ function Physique.vitesseSol(caps: number): number
 	return P.vitesseMarche * (if a(caps, "course") then Reglages.COURSE_FACTEUR else 1)
 end
 
+--- Studs gagnés par le dash d'un envol (0 sans le dash).
+function Physique.gainDash(caps: number): number
+	return if a(caps, "dash") then Jeu.extensionDash(Physique.vitesseSol(caps)) else 0
+end
+
 --- Portée horizontale maximale (studs) d'un envol qui se pose `montee` studs plus haut, avec `caps`. -1 si la
 --- montée est hors de portée.
 function Physique.portee(montee: number, caps: number): number
@@ -112,11 +125,7 @@ function Physique.portee(montee: number, caps: number): number
 		return -1
 	end
 	local v = Physique.vitesseSol(caps)
-	local d = v * t
-	if a(caps, "dash") then
-		d += Jeu.extensionDash(v)
-	end
-	return d
+	return v * t + Physique.gainDash(caps)
 end
 
 --- Ce saut (vide entre bords, montée) est-il franchissable en physique réelle avec `caps` ? Marge de bord comprise :
@@ -129,7 +138,7 @@ end
 --- Le nom lisible d'un jeu de capacités (« aucune », « course + dash »…).
 function Physique.nommer(caps: number): string
 	local noms = {}
-	for _, nom in { "course", "doubleSaut", "dash" } do
+	for _, nom in Physique.ORDRE do
 		if a(caps, nom) then
 			table.insert(noms, nom)
 		end

@@ -12,11 +12,24 @@
 --   mobiles      Duree des plateformes mobiles ramenée à 0,3 s -> « le saut d'arrivée … par cycle »
 --   effondrables DelaiRetour porté à 20 s -> « DelaiRetour … de 1,2 à 8 s attendues »
 --   tournants    Vitesse ramenée à 1,2 rad/s -> « pas plus rapide que le tuto »
+--   mur          un mur solide sans requête entre le pied et Pas1_1 -> « saut … barré »
+--   mur-acces    un mur solide sans requête devant PanneauDuToit -> « saut ArmoireDeLaVerriere -> PanneauDuToit barré »
+--   frole-mortel une murette mortelle au milieu du saut Pas1_5 -> Pas1_6 (inoffensive, on passerait par-dessus ;
+--                4e argument « inoffensif » pour le voir) -> « saut Pas1_5 -> Pas1_6 barré »
+--   passager     une poutre solide sans requête au-dessus de la course d'une nacelle -> « elle ou son passager »
+--   laser-habillage  un habillage solide dans le balayage d'un laser -> « traverse »
+--   bouts        bouts des barres tournantes portés à 3 studs -> « dépasse de la barre »
+--   tag-sans-simulateur  tag « Fragile » (un piège du tuto, connu du jeu) posé sur une dalle du chemin
+--                -> « tag « Fragile » sans simulateur » (aucune famille du registre FAMILLES ne le contrôle)
+--   famille-inconnue     le générateur outils/monde/Ascension.luau, avec une famille « Ascenseur » glissée dans
+--                la première tranche de `segments` : c'est **la génération** qui doit échouer (« famille d'obstacle
+--                inconnue « Ascenseur » ») ; cette fabrique sort alors en erreur et n'écrit rien.
 --
 -- Le fichier écrit est jetable : on le passe en premier argument au contrôle, par exemple
 --   lune run outils/monde/casser-ascension.luau lasers
 --   lune run outils/monde/verifier-ascension.luau /tmp/ascension-cassee.rbxm
 local fs = require("@lune/fs")
+local luau = require("@lune/luau")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 
@@ -27,7 +40,8 @@ local sortie = process.args[2] or "ascension-cassee.rbxm"
 local source = process.args[3] or "monde/Ascension.rbxm"
 assert(
 	panne,
-	"panne attendue : marches, lasers, pieges, repos, poussee, balanciers, mobiles, effondrables ou tournants"
+	"panne attendue : marches, lasers, pieges, repos, poussee, balanciers, mobiles, effondrables, tournants, bouts, mur, mur-acces, frole-mortel, passager, laser-habillage, "
+		.. "tag-sans-simulateur ou famille-inconnue"
 )
 
 local modele = roblox.deserializeModel(fs.readFile(source))[1]
@@ -153,6 +167,115 @@ function pannes.tournants(): string
 		n += 1
 	end
 	return `{n} barres tournantes ramenées à 1,2 rad/s (le tuto en fait 1,6)`
+end
+
+-- Un solide sans requête (le verifier ne le compte pas comme plateforme), dans le dossier des obstacles.
+local function solide(nom: string, taille, cf)
+	local p = roblox.Instance.new("Part")
+	p.Name = nom
+	p.Anchored = true
+	p.CanQuery = false
+	p.Size = taille
+	p.CFrame = cf
+	p.Parent = modele:FindFirstChild("Obstacles")
+	return p
+end
+
+function pannes.mur(): string
+	local pied = tagues("PiedAscension")[1]
+	local pas = modele:FindFirstChild("Chemin"):FindFirstChild("Pas1_1")
+	local milieu = (pied.CFrame.Position + pas.CFrame.Position) / 2
+	local vers = pas.CFrame.Position - pied.CFrame.Position
+	-- En travers du saut, au ras de Pas1_1, trop haut pour les deux sauts enchaînés.
+	local dir = Vector3.new(vers.X, 0, vers.Z).Unit
+	local centre = pas.CFrame.Position - dir * (pas.Size.Magnitude / 2 + 1)
+	solide(
+		"MurDeTriche",
+		Vector3.new(1, 60, 60),
+		CFrame.new(centre.X, milieu.Y, centre.Z) * CFrame.Angles(0, math.atan2(-dir.Z, dir.X), 0)
+	)
+	return "un mur entre le pied et Pas1_1"
+end
+
+pannes["mur-acces"] = function(): string
+	local p = modele:FindFirstChild("Acces"):FindFirstChild("PanneauDuToit").CFrame.Position
+	solide("MurDeTriche", Vector3.new(60, 60, 1), CFrame.new(p.X, p.Y, p.Z - 4))
+	return "un mur devant PanneauDuToit"
+end
+
+pannes["frole-mortel"] = function(): string
+	local chemin = modele:FindFirstChild("Chemin")
+	local a, b = chemin:FindFirstChild("Pas1_5").CFrame.Position, chemin:FindFirstChild("Pas1_6").CFrame.Position
+	local vers = Vector3.new(b.X - a.X, 0, b.Z - a.Z).Unit
+	local milieu = (a + b) / 2
+	local haut = math.max(a.Y, b.Y) + 4
+	local p = solide(
+		"MuretteDeTriche",
+		Vector3.new(1, 12, 30),
+		CFrame.new(milieu.X, haut - 6, milieu.Z) * CFrame.Angles(0, math.atan2(-vers.Z, vers.X), 0)
+	)
+	if process.args[4] ~= "inoffensif" then
+		p:AddTag("Mortel")
+	end
+	return "une murette mortelle entre Pas1_5 et Pas1_6"
+end
+
+function pannes.passager(): string
+	local m = tagues("Mobile")[1]
+	local milieu = m.CFrame.Position + m:GetAttribute("Deplacement") / 2
+	solide("PoutreDeTriche", Vector3.new(1, 1, 1), CFrame.new(milieu + Vector3.new(0, 4, 0)))
+	return `une poutre 4 studs au-dessus de la course de {m.Name}`
+end
+
+pannes["laser-habillage"] = function(): string
+	local l = tagues("Laser")[1]
+	for _, d in modele:FindFirstChild("Chemin"):GetChildren() do
+		if d:IsA("BasePart") and d.CanCollide and not d.CanQuery then
+			d.CFrame = CFrame.new((l:GetAttribute("Depart") + l:GetAttribute("Arrivee")) / 2)
+			return `{d.Name} posé dans le balayage de {l.Name}`
+		end
+	end
+	error("aucun habillage solide dans le chemin")
+end
+
+function pannes.bouts(): string
+	local n = 0
+	for _, b in tagues("Tournant") do
+		for _, e in b:GetChildren() do
+			if e:IsA("BasePart") then
+				e.Size = Vector3.new(3, 3, 3)
+				n += 1
+			end
+		end
+	end
+	assert(n > 0, `aucun bout de barre tournante dans {source}`)
+	return `{n} bouts de barre portés à 3 studs`
+end
+
+-- Un piège connu du jeu (TAGS_CONNUS de verifier-contrats) mais que verifier-ascension ne sait pas simuler : sa
+-- fenêtre de passage ne serait contrôlée par personne.
+pannes["tag-sans-simulateur"] = function(): string
+	for _, d in modele:GetDescendants() do
+		if d:IsA("BasePart") and d.Name:match("^Pas%d+_%d+$") then
+			d:AddTag("Fragile")
+			return `tag « Fragile » posé sur {d.Name}`
+		end
+	end
+	error(`aucune dalle « Pas<tranche>_<rang> » dans {source}`)
+end
+
+-- Une famille que le registre `poseurs` ne connaît pas : avant le registre, la chaîne de `if` ne posait rien, en
+-- silence. La génération doit maintenant échouer ; si elle passe, on écrit sa carte et tout-verifier le signale.
+pannes["famille-inconnue"] = function(): string
+	local generateur = "outils/monde/Ascension.luau"
+	local code = fs.readFile(generateur)
+	local motif = "obstacles = {"
+	local debut, fin = string.find(code, motif, 1, true)
+	assert(debut and fin, `« {motif} » introuvable dans {generateur} : la panne ne sait plus où glisser la famille`)
+	code = string.sub(code, 1, fin) .. ' "Ascenseur",' .. string.sub(code, fin + 1)
+	local construire = luau.load(code, { debugName = `{generateur} (famille-inconnue)` })()
+	modele = construire(roblox, require("./biblio")(roblox))
+	return "le générateur a accepté la famille « Ascenseur »"
 end
 
 local faire = pannes[panne]

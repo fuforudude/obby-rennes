@@ -1,9 +1,9 @@
 -- Construction « Ascension » : l'empilement chaotique qui flotte au-dessus de Sup de Vinci (esprit Only Up).
 --
--- Renvoie une fonction qui reçoit R, les constructeurs Roblox (Instance, Vector3, Vector2, Color3, CFrame, Enum,
--- UDim2, NumberRange, NumberSequence, ColorSequence, ColorSequenceKeypoint), et rend le modèle construit :
--- - dans Lune, par outils/monde/generer.luau, qui écrit monde/Ascension.rbxm ;
--- - dans Studio, collée dans un execute_luau du MCP, pour un aperçu immédiat.
+-- Renvoie une fonction qui reçoit R (les constructeurs Roblox de Lune) et `biblio`, la bibliothèque commune des
+-- générateurs (outils/monde/biblio.luau : outils, palettes, source unique du parcours, Reglages), et rend le modèle
+-- construit. outils/monde/generer.luau l'appelle et écrit monde/Ascension.rbxm (aperçu dans Studio : par Rojo).
+-- La tour s'accroche à Sup de Vinci et à la salle de partiel par biblio.parcours (outils/monde/donnees/parcours.luau).
 --
 -- Le tracé. On sort de la salle de partiel (checkpoint 15, en 834, 42, 8) **par le haut** : la verrière ouverte dans
 -- le toit de Sup de Vinci (outils/monde/Parcours.luau) se franchit en trois dalles qui montent droit (48, 54, 60),
@@ -21,8 +21,9 @@
 -- Une respiration très courte par tranche évite d'enchaîner soixante sauts extrêmes sans reprendre son souffle.
 --
 -- Lisibilité : on ne pose les pieds que sur des **dalles horizontales**, saturées et cernées de la couleur de leur
--- tranche (contour SelectionBox). Tout le reste — les objets qui portent les dalles et le décor de fond — est
--- fantôme (sans collision, sans toucher, sans requête) et penché : rien de plat et de coloré ne peut tromper.
+-- tranche (contour SelectionBox). Les objets qui portent les dalles sont solides et tiennent dans leur aplomb : ce qui
+-- paraît être l'obstacle porte le joueur, et aucun saut n'en est raccourci (outils/monde/verifier-bords.luau). Le décor
+-- de fond est fantôme (sans collision, sans toucher, sans requête) et penché : rien de plat ne peut tromper.
 --
 -- Ce que le jeu attend (contrats de docs/specs/2026-11-18-tour-exigeante.md) :
 -- - tag « PiedAscension » : la plateforme de départ, où la chute renvoie ;
@@ -52,54 +53,123 @@
 -- Chaque dalle est posée à la distance calculée de la précédente : un chemin existe par construction.
 -- Contrôle : lune run outils/monde/verifier-ascension.luau
 
-return function(R)
+return function(R, biblio)
 	local Instance, Vector3, Color3, CFrame, Enum, UDim2 = R.Instance, R.Vector3, R.Color3, R.CFrame, R.Enum, R.UDim2
 	local Vector2, NumberRange, NumberSequence, ColorSequence, ColorSequenceKeypoint =
 		R.Vector2, R.NumberRange, R.NumberSequence, R.ColorSequence, R.ColorSequenceKeypoint
 
 	math.randomseed(20261118) -- toute la variation est tirée ici : la construction est reproductible
 
-	local CX, CZ = 845, 0 -- l'axe de l'ascension : le centre de Sup de Vinci
-	local BASE = 66 -- dessus du pied de l'ascension (le toit de la fac est à 56)
-	local NB_TRANCHES = 6
+	-- L'axe de l'ascension : le centre de Sup de Vinci ; le pied flotte 10 studs au-dessus de son toit (56).
+	local SDV = biblio.parcours.supDeVinci
+	local CX, CZ = (SDV.x1 + SDV.x2) / 2, (SDV.z1 + SDV.z2) / 2 -- 845, 0
+	local BASE = SDV.toit + 10 -- 66 : dessus du pied de l'ascension
+
+	-- Le chemin : six tranches de 43 studs, de plus en plus exigeantes et de plus en plus peuplées. Une entrée par
+	-- tranche, dans l'ordre de la montée : ajouter une tranche = ajouter une entrée (la hauteur de la tour suit).
+	-- - `couleur` : celle de la tranche (dalles, contours, lumières), prise si possible dans la palette commune
+	--   (biblio.accents, biblio.couleurs) : on voit d'un coup d'œil où l'on en est ;
+	-- - `serre` : la part du vide tenable qu'on s'autorise, LE bouton de difficulté (0,86 en bas, 0,96 en haut) ;
+	-- - `special` : les sauts « porte » (voir PORTES plus bas) et la respiration, par rang de pas ;
+	-- - `obstacles` : les familles posées sur la tranche, une par pas ; chacune doit avoir son poseur (registre
+	--   `poseurs` plus bas), sinon la génération échoue.
+	local segments = {
+		{
+			couleur = biblio.accents.vinci, -- 0 à 43
+			pas = 10,
+			serre = 0.86,
+			monteeMax = 7,
+			videMin = 10.5,
+			videMax = 13,
+			demi = { 3.6, 4.6 },
+			rayon = 24,
+			dAngle = 31,
+			special = { [3] = "double", [7] = "course", [9] = "respiration" },
+			obstacles = { "Mobile", "Tournant" },
+		},
+		{
+			couleur = biblio.accents.soif, -- 43 à 86
+			pas = 10,
+			serre = 0.89,
+			monteeMax = 7.5,
+			videMin = 11,
+			videMax = 13.5,
+			demi = { 3.4, 4.4 },
+			rayon = 26,
+			dAngle = 33,
+			special = { [4] = "dash", [8] = "double", [10] = "respiration" },
+			obstacles = { "Laser", "Effondrable", "Balancier" },
+		},
+		{
+			couleur = Color3.fromRGB(255, 140, 40), -- 86 à 129 (orange, un peu plus rouge que biblio.accents.coloc)
+			pas = 10,
+			serre = 0.92,
+			monteeMax = 8,
+			videMin = 11.5,
+			videMax = 14,
+			demi = { 3.2, 4.2 },
+			rayon = 28,
+			dAngle = 35,
+			special = { [4] = "course", [8] = "dash", [10] = "respiration" },
+			obstacles = { "PiegeMur", "Laser", "Mobile", "Tournant" },
+		},
+		{
+			couleur = biblio.accents.cortege, -- 129 à 172
+			pas = 11,
+			serre = 0.94,
+			monteeMax = 8.4,
+			videMin = 12,
+			videMax = 14.5,
+			demi = { 3, 4 },
+			rayon = 30,
+			dAngle = 36,
+			special = { [4] = "double", [8] = "course", [11] = "respiration" },
+			obstacles = { "Balancier", "PiegeMur", "Laser", "Effondrable", "Mobile", "Tournant" },
+		},
+		{
+			couleur = biblio.accents.tour, -- 172 à 215
+			pas = 11,
+			serre = 0.95,
+			monteeMax = 8.6,
+			videMin = 12.5,
+			videMax = 15,
+			demi = { 2.9, 3.8 },
+			rayon = 32,
+			dAngle = 38,
+			special = { [4] = "dash", [9] = "double", [11] = "respiration" },
+			obstacles = { "Laser", "Balancier", "PiegeMur", "Tournant", "Effondrable", "Mobile", "Laser" },
+		},
+		{
+			couleur = biblio.couleurs.checkpoint, -- 215 à 258 (cyan sommet)
+			pas = 11,
+			serre = 0.96,
+			monteeMax = 8.6,
+			videMin = 13,
+			videMax = 15.5,
+			demi = { 2.8, 3.7 },
+			rayon = 33,
+			dAngle = 39,
+			special = { [4] = "course", [8] = "dash", [11] = "respiration" },
+			obstacles = {
+				"PiegeMur",
+				"Laser",
+				"Tournant",
+				"Balancier",
+				"Mobile",
+				"Effondrable",
+				"Laser",
+				"PiegeMur",
+			},
+		},
+	}
+	local NB_TRANCHES = #segments
 	local TRANCHE = 43 -- 6 × 43 = 258 : la hauteur de la tour, découpée en six tranches de couleur
 	local SOMMET = BASE + NB_TRANCHES * TRANCHE -- 324 : 258 studs au-dessus du départ
 	local ECART_ETAGE = 15
 
-	-- Palette : celle du jeu (outils/monde/Parcours.luau).
-	local couleurs = {
-		bois = Color3.fromRGB(196, 132, 74),
-		chaise = Color3.fromRGB(64, 120, 235),
-		papier = Color3.fromRGB(255, 252, 235),
-		metro = Color3.fromRGB(235, 50, 60),
-		quai = Color3.fromRGB(150, 155, 165),
-		pancarte = Color3.fromRGB(255, 205, 40),
-		bac = Color3.fromRGB(40, 170, 90),
-		facade = Color3.fromRGB(250, 236, 205),
-		colombage = Color3.fromRGB(95, 55, 35),
-		toit = Color3.fromRGB(85, 95, 120),
-		ponton = Color3.fromRGB(170, 115, 70),
-		pierre = Color3.fromRGB(235, 222, 190),
-		vinci = Color3.fromRGB(25, 85, 185),
-		or_ = Color3.fromRGB(255, 200, 40),
-		checkpoint = Color3.fromRGB(70, 220, 255),
-		feuillage = Color3.fromRGB(70, 175, 75),
-		beton = Color3.fromRGB(205, 205, 210),
-		acier = Color3.fromRGB(120, 128, 140),
-		galette = Color3.fromRGB(205, 160, 95),
-		saucisse = Color3.fromRGB(175, 85, 60),
-		bus = Color3.fromRGB(235, 235, 240),
-	}
-	-- Une couleur par tranche de 43 studs : on voit d'un coup d'œil où l'on en est dans la montée.
-	local tranches = {
-		Color3.fromRGB(60, 140, 255), -- 0 à 43 (bleu Vinci)
-		Color3.fromRGB(255, 80, 190), -- 43 à 86 (rose rue de la Soif)
-		Color3.fromRGB(255, 140, 40), -- 86 à 129 (orange coloc)
-		Color3.fromRGB(255, 200, 30), -- 129 à 172 (jaune cortège)
-		Color3.fromRGB(120, 230, 40), -- 172 à 215 (vert tour)
-		Color3.fromRGB(70, 220, 255), -- 215 à 258 (cyan sommet)
-	}
-	local ACCES = Color3.fromRGB(255, 140, 60) -- l'accès depuis la salle de partiel (orange coloc)
+	-- Palette : celle du jeu (biblio.couleurs) ; l'accès depuis la salle de partiel est orange coloc.
+	local couleurs = biblio.couleurs
+	local ACCES = biblio.accents.coloc
 
 	local ascension = Instance.new("Model")
 	ascension.Name = "Ascension"
@@ -120,370 +190,15 @@ return function(R)
 	local dDecor = dossier("Decor")
 
 	---------------------------------------------------------------------------------------------------------------
-	-- Outils de construction (les mêmes que outils/monde/Parcours.luau : les constructions ne partagent pas de module).
-
-	-- Bloc ancré. `dessus` est la hauteur de sa face supérieure : on raisonne en « où pose-t-on les pieds ».
-	local function bloc(parent, nom: string, sx, sy, sz, x, dessus, z, couleur, materiau)
-		local p = Instance.new("Part")
-		p.Name = nom
-		p.Anchored = true
-		p.Size = Vector3.new(sx, sy, sz)
-		p.CFrame = CFrame.new(x, dessus - sy / 2, z)
-		p.Color = couleur
-		p.Material = materiau or Enum.Material.SmoothPlastic
-		p.TopSurface = Enum.SurfaceType.Smooth
-		p.BottomSurface = Enum.SurfaceType.Smooth
-		p.Parent = parent
-		return p
-	end
-
-	-- Décor : ne déclenche rien et ne prend pas de contour.
-	local function decor(p)
-		p.CanTouch = false
-		p.CanQuery = false
-		return p
-	end
-
-	-- Décor fantôme : on le traverse. Tout ce qui n'est pas une dalle du chemin l'est.
-	local function fantome(p)
-		decor(p)
-		p.CanCollide = false
-		return p
-	end
-
-	-- Dalle sur laquelle on marche (1 stud d'épaisseur) : la seule chose solide de cette carte.
-	local function dalle(parent, nom, sx, sz, x, dessus, z, couleur, materiau)
-		return bloc(parent, nom, sx, 1, sz, x, dessus, z, couleur, materiau)
-	end
-
+	-- Outils de construction et textes : la bibliothèque commune (outils/monde/biblio.luau), un seul exemplaire.
+	-- `piece`, `boule`, `cylindre` et `pente` sont fantômes ; `habiller` rend solide ce qui porte une dalle.
+	local bloc, dalle, decor, fantome, brut, piece =
+		biblio.bloc, biblio.dalle, biblio.decor, biblio.fantome, biblio.brut, biblio.piece
+	local boule, cylindre, pente, DEBOUT = biblio.boule, biblio.cylindre, biblio.pente, biblio.DEBOUT
+	local texte, etiquette, etiqueter, tableau, calibrerSurfaces =
+		biblio.texte, biblio.etiquette, biblio.etiqueter, biblio.tableau, biblio.calibrerSurfaces
 	local function contour(p, couleur, epaisseur)
-		local boiteSel = Instance.new("SelectionBox")
-		boiteSel.Name = "Contour"
-		boiteSel.Adornee = p
-		boiteSel.Color3 = couleur
-		boiteSel.LineThickness = epaisseur or 0.08
-		boiteSel.SurfaceTransparency = 1
-		boiteSel.Parent = p
-	end
-
-	local function boule(parent, nom, taille, x, y, z, couleur, materiau)
-		local b = Instance.new("Part")
-		b.Name = nom
-		b.Shape = Enum.PartType.Ball
-		b.Anchored = true
-		b.Size = Vector3.new(taille, taille, taille)
-		b.CFrame = CFrame.new(x, y, z)
-		b.Color = couleur
-		b.Material = materiau or Enum.Material.SmoothPlastic
-		b.Parent = parent
-		return fantome(b)
-	end
-
-	local DEBOUT = CFrame.Angles(0, 0, math.rad(90)) -- un cylindre Roblox est couché sur X : on le redresse
-	local function cylindre(parent, nom, longueur, diametre, cf, couleur, materiau)
-		local c = Instance.new("Part")
-		c.Name = nom
-		c.Shape = Enum.PartType.Cylinder
-		c.Anchored = true
-		c.Size = Vector3.new(longueur, diametre, diametre)
-		c.CFrame = cf
-		c.Color = couleur
-		c.Material = materiau or Enum.Material.SmoothPlastic
-		c.Parent = parent
-		return fantome(c)
-	end
-
-	-- Pièce ancrée placée par le CFrame de son centre, telle quelle (solide) : les obstacles qui poussent.
-	local function brut(parent, nom, sx, sy, sz, cf, couleur, materiau)
-		local p = Instance.new("Part")
-		p.Name = nom
-		p.Anchored = true
-		p.Size = Vector3.new(sx, sy, sz)
-		p.CFrame = cf
-		p.Color = couleur
-		p.Material = materiau or Enum.Material.SmoothPlastic
-		p.TopSurface = Enum.SurfaceType.Smooth
-		p.BottomSurface = Enum.SurfaceType.Smooth
-		p.Parent = parent
-		return p
-	end
-
-	-- Pièce fantôme placée par le CFrame de son centre : tout le décor penché de l'ascension.
-	local function piece(parent, nom, sx, sy, sz, cf, couleur, materiau)
-		return fantome(brut(parent, nom, sx, sy, sz, cf, couleur, materiau))
-	end
-
-	-- Pan incliné fantôme (WedgePart) : sa face verticale est du côté +Z local, la pente descend vers -Z local.
-	local function pente(parent, nom, sx, sy, sz, cf, couleur, materiau)
-		local w = Instance.new("WedgePart")
-		w.Name = nom
-		w.Anchored = true
-		w.Size = Vector3.new(sx, sy, sz)
-		w.CFrame = cf
-		w.Color = couleur
-		w.Material = materiau or Enum.Material.SmoothPlastic
-		w.TopSurface = Enum.SurfaceType.Smooth
-		w.BottomSurface = Enum.SurfaceType.Smooth
-		w.Parent = parent
-		return fantome(w)
-	end
-
-	-- Texte des SurfaceGui : TOUJOURS une taille fixe calculée, jamais TextScaled (en jeu, TextScaled rend un texte
-	-- minuscule sur ces panneaux ; la taille fixe est la seule qui a été vue lisible). Les trois constructions
-	-- (Parcours.luau, Evenements.luau et Ascension.luau) portent le même bloc ; outils/monde/verifier-ascension.luau le
-	-- compare à celui de Parcours.luau et refuse tout TextScaled ou TextSize < 12 sur une SurfaceGui.
-	-- DEBUT TEXTE_PUR
-	local TAILLE_MIN, TAILLE_MAX = 12, 100 -- TextSize : Roblox le borne à 100
-	local REMPLISSAGE_LARGEUR = 0.95 -- marge d'erreur sur la largeur estimée des caractères
-
-	-- Par police : largeur moyenne (en fraction de la taille) d'une minuscule, d'une majuscule, d'un chiffre, d'une
-	-- espace et d'un autre signe ; puis hauteur d'une ligne (en fraction de la taille). Estimations prudentes ; la
-	-- police Code est à chasse fixe (0,6).
-	local METRIQUES = {
-		Gotham = { 0.54, 0.70, 0.62, 0.27, 0.42, 1.2 },
-		GothamBold = { 0.57, 0.73, 0.64, 0.27, 0.44, 1.2 },
-		GothamBlack = { 0.61, 0.78, 0.68, 0.28, 0.46, 1.2 },
-		Code = { 0.6, 0.6, 0.6, 0.6, 0.6, 1.1 },
-	}
-
-	local function largeurCaractere(c: number, m): number
-		if (c >= 97 and c <= 122) or (c >= 0xDF and c <= 0xFF) then
-			return m[1]
-		elseif (c >= 65 and c <= 90) or (c >= 0xC0 and c <= 0xDE) then
-			return m[2]
-		elseif c >= 48 and c <= 57 then
-			return m[3]
-		elseif c == 32 then
-			return m[4]
-		end
-		return m[5]
-	end
-
-	-- Le texte en paragraphes (séparés par \n), chacun une liste de largeurs de mots (en fraction de la taille).
-	local function decouperTexte(contenu: string, m)
-		local paragraphes = {}
-		for ligne in string.gmatch(contenu .. "\n", "([^\n]*)\n") do
-			local mots = {}
-			for mot in string.gmatch(ligne, "%S+") do
-				local w = 0
-				for _, c in utf8.codes(mot) do
-					w += largeurCaractere(c, m)
-				end
-				table.insert(mots, w)
-			end
-			table.insert(paragraphes, mots)
-		end
-		return paragraphes
-	end
-
-	-- Nombre de lignes après retour à la ligne glouton, `capacite` étant la largeur de ligne en fraction de la taille.
-	local function compterLignes(paragraphes, espace: number, capacite: number): number
-		local n = 0
-		for _, mots in paragraphes do
-			n += 1
-			local courante = 0
-			for i, w in mots do
-				if i > 1 and courante + espace + w <= capacite then
-					courante += espace + w
-				else
-					if i > 1 then
-						n += 1
-					end
-					if w > capacite then -- mot plus long qu'une ligne : coupé
-						local en_plus = math.ceil(w / capacite) - 1
-						n += en_plus
-						courante = w - en_plus * capacite
-					else
-						courante = w
-					end
-				end
-			end
-		end
-		return n
-	end
-
-	-- La plus grande taille entière (12 à `plafond`, 100 par défaut) pour laquelle `contenu` tient dans largeur ×
-	-- hauteur pixels, à la ligne ; rend la taille et le nombre de lignes. 12 si rien ne tient.
-	local function ajusterTexte(contenu: string, police: string, largeur: number, hauteur: number, plafond: number?)
-		local m = METRIQUES[police] or METRIQUES.GothamBold
-		local paragraphes = decouperTexte(contenu, m)
-		local utile = largeur * REMPLISSAGE_LARGEUR
-		local function lignesA(s: number): number
-			return compterLignes(paragraphes, m[4], utile / s)
-		end
-		local function tient(s: number): boolean
-			return lignesA(s) * m[6] * s <= hauteur
-		end
-		local bas, haut = TAILLE_MIN, math.max(TAILLE_MIN, math.floor(plafond or TAILLE_MAX))
-		while bas < haut and tient(bas) do
-			local milieu = (bas + haut + 1) // 2
-			if tient(milieu) then
-				bas = milieu
-			else
-				haut = milieu - 1
-			end
-		end
-		return bas, lignesA(bas)
-	end
-
-	-- La seule règle de taille de texte : fixe, à la ligne, texte brut, entier entre 12 et 100.
-	local function reglerTexte(label, largeur: number, hauteur: number, contenu: string, plafond: number?)
-		local taille, lignes = ajusterTexte(contenu, label.Font.Name, largeur, hauteur, plafond)
-		label.TextScaled = false
-		label.TextWrapped = true
-		label.RichText = false
-		label.TextSize = taille
-		return taille, lignes
-	end
-	-- FIN TEXTE_PUR
-	-- Densité des SurfaceGui (même règle que Parcours.luau) : 40 px/stud, sauf les très grandes faces.
-	local DENSITE, DENSITE_MIN, GRANDE_FACE, TOILE_GRANDE = 40, 8, 15, 600
-
-	local function dimensionsFace(part, face)
-		local s = part.Size
-		if face == Enum.NormalId.Left or face == Enum.NormalId.Right then
-			return s.Z, s.Y
-		elseif face == Enum.NormalId.Top or face == Enum.NormalId.Bottom then
-			return s.X, s.Z
-		end
-		return s.X, s.Y
-	end
-
-	local function densiteDe(part, face)
-		local l, h = dimensionsFace(part, face)
-		local petite = math.min(l, h)
-		if petite < GRANDE_FACE then
-			return DENSITE
-		end
-		return math.clamp(TOILE_GRANDE / petite, DENSITE_MIN, DENSITE)
-	end
-
-	local function texteDeCalcul(label): string
-		return label:GetAttribute("TexteLePlusLong") or label.Text
-	end
-
-	local function dimensionsLabel(label, largeur: number, hauteur: number)
-		local s = label.Size
-		local w = s.X.Scale * largeur + s.X.Offset
-		local h = s.Y.Scale * hauteur + s.Y.Offset
-		local marge = label:FindFirstChildOfClass("UIPadding")
-		if marge then
-			w -= marge.PaddingLeft.Offset + marge.PaddingRight.Offset + (marge.PaddingLeft.Scale + marge.PaddingRight.Scale) * w
-			h -= marge.PaddingTop.Offset + marge.PaddingBottom.Offset + (marge.PaddingTop.Scale + marge.PaddingBottom.Scale) * h
-		end
-		return w, h
-	end
-
-	-- À appeler en fin de construction : densité de chaque SurfaceGui d'après sa face, puis taille fixe de ses textes.
-	local function calibrerSurfaces(racine)
-		for _, gui in racine:GetDescendants() do
-			if not (gui:IsA("SurfaceGui") and gui.Parent and gui.Parent:IsA("BasePart")) then
-				continue
-			end
-			local l, h = dimensionsFace(gui.Parent, gui.Face)
-			local densite = densiteDe(gui.Parent, gui.Face)
-			local labels = {}
-			for _, d in gui:GetDescendants() do
-				if d:IsA("TextLabel") then
-					table.insert(labels, d)
-				end
-			end
-			if #labels == 1 then
-				local seul = labels[1]
-				local s = seul.Size
-				if s.X.Scale == 1 and s.Y.Scale == 1 and s.X.Offset == 0 and s.Y.Offset == 0 then
-					local brut = ajusterTexte(texteDeCalcul(seul), seul.Font.Name, l * densite, h * densite, 100000)
-					if brut > TAILLE_MAX then
-						densite = math.clamp(densite * TAILLE_MAX / brut, DENSITE_MIN, densite)
-					end
-				end
-			end
-			gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-			gui.PixelsPerStud = densite
-			for _, label in labels do
-				local w, hauteur = dimensionsLabel(label, l * densite, h * densite)
-				reglerTexte(label, w, hauteur, texteDeCalcul(label))
-			end
-		end
-	end
-
-	local function texte(surface, contenu: string, couleurTexte, couleurFond)
-		local gui = Instance.new("SurfaceGui")
-		gui.Face = surface
-		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud -- densité réglée par calibrerSurfaces
-		local label = Instance.new("TextLabel")
-		label.Name = "Texte"
-		label.Size = UDim2.fromScale(1, 1)
-		label.BackgroundColor3 = couleurFond or Color3.fromRGB(25, 25, 30)
-		label.BackgroundTransparency = couleurFond and 0 or 0.1
-		label.TextColor3 = couleurTexte or Color3.fromRGB(255, 255, 255)
-		label.TextWrapped = true -- taille fixe réglée par calibrerSurfaces (reglerTexte)
-		label.Font = Enum.Font.GothamBold
-		label.Text = contenu
-		label.Parent = gui
-		return gui
-	end
-
-	-- Nom flottant au-dessus d'un objet, visible de loin.
-	local function etiquette(part, contenu: string, couleur, hauteur, portee)
-		local gui = Instance.new("BillboardGui")
-		gui.Size = UDim2.fromOffset(320, 60)
-		gui.StudsOffset = Vector3.new(0, hauteur or 4, 0)
-		gui.MaxDistance = portee or 250
-		local label = Instance.new("TextLabel")
-		label.Size = UDim2.fromScale(1, 1)
-		label.BackgroundTransparency = 1
-		label.TextColor3 = couleur or Color3.fromRGB(255, 255, 255)
-		label.TextStrokeTransparency = 0
-		label.TextScaled = true
-		label.Font = Enum.Font.GothamBlack
-		label.Text = contenu
-		label.Parent = gui
-		gui.Parent = part
-	end
-
-	local function etiqueter(p, tag: string)
-		p:AddTag(tag)
-		return p
-	end
-
-	-- Panneau de classement, accroché en l'air (pas de pieds : on est à 70 studs du sol).
-	local function tableau(parent, x, dessus, z, face, tag, intitule, couleurTitre)
-		local deCote = face == Enum.NormalId.Left or face == Enum.NormalId.Right
-		local sx, sz = if deCote then 1 else 14, if deCote then 14 else 1
-		local p = decor(bloc(parent, tag, sx, 10, sz, x, dessus + 11, z, Color3.fromRGB(20, 20, 30)))
-		etiqueter(p, tag)
-		local gui = Instance.new("SurfaceGui")
-		gui.Face = face
-		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud -- densité réglée par calibrerSurfaces
-		gui.Parent = p
-		local titre = Instance.new("TextLabel")
-		titre.Name = "Titre"
-		titre.Size = UDim2.fromScale(1, 0.18)
-		titre.BackgroundColor3 = couleurTitre
-		titre.TextColor3 = Color3.fromRGB(255, 255, 255)
-		titre.Font = Enum.Font.GothamBlack
-		titre.Text = intitule
-		titre.Parent = gui
-		local liste = Instance.new("TextLabel")
-		liste.Name = "Liste"
-		liste.Position = UDim2.fromScale(0.04, 0.2)
-		liste.Size = UDim2.fromScale(0.92, 0.78)
-		liste.BackgroundTransparency = 1
-		liste.TextColor3 = Color3.fromRGB(240, 240, 240)
-		-- Taille fixe calculée (calibrerSurfaces) pour le pire cas écrit par src/serveur/Classement.luau : 10 lignes
-		-- « %2d. %-14s valeur » (valeur de 10 caractères au plus), en police Code.
-		local lignes = {}
-		for rang = 1, 10 do
-			table.insert(lignes, string.format("%2d. %-14s %s", rang, "WWWWWWWWWWWWWW", "12 345 678"))
-		end
-		liste:SetAttribute("TexteLePlusLong", table.concat(lignes, "\n"))
-		liste.TextXAlignment = Enum.TextXAlignment.Left
-		liste.TextYAlignment = Enum.TextYAlignment.Top
-		liste.Font = Enum.Font.Code
-		liste.Text = "Chargement…"
-		liste.Parent = gui
-		return p
+		biblio.contour(p, couleur, epaisseur or 0.08) -- un peu plus épais que dans le tuto : on voit la tour de loin
 	end
 
 	local function lumiere(part, couleur, portee, force)
@@ -505,12 +220,24 @@ return function(R)
 
 	---------------------------------------------------------------------------------------------------------------
 	-- Le vocabulaire visuel de l'ascension : chaque dalle du chemin est habillée d'un objet rennais, posé SOUS elle
-	-- (la dalle est son toit, son assise, son plateau). Tout l'habillage est fantôme et volontairement penché.
+	-- (la dalle est son toit, son assise, son plateau). L'habillage est solide, d'aplomb et tient sous sa dalle
+	-- (`habiller`, plus bas) : ce qui paraît être l'obstacle porte le joueur, et aucun saut n'en est raccourci.
 
 	-- Centre, dessus et demi-dimensions d'une dalle.
 	local function reperes(p)
 		local pos, s = p.CFrame.Position, p.Size
 		return pos.X, pos.Y + s.Y / 2, pos.Z, s.X / 2, s.Z / 2
+	end
+
+	-- Inclinaison ou orientation tirée, mais ramenée d'aplomb (0) ou au quart de tour : penché ou de biais, l'objet
+	-- dépasserait de sa dalle. Le tirage reste, pour que ceux qui le suivent ne bougent pas.
+	local function aplomb(a: number, b: number): number
+		entre(a, b)
+		return 0
+	end
+	local function quart(pas: number?): number
+		local p = pas or 90
+		return math.rad(p * math.floor(entre(0, 360) / p + 0.5))
 	end
 
 	local SLOGANS = {
@@ -526,18 +253,18 @@ return function(R)
 		"ON Y EST PRESQUE (NON)",
 	}
 
-	-- Morceau d'immeuble rennais retourné : façade penchée, bandeaux de fenêtres, un balcon dans le vide.
+	-- Morceau d'immeuble rennais retourné : façade, bandeaux de fenêtres, un balcon dans le vide.
 	local function objetImmeuble(parent, p, accent)
 		local x, y, z, hx, hz = reperes(p)
 		local h = entre(10, 18)
-		local inclinaison = CFrame.Angles(math.rad(entre(-18, 18)), math.rad(entre(0, 360)), math.rad(entre(-18, 18)))
+		local inclinaison = CFrame.Angles(aplomb(-18, 18), quart(), aplomb(-18, 18))
 		local corps = CFrame.new(x, y - 1 - h / 2, z) * inclinaison
 		piece(
 			parent,
 			"Facade",
-			hx * 2 + 1.5,
+			hx * 2 - 1.6, -- la place du balcon
 			h,
-			hz * 2 + 1.5,
+			hz * 2,
 			corps,
 			choix({ couleurs.facade, couleurs.pierre }),
 			Enum.Material.Concrete
@@ -546,9 +273,9 @@ return function(R)
 			piece(
 				parent,
 				"Fenetres",
-				hx * 2 + 1.7,
+				hx * 2 - 1.4,
 				1.8,
-				hz * 2 + 1.7,
+				hz * 2 + 0.2,
 				corps * CFrame.new(0, h * k, 0),
 				Color3.fromRGB(150, 200, 235),
 				Enum.Material.Glass
@@ -557,10 +284,10 @@ return function(R)
 		piece(
 			parent,
 			"Balcon",
-			3.5,
+			1.2,
 			0.4,
 			2.5,
-			corps * CFrame.new(hx + 2, h * 0.3, 0) * CFrame.Angles(0, 0, math.rad(12)),
+			corps * CFrame.new(hx - 0.4, h * 0.3, 0),
 			couleurs.acier,
 			Enum.Material.Metal
 		)
@@ -570,7 +297,7 @@ return function(R)
 			0.5,
 			h * 0.8,
 			0.5,
-			corps * CFrame.new(hx * 0.6, 0, hz * 0.9),
+			corps * CFrame.new(hx * 0.6, 0, hz - 0.1),
 			couleurs.colombage,
 			Enum.Material.Wood
 		)
@@ -578,9 +305,9 @@ return function(R)
 			piece(
 				parent,
 				"ToitArrache",
-				hx * 2 + 2,
+				hx * 2 - 1.6, -- pas plus large que la façade : ce serait un rebord
 				2,
-				hz * 2 + 2,
+				hz * 2,
 				corps * CFrame.new(0, -h / 2 - 1, 0),
 				couleurs.toit,
 				Enum.Material.Slate
@@ -593,8 +320,8 @@ return function(R)
 	local function objetBus(parent, p, accent)
 		local x, y, z, hx, hz = reperes(p)
 		local longX = hx >= hz
-		local sx, sz = if longX then hx * 2 + 4 else hx * 2 + 1, if longX then hz * 2 + 1 else hz * 2 + 4
-		local corps = CFrame.new(x, y - 4.5, z) * CFrame.Angles(0, 0, math.rad(entre(-7, 7)))
+		local sx, sz = hx * 2, hz * 2
+		local corps = CFrame.new(x, y - 4.5, z) * CFrame.Angles(0, 0, aplomb(-7, 7))
 		piece(parent, "Bus", sx, 7, sz, corps, couleurs.bus)
 		piece(parent, "BandeBus", sx + 0.2, 1.8, sz + 0.2, corps * CFrame.new(0, -2, 0), couleurs.metro)
 		piece(
@@ -637,21 +364,21 @@ return function(R)
 		contour(p, accent)
 	end
 
-	-- Rame de métro debout : la dalle est le flanc d'une voiture plantée à la verticale.
+	-- Rame de métro debout : la dalle est le bout d'une voiture plantée à la verticale.
 	local function objetRame(parent, p, accent)
 		local x, y, z, hx, hz = reperes(p)
-		local inclinaison = CFrame.Angles(math.rad(entre(70, 110)), math.rad(entre(0, 360)), 0)
-		local corps = CFrame.new(x, y - 8, z) * inclinaison
-		piece(parent, "Rame", hx * 2 + 1, 16, hz * 2 + 1, corps, couleurs.quai, Enum.Material.Metal)
-		piece(parent, "BandeauRame", hx * 2 + 1.2, 2.2, hz * 2 + 1.2, corps * CFrame.new(0, 5, 0), couleurs.metro)
-		for _, k in { -3, 2 } do
+		local inclinaison = CFrame.Angles(aplomb(70, 110), quart(), 0)
+		local corps = CFrame.new(x, y - 5.5, z) * inclinaison -- pas plus long : il descendrait dans les sauts d'en dessous
+		piece(parent, "Rame", hx * 2, 9, hz * 2, corps, couleurs.quai, Enum.Material.Metal)
+		piece(parent, "BandeauRame", hx * 2 + 0.2, 2.2, hz * 2 + 0.2, corps * CFrame.new(0, 3, 0), couleurs.metro)
+		for _, k in { -2.6, 0.2 } do
 			piece(
 				parent,
 				"PorteRame",
-				hx * 2 + 1.3,
-				3,
+				hx * 2 + 0.2,
+				2.4,
 				2.2,
-				corps * CFrame.new(0, k, hz),
+				corps * CFrame.new(0, k, hz - 1),
 				Color3.fromRGB(40, 50, 70),
 				Enum.Material.Glass
 			)
@@ -659,16 +386,16 @@ return function(R)
 		cylindre(
 			parent,
 			"Pantographe",
-			4,
+			3,
 			0.4,
-			corps * CFrame.new(0, -8, 0) * CFrame.Angles(0, 0, math.rad(90)),
+			corps * CFrame.new(0, -4.5, 0) * CFrame.Angles(0, 0, math.rad(90)),
 			couleurs.acier,
 			Enum.Material.Metal
 		)
 		contour(p, accent)
 	end
 
-	-- Grue de chantier : la dalle est sa flèche, la tour part en biais dans le vide.
+	-- Grue de chantier : la dalle est sa flèche, la tour plonge dans le vide.
 	local function objetGrue(parent, p, accent)
 		local x, y, z, hx, hz = reperes(p)
 		local longX = hx >= hz
@@ -688,9 +415,9 @@ return function(R)
 			parent,
 			"TourGrue",
 			2.2,
-			22,
+			10, -- plus long, il descendrait dans les sauts du tour d'en dessous
 			2.2,
-			CFrame.new(x, y - 13, z) * CFrame.Angles(math.rad(entre(-14, 14)), 0, math.rad(entre(-14, 14))),
+			CFrame.new(x, y - 7, z) * CFrame.Angles(aplomb(-14, 14), 0, aplomb(-14, 14)),
 			jaune,
 			mat
 		)
@@ -700,13 +427,13 @@ return function(R)
 			3,
 			3,
 			3,
-			CFrame.new(x + (if longX then -hx - 1 else 0), y - 2.5, z + (if longX then 0 else -hz - 1)),
+			CFrame.new(x + (if longX then -hx + 1.5 else 0), y - 2.5, z + (if longX then 0 else -hz + 1.5)),
 			couleurs.beton,
 			Enum.Material.Concrete
 		)
 		local bout = CFrame.new(x + (if longX then hx - 1 else 0), y - 1, z + (if longX then 0 else hz - 1))
-		piece(parent, "Cable", 0.2, 7, 0.2, bout * CFrame.new(0, -3.5, 0), Color3.fromRGB(40, 40, 45), mat)
-		piece(parent, "Crochet", 1.2, 1.2, 1.2, bout * CFrame.new(0, -7.5, 0), couleurs.acier, mat)
+		piece(parent, "Cable", 0.2, 3, 0.2, bout * CFrame.new(0, -1.5, 0), Color3.fromRGB(40, 40, 45), mat)
+		piece(parent, "Crochet", 1.2, 1.2, 1.2, bout * CFrame.new(0, -3.5, 0), couleurs.acier, mat)
 		contour(p, accent)
 	end
 
@@ -723,7 +450,7 @@ return function(R)
 					h,
 					0.45,
 					CFrame.new(x + sx * (hx - 0.4), y - 1 - h / 2, z + sz * (hz - 0.4))
-						* CFrame.Angles(0, 0, math.rad(entre(-5, 5))),
+						* CFrame.Angles(0, 0, aplomb(-5, 5)),
 					couleurs.acier,
 					Enum.Material.Metal
 				)
@@ -735,17 +462,17 @@ return function(R)
 			hx * 1.8,
 			0.4,
 			hz * 1.8,
-			CFrame.new(x, y - h * 0.55, z),
+			CFrame.new(x, y - 5, z), -- trop près de la dalle pour qu'on tienne debout entre les deux
 			couleurs.ponton,
 			Enum.Material.Wood
 		)
 		piece(
 			parent,
-			"Diagonale",
-			math.sqrt((hx * 2) ^ 2 + h ^ 2),
+			"Moise",
+			hx * 2 - 0.8,
 			0.3,
 			0.3,
-			CFrame.new(x, y - 1 - h / 2, z + hz - 0.4) * CFrame.Angles(0, 0, math.atan2(h, hx * 2)),
+			CFrame.new(x, y - 3, z + hz - 0.4),
 			couleurs.acier,
 			Enum.Material.Metal
 		)
@@ -767,19 +494,18 @@ return function(R)
 		local x, y, z, hx, hz = reperes(p)
 		local longX = hx >= hz
 		local l = (if longX then hx else hz) * 2 - 0.5
-		local cadre = CFrame.new(x, y - 5, z)
-			* CFrame.Angles(0, if longX then 0 else math.rad(90), math.rad(entre(-9, 9)))
+		local cadre = CFrame.new(x, y - 5, z) * CFrame.Angles(0, if longX then 0 else math.rad(90), aplomb(-9, 9))
 		local affiche = piece(parent, "Affiche", l, 7, 0.4, cadre, Color3.fromRGB(25, 25, 35))
 		texte(Enum.NormalId.Front, choix(SLOGANS), couleurs.or_).Parent = affiche
 		texte(Enum.NormalId.Back, choix(SLOGANS), couleurs.checkpoint).Parent = affiche
-		piece(parent, "Lisere", l + 0.4, 0.3, 0.6, cadre * CFrame.new(0, 3.7, 0), accent, Enum.Material.Neon)
+		piece(parent, "Lisere", l, 0.3, 0.6, cadre * CFrame.new(0, 3.7, 0), accent, Enum.Material.Neon)
 		for _, d in { -1, 1 } do
 			piece(
 				parent,
 				"Pied",
 				0.6,
 				12,
-				0.6,
+				0.38, -- pas plus épais que l'affiche : ce serait un rebord
 				cadre * CFrame.new(d * l * 0.35, -9, 0),
 				couleurs.acier,
 				Enum.Material.Metal
@@ -788,21 +514,21 @@ return function(R)
 		contour(p, accent)
 	end
 
-	-- Canapé : la dalle est l'assise.
+	-- Canapé retourné : la dalle est posée sur son dessous, le dossier pend.
 	local function objetCanape(parent, p, accent)
 		local x, y, z, hx, hz = reperes(p)
 		local tissu = choix({ Color3.fromRGB(190, 70, 90), Color3.fromRGB(70, 110, 170), Color3.fromRGB(110, 150, 90) })
-		local base = CFrame.new(x, y - 2.5, z) * CFrame.Angles(0, math.rad(entre(0, 360)), math.rad(entre(-8, 8)))
-		piece(parent, "Assise", hx * 2 + 0.6, 3, hz * 2 + 0.6, base, tissu, Enum.Material.Fabric)
-		piece(parent, "Dossier", hx * 2 + 0.6, 4, 1.2, base * CFrame.new(0, 3, -hz), tissu, Enum.Material.Fabric)
+		local base = CFrame.new(x, y - 2.5, z) * CFrame.Angles(0, quart(), aplomb(-8, 8))
+		piece(parent, "Assise", hx * 2, 3, hz * 2, base, tissu, Enum.Material.Fabric)
+		piece(parent, "Dossier", hx * 2, 4, 1.2, base * CFrame.new(0, -3, 0.6 - hz), tissu, Enum.Material.Fabric)
 		for _, d in { -1, 1 } do
 			piece(
 				parent,
 				"Accoudoir",
 				1.2,
 				3,
-				hz * 2 + 0.6,
-				base * CFrame.new(d * hx, 1.5, 0),
+				hz * 2,
+				base * CFrame.new(d * (hx - 0.6), -2, 0),
 				tissu,
 				Enum.Material.Fabric
 			)
@@ -813,29 +539,17 @@ return function(R)
 			hx,
 			0.8,
 			hz,
-			base * CFrame.new(0, 1.8, 0.4),
+			base * CFrame.new(0, -1.8, 0.4),
 			Color3.fromRGB(240, 230, 200),
 			Enum.Material.Fabric
 		)
-		for _, d in { -1, 1 } do
-			piece(
-				parent,
-				"PiedCanape",
-				0.6,
-				1.6,
-				0.6,
-				base * CFrame.new(d * hx * 0.7, -2.2, 0),
-				couleurs.bois,
-				Enum.Material.Wood
-			)
-		end
 		contour(p, accent)
 	end
 
 	-- Armoire couchée : la dalle est son flanc.
 	local function objetArmoire(parent, p, accent)
 		local x, y, z, hx, hz = reperes(p)
-		local base = CFrame.new(x, y - 3, z) * CFrame.Angles(math.rad(entre(-12, 12)), math.rad(entre(0, 360)), 0)
+		local base = CFrame.new(x, y - 3, z) * CFrame.Angles(aplomb(-12, 12), quart(), 0)
 		piece(parent, "Armoire", hx * 2 + 0.5, 5, hz * 2 + 0.5, base, couleurs.bois, Enum.Material.Wood)
 		for _, d in { -1, 1 } do
 			piece(
@@ -853,7 +567,7 @@ return function(R)
 				"Poignee",
 				0.8,
 				0.3,
-				base * CFrame.new(d * 0.6, 0, hz + 0.6) * CFrame.Angles(math.rad(90), 0, 0),
+				base * CFrame.new(d * 0.6, 0, hz + 0.4) * CFrame.Angles(math.rad(90), 0, 0),
 				couleurs.acier,
 				Enum.Material.Metal
 			)
@@ -882,16 +596,14 @@ return function(R)
 					0.5,
 					4,
 					0.5,
-					CFrame.new(x + sx * (hx - 0.6), y - 3, z + sz * (hz - 0.6))
-						* CFrame.Angles(math.rad(entre(-6, 6)), 0, 0),
+					CFrame.new(x + sx * (hx - 0.6), y - 3, z + sz * (hz - 0.6)) * CFrame.Angles(aplomb(-6, 6), 0, 0),
 					couleurs.bois,
 					Enum.Material.Wood
 				)
 			end
 		end
 		piece(parent, "Caisson", hx, 2.5, hz, CFrame.new(x + hx * 0.4, y - 2.5, z), couleurs.bois, Enum.Material.Wood)
-		local chaise = CFrame.new(x - hx - 1, y - 5, z)
-			* CFrame.Angles(math.rad(entre(-25, 25)), math.rad(entre(0, 360)), math.rad(entre(-25, 25)))
+		local chaise = CFrame.new(x - hx + 1.4, y - 4, z) * CFrame.Angles(aplomb(-25, 25), quart(), aplomb(-25, 25))
 		piece(parent, "Chaise", 2.4, 0.4, 2.4, chaise, couleurs.chaise)
 		piece(parent, "DossierChaise", 2.4, 2.4, 0.4, chaise * CFrame.new(0, 1.4, -1), couleurs.chaise)
 		local copie = piece(
@@ -907,20 +619,20 @@ return function(R)
 		contour(p, accent)
 	end
 
-	-- Bouée de la Vilaine : la dalle est posée au milieu de l'anneau.
+	-- Bouée de la Vilaine : la dalle est posée sur l'anneau, aussi large que lui.
 	local function objetBouee(parent, p, accent)
 		local x, y, z, hx, hz = reperes(p)
-		local r = math.max(hx, hz) + 2
-		cylindre(parent, "Bouee", 2.2, r * 2, CFrame.new(x, y - 2, z) * DEBOUT, Color3.fromRGB(245, 245, 245))
+		local r = math.max(hx, hz)
+		cylindre(parent, "Bouee", 1.2, r * 2, CFrame.new(x, y - 1.6, z) * DEBOUT, Color3.fromRGB(245, 245, 245))
 		for i = 0, 3 do
 			local a = i * math.pi / 2 + math.rad(45)
 			piece(
 				parent,
 				"Quartier",
-				r * 0.8,
-				2.4,
-				r * 0.8,
-				CFrame.new(x + math.cos(a) * r * 0.75, y - 2, z + math.sin(a) * r * 0.75) * CFrame.Angles(0, -a, 0),
+				r * 0.55,
+				1.4,
+				r * 0.55,
+				CFrame.new(x + math.cos(a) * r * 0.5, y - 1.6, z + math.sin(a) * r * 0.5) * CFrame.Angles(0, -a, 0),
 				if i % 2 == 0 then couleurs.metro else Color3.fromRGB(245, 245, 245)
 			)
 		end
@@ -930,7 +642,7 @@ return function(R)
 			0.25,
 			9,
 			0.25,
-			CFrame.new(x + r, y - 6, z) * CFrame.Angles(math.rad(14), 0, 0),
+			CFrame.new(x + r - 0.5, y - 6, z),
 			couleurs.ponton,
 			Enum.Material.Fabric
 		)
@@ -940,38 +652,30 @@ return function(R)
 	-- Poubelle du cortège : la dalle est son couvercle.
 	local function objetPoubelle(parent, p, accent)
 		local x, y, z, hx, hz = reperes(p)
-		local corps = CFrame.new(x, y - 3.5, z) * CFrame.Angles(math.rad(entre(-10, 10)), 0, math.rad(entre(-10, 10)))
+		local corps = CFrame.new(x, y - 3.5, z) * CFrame.Angles(aplomb(-10, 10), 0, aplomb(-10, 10))
 		piece(parent, "Bac", hx * 2 - 0.4, 6, hz * 2 - 0.4, corps, couleurs.bac)
-		piece(
-			parent,
-			"Rebord",
-			hx * 2 + 0.3,
-			0.6,
-			hz * 2 + 0.3,
-			corps * CFrame.new(0, 2.8, 0),
-			Color3.fromRGB(30, 120, 65)
-		)
+		piece(parent, "Rebord", hx * 2, 0.6, hz * 2, corps * CFrame.new(0, 2.8, 0), Color3.fromRGB(30, 120, 65))
 		for _, d in { -1, 1 } do
 			cylindre(
 				parent,
 				"Roulette",
 				0.6,
 				1.4,
-				corps * CFrame.new(d * (hx - 0.8), -3.2, 0) * CFrame.Angles(0, math.rad(90), 0),
+				corps * CFrame.new(d * (hx - 1), -3.2, 0) * CFrame.Angles(0, math.rad(90), 0),
 				Color3.fromRGB(30, 30, 30)
 			)
 		end
-		boule(parent, "Sac", 3, x + hx + 1, y - 2, z - hz, Color3.fromRGB(35, 35, 40))
+		boule(parent, "Sac", 3, x + hx - 1.8, y - 8, z - hz + 1.8, Color3.fromRGB(35, 35, 40))
 		contour(p, accent)
 	end
 
 	-- Pancarte du cortège, plantée à l'envers.
 	local function objetPancarte(parent, p, accent)
 		local x, y, z, hx, hz = reperes(p)
-		local base = CFrame.new(x, y - 1, z) * CFrame.Angles(0, math.rad(entre(0, 360)), math.rad(entre(-12, 12)))
+		local base = CFrame.new(x, y - 1, z) * CFrame.Angles(0, quart(), aplomb(-12, 12))
 		piece(parent, "Manche", 0.5, 14, 0.5, base * CFrame.new(0, -8, 0), couleurs.bois, Enum.Material.Wood)
 		local carton =
-			piece(parent, "Carton", math.max(hx, hz) * 2.2, 5, 0.35, base * CFrame.new(0, -5, 0.6), couleurs.pancarte)
+			piece(parent, "Carton", math.max(hx, hz) * 2, 5, 0.35, base * CFrame.new(0, -5, 0.6), couleurs.pancarte)
 		texte(Enum.NormalId.Front, choix(SLOGANS), Color3.fromRGB(35, 30, 20), couleurs.pancarte).Parent = carton
 		piece(parent, "Scotch", 1.6, 0.2, 0.8, base * CFrame.new(0, -2.6, 0.5), couleurs.papier, Enum.Material.Fabric)
 		contour(p, accent)
@@ -980,7 +684,7 @@ return function(R)
 	-- La galette-saucisse géante : la dalle est la galette, la saucisse roule à côté.
 	local function objetGalette(parent, p, accent)
 		local x, y, z, hx, hz = reperes(p)
-		local r = math.max(hx, hz) + 2.5
+		local r = math.max(hx, hz)
 		cylindre(
 			parent,
 			"Galette",
@@ -1004,17 +708,17 @@ return function(R)
 			r * 1.6,
 			0.1,
 			r * 1.6,
-			CFrame.new(x, y - 2.7, z) * CFrame.Angles(math.rad(6), math.rad(entre(0, 360)), 0),
+			CFrame.new(x, y - 2.65, z) * CFrame.Angles(0, quart(), 0),
 			couleurs.papier
 		)
-		piece(parent, "Moutarde", 0.6, 0.25, r, CFrame.new(x, y - 0.6, z - r * 0.55), couleurs.pancarte)
+		piece(parent, "Moutarde", 0.6, 0.25, r * 0.8, CFrame.new(x, y - 0.6, z - r * 0.55), couleurs.pancarte)
 		contour(p, accent)
 	end
 
 	-- Container de chantier, panneau de rue, cabine : des objets simples pour varier.
 	local function objetContainer(parent, p, accent)
 		local x, y, z, hx, hz = reperes(p)
-		local base = CFrame.new(x, y - 3, z) * CFrame.Angles(math.rad(entre(-9, 9)), math.rad(entre(0, 360)), 0)
+		local base = CFrame.new(x, y - 3, z) * CFrame.Angles(aplomb(-9, 9), quart(180), 0)
 		local teinte = choix({ Color3.fromRGB(200, 70, 60), Color3.fromRGB(60, 120, 160), couleurs.pancarte })
 		piece(parent, "Container", hx * 2 + 0.6, 5, hz * 2 + 0.6, base, teinte, Enum.Material.CorrodedMetal)
 		for _, d in { -1, 1 } do
@@ -1049,6 +753,40 @@ return function(R)
 		{ construire = objetGalette, long = false },
 		{ construire = objetContainer, long = true },
 	}
+
+	-- Pose l'habillage d'une dalle, le réduit d'un seul tenant (autour du centre de la face de dessous) jusqu'à ce qu'il
+	-- tienne dans son aplomb, et le rend solide. Solide sans requête (`decor`) : ce n'est pas une plateforme, et on ne
+	-- peut se tenir debout nulle part dessus (outils/monde/verifier-bords.luau le prouve). Restent traversables les
+	-- reliefs plaqués (0,1 stud : solides, ils feraient des rebords) et la corde de la bouée.
+	local RELIEFS = { Fenetres = true, BandeBus = true, PorteRame = true, Copie = true, Cordage = true }
+	local function habiller(objet, parent, p, accent)
+		local x, y, z, hx, hz = reperes(p)
+		local dejaLa = #parent:GetChildren()
+		objet(parent, p, accent)
+		local pieces, k = {}, 1
+		for i, e in parent:GetChildren() do
+			if i <= dejaLa or e.Name == "Copie" then
+				continue
+			end
+			local cf, t = e.CFrame, e.Size
+			local a, b, c = cf.XVector * (t.X / 2), cf.YVector * (t.Y / 2), cf.ZVector * (t.Z / 2)
+			k = math.min(
+				k,
+				(hx - 0.05) / (math.abs(cf.X - x) + math.abs(a.X) + math.abs(b.X) + math.abs(c.X)),
+				(hz - 0.05) / (math.abs(cf.Z - z) + math.abs(a.Z) + math.abs(b.Z) + math.abs(c.Z))
+			)
+			table.insert(pieces, e)
+		end
+		local pied = Vector3.new(x, y - 1, z)
+		for _, e in pieces do
+			local position = e.CFrame.Position
+			e.Size *= k
+			e.CFrame = (e.CFrame - position) + (pied + (position - pied) * k)
+			if not RELIEFS[e.Name] then
+				e.CanCollide = true
+			end
+		end
+	end
 
 	local function melange(a, b, t: number)
 		return Color3.new(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t)
@@ -1103,11 +841,16 @@ return function(R)
 	-- vide et 4,5 de montée ; en courant 8 à 9 de vide ; double saut 9 de montée en tout ; dash 8 à 12 de vide en
 	-- plus. Plus on monte, moins on avance : le vide tenable va de 16 studs à plat à 6 studs pour 9 de montée. Une
 	-- descente aide un peu. C'est la règle que reprend outils/monde/verifier-ascension.luau.
-	local MONTEE_MAX, VIDE_MAX = 9, 16
+	-- Constantes lues dans src/partage/Reglages.luau (bloc CONTROLE_*, les mêmes que le contrôle) : 9 de montée au
+	-- plus, 16 de vide à plat, 10 de vide perdus en montant au maximum, 1 de vide gagné par 4 descendus (4 au plus).
+	local Reglages = biblio.Reglages
+	local MONTEE_MAX, VIDE_MAX = Reglages.CONTROLE_MONTEE_DOUBLE, Reglages.CONTROLE_ASCENSION_VIDE_MAX
+	local PERTE_MAX = Reglages.CONTROLE_ASCENSION_PERTE * VIDE_MAX
+	local BONUS_DESCENTE, DESCENTE_PAS = Reglages.CONTROLE_ASCENSION_BONUS_DESCENTE, Reglages.CONTROLE_DESCENTE_PAS
 	local function videTenable(montee: number): number
-		local v = VIDE_MAX - 10 * math.max(0, montee) / MONTEE_MAX
+		local v = VIDE_MAX - PERTE_MAX * math.max(0, montee) / MONTEE_MAX
 		if montee < 0 then
-			v += math.min(4, -montee / 4)
+			v += math.min(BONUS_DESCENTE, -montee / DESCENTE_PAS)
 		end
 		return v
 	end
@@ -1141,7 +884,7 @@ return function(R)
 	-- La couleur de la tranche de 43 studs où l'on se trouve.
 	local function teinteDe(y: number)
 		local k = math.floor((y - BASE) / TRANCHE) + 1
-		return tranches[math.clamp(k, 1, #tranches)]
+		return segments[math.clamp(k, 1, #segments)].couleur
 	end
 
 	---------------------------------------------------------------------------------------------------------------
@@ -1151,20 +894,43 @@ return function(R)
 	etiqueter(pied, "PiedAscension")
 	pied:SetAttribute("Hauteur", BASE)
 	pied:SetAttribute("HauteurRelative", 0)
-	contour(pied, tranches[1], 0.22)
-	etiquette(pied, "PIED DE L'ASCENSION", tranches[1], 7, 400)
-	lumiere(pied, tranches[1], 40, 1.6)
-	fantome(bloc(dPied, "Lisere", 28, 0.4, 28, CX, BASE + 0.1, CZ, tranches[1], Enum.Material.Neon))
+	contour(pied, segments[1].couleur, 0.22)
+	etiquette(pied, "PIED DE L'ASCENSION", segments[1].couleur, 7, 400)
+	lumiere(pied, segments[1].couleur, 40, 1.6)
+	-- Le liseré ne dépasse pas de la dalle : plus large qu'elle, il passerait pour du sol.
+	fantome(bloc(dPied, "Lisere", 26.2, 0.4, 26.2, CX, BASE + 0.1, CZ, segments[1].couleur, Enum.Material.Neon))
 	for _, c in { -1, 1 } do
-		fantome(
-			bloc(dPied, "PilierPortique", 1, 14, 1, CX - 13, BASE + 14, CZ + c * 12, tranches[1], Enum.Material.Metal)
+		-- Solide, sur la dalle, en retrait du bord d'où l'on part vers la première dalle.
+		decor(
+			bloc(
+				dPied,
+				"PilierPortique",
+				1,
+				17,
+				1,
+				CX - 8,
+				BASE + 17,
+				CZ + c * 12.5,
+				segments[1].couleur,
+				Enum.Material.Metal
+			)
 		)
 	end
-	local fronton = fantome(bloc(dPied, "Portique", 1.2, 4, 26, CX - 13, BASE + 17, CZ, Color3.fromRGB(20, 20, 30)))
-	texte(Enum.NormalId.Right, "L'ASCENSION", tranches[1]).Parent = fronton
+	local fronton = fantome(bloc(dPied, "Portique", 1.2, 4, 26, CX - 8, BASE + 17.1, CZ, Color3.fromRGB(20, 20, 30)))
+	texte(Enum.NormalId.Right, "L'ASCENSION", segments[1].couleur).Parent = fronton
 	local regles = fantome(bloc(dPied, "Regles", 12, 6, 0.4, CX + 2, BASE + 11, CZ - 14, Color3.fromRGB(20, 20, 30)))
 	texte(Enum.NormalId.Back, "Tomber ramène ici.\nAucun palier : 258 studs d'un trait.", couleurs.or_).Parent = regles
-	tableau(dPied, CX - 9, BASE, CZ + 14.5, Enum.NormalId.Front, "TableauHauteur", "Plus haut montés", tranches[1])
+	tableau(
+		dPied,
+		CX - 9,
+		BASE,
+		CZ + 14.5,
+		Enum.NormalId.Front,
+		"TableauHauteur",
+		"Plus haut montés",
+		segments[1].couleur,
+		true -- accroché en l'air (pas de pieds : on est à 70 studs du sol)
+	)
 	tableau(
 		dPied,
 		CX + 9,
@@ -1173,29 +939,36 @@ return function(R)
 		Enum.NormalId.Front,
 		"TableauAscension",
 		"Meilleures ascensions",
-		couleurs.or_
+		couleurs.or_,
+		true
 	)
-	-- Un bout de toit arraché sous le pied : on comprend qu'il flotte.
-	piece(
-		dPied,
-		"ToitArrache",
-		30,
-		3,
-		30,
-		CFrame.new(CX, BASE - 3, CZ) * CFrame.Angles(math.rad(4), 0, math.rad(-3)),
-		couleurs.toit,
-		Enum.Material.Slate
+	-- Un bout de toit arraché sous le pied : on comprend qu'il flotte. Solide, dans l'aplomb de la dalle ; il s'arrête à
+	-- Z = 6 pour ne pas plafonner le saut d'accès ArmoireDeLaVerriere -> PanneauDuToit. Les poutres vont du pied au toit
+	-- de la fac, loin des dalles de l'accès.
+	decor(
+		brut(
+			dPied,
+			"ToitArrache",
+			25.6,
+			3,
+			18.8,
+			CFrame.new(CX, BASE - 2.5, CZ - 3.4),
+			couleurs.toit,
+			Enum.Material.Slate
+		)
 	)
 	for _, d in { -1, 1 } do
-		piece(
-			dPied,
-			"Poutre",
-			1.4,
-			12,
-			1.4,
-			CFrame.new(CX + d * 10, BASE - 9, CZ - d * 8) * CFrame.Angles(math.rad(18 * d), 0, math.rad(12)),
-			couleurs.acier,
-			Enum.Material.Metal
+		decor(
+			brut(
+				dPied,
+				"Poutre",
+				1.4,
+				BASE - 1 - SDV.toit,
+				1.4,
+				CFrame.new(CX + d * 10, (BASE - 1 + SDV.toit) / 2, CZ + d * 8),
+				couleurs.acier,
+				Enum.Material.Metal
+			)
 		)
 	end
 
@@ -1203,9 +976,9 @@ return function(R)
 	-- Les six familles d'obstacles. Tout ce qui bouge est posé à côté ou au-dessus d'une dalle du chemin : on le voit
 	-- venir, on attend sa fenêtre, on saute. Le contrôle (outils/monde/verifier-ascension.luau) simule chaque cycle et
 	-- exige au moins 1,2 s de passage libre, et qu'aucun obstacle ne couvre à lui seul toute la dalle.
-	local compte = { PiegeMur = 0, Laser = 0, Effondrable = 0, Balancier = 0, Mobile = 0, Tournant = 0 }
+	local compte: { [string]: number } = {} -- rang de chaque obstacle dans sa famille (registre `poseurs`)
 	local function rang(famille: string): number
-		compte[famille] += 1
+		compte[famille] = (compte[famille] or 0) + 1
 		return compte[famille]
 	end
 
@@ -1325,15 +1098,17 @@ return function(R)
 			Enum.Material.Metal
 		)
 		for _, bout in { -1, 1 } do
+			-- Enfant direct de la barre : le serveur le soude à elle au démarrage, il tourne avec. Il ne dépasse de la
+			-- barre que de 0,05 (juste de quoi la recouvrir) : ce que le contrôle simule, c'est la barre.
 			piece(
-				dObstacles,
+				barre,
 				"BoutTournant",
 				1.6,
-				1.6,
-				1.6,
+				1.3,
+				1.1,
 				CFrame.new(px, y + 2.8, pz)
 					* CFrame.Angles(0, a + math.pi / 2, 0)
-					* CFrame.new(bout * (bras - 0.8), 0, 0),
+					* CFrame.new(bout * (bras - 0.75), 0, 0),
 				couleurs.pancarte,
 				Enum.Material.Neon
 			)
@@ -1371,13 +1146,15 @@ return function(R)
 		pancarte:SetAttribute("Poussee", 1.6)
 		pancarte:AddTag("Balancier")
 		texte(Enum.NormalId.Right, choix(SLOGANS), Color3.fromRGB(35, 30, 20), couleurs.pancarte).Parent = pancarte
-		-- La poutre et ses deux chandelles : on voit d'où pend la pancarte.
+		-- La poutre et ses deux chandelles : on voit d'où pend la pancarte. Assez loin de la dalle pour ne pas en faire
+		-- partie, assez près pour ne pas planter dans la dalle voisine.
+		local ecart = math.max(math.max(hx, hz) + 2, porteeVers(hx, hz, uz, ux) + 1)
 		piece(
 			dObstacles,
 			"PoutreBalancier",
 			1,
 			1,
-			math.max(hx, hz) * 2 + 8,
+			ecart * 2 + 0.8,
 			CFrame.new(pivot.X, pivot.Y, pivot.Z) * CFrame.Angles(0, a, 0),
 			couleurs.acier,
 			Enum.Material.Metal
@@ -1389,9 +1166,7 @@ return function(R)
 				0.8,
 				12,
 				0.8,
-				CFrame.new(pivot.X, pivot.Y - 6, pivot.Z)
-					* CFrame.Angles(0, a, 0)
-					* CFrame.new(0, 0, c * (math.max(hx, hz) + 3.4)),
+				CFrame.new(pivot.X, pivot.Y - 6, pivot.Z) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, c * ecart),
 				couleurs.acier,
 				Enum.Material.Metal
 			)
@@ -1497,7 +1272,7 @@ return function(R)
 			piece(
 				dObstacles,
 				"PoutreRompue",
-				hx * 1.4,
+				hx * 0.9, -- dans l'aplomb de la dalle ; traversable : elle reste quand la dalle tombe
 				0.5,
 				0.5,
 				CFrame.new(x + c * hx * 0.5, y - 1.6, z - c * hz * 0.5) * CFrame.Angles(0, 0, math.rad(c * 14)),
@@ -1509,7 +1284,7 @@ return function(R)
 	end
 
 	-- Plateforme mobile : elle glisse en travers du chemin (jamais vers la dalle d'avant : elle la heurterait).
-	local function poserMobile(p, dx: number, dz: number)
+	local function poserMobile(p, teinte, dx: number, dz: number)
 		local x, y, z, hx, hz = reperes(p)
 		rang("Mobile")
 		local amplitude = 11
@@ -1520,23 +1295,24 @@ return function(R)
 		p:SetAttribute("Deplacement", deplacement)
 		p:SetAttribute("Duree", entre(2.2, 3))
 		p:AddTag("Mobile")
-		-- Le rail : on voit sur quelle course la nacelle va et vient.
-		piece(
+		-- Le rail : on voit sur quelle course la nacelle va et vient. Un trait de lumière, pas une poutre : solide, il
+		-- rattraperait qui rate la nacelle.
+		local rail = piece(
 			dObstacles,
 			"RailMobile",
 			if math.abs(ux) > math.abs(uz) then amplitude + hx * 2 else 0.4,
 			0.4,
 			if math.abs(ux) > math.abs(uz) then 0.4 else amplitude + hz * 2,
 			CFrame.new(x, y - 1.2, z),
-			Color3.fromRGB(60, 64, 72),
-			Enum.Material.Metal
+			teinte,
+			Enum.Material.Neon
 		)
+		rail.Transparency = 0.6
 		return p
 	end
 
 	---------------------------------------------------------------------------------------------------------------
-	-- Le chemin : six tranches de 43 studs, de plus en plus exigeantes et de plus en plus peuplées. `serre` est la
-	-- part du vide tenable qu'on s'autorise : c'est LE bouton de difficulté (0,86 en bas, 0,96 en haut).
+	-- Le chemin, tranche par tranche (`segments`, en tête de la construction).
 	--
 	-- Trois sortes de sauts « porte » rendent chaque capacité indispensable (deux par tranche, jamais les mêmes
 	-- deux fois de suite) :
@@ -1555,89 +1331,37 @@ return function(R)
 		respiration = { montee = 2, vide = 3 },
 	}
 
-	local segments = {
-		{
-			pas = 10,
-			serre = 0.86,
-			monteeMax = 7,
-			videMin = 10.5,
-			videMax = 13,
-			demi = { 3.6, 4.6 },
-			rayon = 24,
-			dAngle = 31,
-			special = { [3] = "double", [7] = "course", [9] = "respiration" },
-			obstacles = { "Mobile", "Tournant" },
-		},
-		{
-			pas = 10,
-			serre = 0.89,
-			monteeMax = 7.5,
-			videMin = 11,
-			videMax = 13.5,
-			demi = { 3.4, 4.4 },
-			rayon = 26,
-			dAngle = 33,
-			special = { [4] = "dash", [8] = "double", [10] = "respiration" },
-			obstacles = { "Laser", "Effondrable", "Balancier" },
-		},
-		{
-			pas = 10,
-			serre = 0.92,
-			monteeMax = 8,
-			videMin = 11.5,
-			videMax = 14,
-			demi = { 3.2, 4.2 },
-			rayon = 28,
-			dAngle = 35,
-			special = { [4] = "course", [8] = "dash", [10] = "respiration" },
-			obstacles = { "PiegeMur", "Laser", "Mobile", "Tournant" },
-		},
-		{
-			pas = 11,
-			serre = 0.94,
-			monteeMax = 8.4,
-			videMin = 12,
-			videMax = 14.5,
-			demi = { 3, 4 },
-			rayon = 30,
-			dAngle = 36,
-			special = { [4] = "double", [8] = "course", [11] = "respiration" },
-			obstacles = { "Balancier", "PiegeMur", "Laser", "Effondrable", "Mobile", "Tournant" },
-		},
-		{
-			pas = 11,
-			serre = 0.95,
-			monteeMax = 8.6,
-			videMin = 12.5,
-			videMax = 15,
-			demi = { 2.9, 3.8 },
-			rayon = 32,
-			dAngle = 38,
-			special = { [4] = "dash", [9] = "double", [11] = "respiration" },
-			obstacles = { "Laser", "Balancier", "PiegeMur", "Tournant", "Effondrable", "Mobile", "Laser" },
-		},
-		{
-			pas = 11,
-			serre = 0.96,
-			monteeMax = 8.6,
-			videMin = 13,
-			videMax = 15.5,
-			demi = { 2.8, 3.7 },
-			rayon = 33,
-			dAngle = 39,
-			special = { [4] = "course", [8] = "dash", [11] = "respiration" },
-			obstacles = {
-				"PiegeMur",
-				"Laser",
-				"Tournant",
-				"Balancier",
-				"Mobile",
-				"Effondrable",
-				"Laser",
-				"PiegeMur",
-			},
-		},
+	-- Registre des poseurs : une entrée par famille d'obstacle que `segments` peut nommer. `poser(dalle, teinte, dx,
+	-- dz)` habille la dalle (teinte de sa tranche, (dx, dz) le sens de la marche) ; `dalleNue` : la dalle bouge ou
+	-- tombe, elle garde sa silhouette propre (rien de lourd dessous) et ne reçoit pas de plaque d'étage.
+	-- Nouvelle famille = un poseur ici, son simulateur dans outils/monde/verifier-ascension.luau (registre
+	-- FAMILLES), son tag dans TAGS_CONNUS (outils/monde/verifier-contrats.luau).
+	local poseurs: { [string]: { poser: (any, any, number, number) -> any, dalleNue: boolean? } } = {
+		Laser = { poser = poserLaser },
+		Tournant = { poser = poserTournant },
+		Balancier = { poser = poserBalancier },
+		PiegeMur = { poser = poserPiegeMur },
+		Effondrable = { poser = poserEffondrable, dalleNue = true },
+		Mobile = { poser = poserMobile, dalleNue = true },
 	}
+	-- Une famille sans poseur ne poserait rien, en silence : on refuse de construire, avant le moindre tirage du
+	-- chemin.
+	for s, seg in segments do
+		for _, famille in seg.obstacles do
+			if not poseurs[famille] then
+				local connues = {}
+				for nom in poseurs do
+					table.insert(connues, nom)
+				end
+				table.sort(connues)
+				error(
+					`Ascension : segments[{s}] nomme la famille d'obstacle inconnue « {famille} » (aucun poseur ; `
+						.. `connues : {table.concat(connues, ", ")})`,
+					0
+				)
+			end
+		end
+	end
 
 	local chemin: { { pas: Pas, part: any } } = {} -- toutes les plateformes, du pied au sommet, dans l'ordre
 	local speciales = {} -- les dalles qui bougent ou tombent : pas de plaque d'étage dessus
@@ -1693,6 +1417,8 @@ return function(R)
 			-- Vide : celui de la porte, ou la part `serre` du vide tenable à cette montée.
 			local porte = PORTES[special[i] or ""]
 			local famille = surPas[i]
+			local poseur = if famille then poseurs[famille] else nil
+			local dalleNue = poseur ~= nil and poseur.dalleNue == true
 			local ecart
 			if porte then
 				ecart = porte.vide
@@ -1716,7 +1442,7 @@ return function(R)
 			local modele = OBJETS[math.random(1, #OBJETS)]
 			local demi = entre(seg.demi[1], seg.demi[2])
 			local hx, hz = demi, demi
-			if modele.long and famille ~= "Mobile" and famille ~= "Effondrable" then
+			if modele.long and not dalleNue then
 				if math.abs(dx) >= math.abs(dz) then
 					hx, hz = demi * 1.9, demi * 0.8
 				else
@@ -1757,26 +1483,17 @@ return function(R)
 				)
 				part.Color = melange(teinteDe(suivant.y), Color3.fromRGB(245, 245, 250), 0.45)
 				-- Les dalles qui bougent ou s'effondrent gardent leur silhouette propre : rien de lourd dessous.
-				if famille ~= "Mobile" and famille ~= "Effondrable" then
-					modele.construire(dChemin, part, teinteDe(suivant.y))
+				if not dalleNue then
+					habiller(modele.construire, dChemin, part, teinteDe(suivant.y))
 				else
 					contour(part, teinteDe(suivant.y))
 				end
 			end
-			if famille == "Laser" then
-				poserLaser(part)
-			elseif famille == "Tournant" then
-				poserTournant(part)
-			elseif famille == "Balancier" then
-				poserBalancier(part, teinteDe(suivant.y))
-			elseif famille == "PiegeMur" then
-				poserPiegeMur(part)
-			elseif famille == "Effondrable" then
-				poserEffondrable(part)
-				speciales[part] = true
-			elseif famille == "Mobile" then
-				poserMobile(part, dx, dz)
-				speciales[part] = true
+			if poseur then
+				poseur.poser(part, teinteDe(suivant.y), dx, dz)
+				if dalleNue then
+					speciales[part] = true
+				end
 			end
 			table.insert(chemin, { pas = suivant, part = part })
 			prec = suivant
@@ -1793,10 +1510,18 @@ return function(R)
 	contour(sp, couleurs.or_, 0.26)
 	etiquette(sp, "SOMMET", couleurs.or_, 10, 600)
 	lumiere(sp, couleurs.or_, 50, 2)
-	fantome(bloc(dSommet, "Lisere", 28, 0.4, 28, sx, sy + 0.1, sz, couleurs.or_, Enum.Material.Neon))
+	fantome(bloc(dSommet, "Lisere", 26.2, 0.4, 26.2, sx, sy + 0.1, sz, couleurs.or_, Enum.Material.Neon))
 	-- Le trophée : la galette-saucisse dorée, sur un socle.
-	cylindre(dSommet, "GaletteDoree", 2.4, 14, CFrame.new(sx, sy + 7, sz) * DEBOUT, couleurs.or_, Enum.Material.Neon)
-	cylindre(
+	local galetteDoree = cylindre(
+		dSommet,
+		"GaletteDoree",
+		2.4,
+		14,
+		CFrame.new(sx, sy + 7, sz) * DEBOUT,
+		couleurs.or_,
+		Enum.Material.Neon
+	)
+	local saucisseDoree = cylindre(
 		dSommet,
 		"SaucisseDoree",
 		12,
@@ -1804,10 +1529,12 @@ return function(R)
 		CFrame.new(sx, sy + 9, sz) * CFrame.Angles(0, math.rad(20), 0),
 		couleurs.saucisse
 	)
+	galetteDoree.CanCollide = true -- le trophée est solide, comme son socle et son mât
+	saucisseDoree.CanCollide = true
 	for _, d in { -1, 1 } do
-		fantome(bloc(dSommet, "Socle", 2, 6, 2, sx + d * 5, sy + 6, sz + d * 5, couleurs.pierre, Enum.Material.Marble))
+		decor(bloc(dSommet, "Socle", 2, 6, 2, sx + d * 5, sy + 6, sz + d * 5, couleurs.pierre, Enum.Material.Marble))
 	end
-	fantome(
+	decor(
 		bloc(dSommet, "Mat", 0.4, 16, 0.4, sx - 9, sy + 16, sz - 9, Color3.fromRGB(220, 220, 220), Enum.Material.Metal)
 	)
 	for i = 0, 8 do
@@ -1830,9 +1557,9 @@ return function(R)
 	confettis.Size = NumberSequence.new(0.35)
 	confettis.EmissionDirection = Enum.NormalId.Bottom
 	confettis.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, tranches[1]),
+		ColorSequenceKeypoint.new(0, segments[1].couleur),
 		ColorSequenceKeypoint.new(0.5, couleurs.or_),
-		ColorSequenceKeypoint.new(1, tranches[2]),
+		ColorSequenceKeypoint.new(1, segments[2].couleur),
 	})
 	confettis.Parent = canon
 
@@ -2082,15 +1809,18 @@ return function(R)
 	-- le palier, 1,5 stud de marge). Il reste dans l'aplomb de la salle de partiel (Z 2..14), donc les quatre sauts
 	-- ne changent pas.
 	-- Ce bloc est construit en dernier pour que les tirages aléatoires du chemin et du décor ne changent pas.
+	-- Les trois dalles sont placées par rapport à la salle de partiel (le dernier checkpoint de biblio.parcours).
+	local salle = biblio.parcours.checkpoints[#biblio.parcours.checkpoints]
+	local sx, sy, sz = salle.x, salle.dessus, salle.z
 	local acces = {
-		{ nom = "BureauVolant", x = 844, y = 48, z = 5, hx = 3, hz = 3, objet = objetBureau },
-		{ nom = "ArmoireDeLaVerriere", x = 836, y = 54, z = 10, hx = 3, hz = 3, objet = objetArmoire },
-		{ nom = "PanneauDuToit", x = 836, y = 60, z = 20, hx = 3, hz = 3, objet = objetPanneau },
+		{ nom = "BureauVolant", x = sx + 10, y = sy + 6, z = sz - 3, hx = 3, hz = 3, objet = objetBureau }, -- 844, 48, 5
+		{ nom = "ArmoireDeLaVerriere", x = sx + 2, y = sy + 12, z = sz + 2, hx = 3, hz = 3, objet = objetArmoire }, -- 836, 54, 10
+		{ nom = "PanneauDuToit", x = sx + 2, y = sy + 18, z = sz + 12, hx = 3, hz = 3, objet = objetPanneau }, -- 836, 60, 20
 	}
 	for i, a in acces do
 		local p = dalle(dAcces, a.nom, a.hx * 2, a.hz * 2, a.x, a.y, a.z, couleurs.beton, Enum.Material.Concrete)
 		contour(p, ACCES, 0.12)
-		a.objet(dAcces, p, ACCES)
+		habiller(a.objet, dAcces, p, ACCES)
 		if i == 1 then
 			p:SetAttribute("DepartAcces", true) -- repère du contrôle : d'ici, on doit atteindre le pied
 			etiquette(p, "SORTIE ↑ PAR LA VERRIÈRE", ACCES, 4, 200)

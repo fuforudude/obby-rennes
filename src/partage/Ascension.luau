@@ -5,6 +5,10 @@
 -- Il n'y a plus de paliers depuis la tour exigeante (docs/specs/2026-11-18-tour-exigeante.md) : aucun checkpoint
 -- entre le pied et le sommet, donc plus de téléportation, plus de seuil d'aura, plus de liste à sauvegarder.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Regles = require(ReplicatedStorage.Partage.Regles)
+
 -- Barème de l'aura de l'ascension (les valeurs du jeu sont dans Reglages ; les tests passent les leurs).
 export type Bareme = {
 	ASCENSION_AURA_BASE: number,
@@ -23,6 +27,16 @@ local METRES_PAR_STUD = 0.28
 local Ascension = {}
 
 Ascension.METRES_PAR_STUD = METRES_PAR_STUD
+
+--- Les noms des classements de la tour (OrderedDataStore) pour une version de tour (Reglages.VERSION_TOUR) :
+--- une nouvelle version ouvre des classements neufs, les anciens restent stockés sous leur nom. La version 1 donne
+--- les noms d'origine, « HauteurAscension_v1 » et « TempsAscension_v1 ».
+function Ascension.nomsClassementsTour(versionTour: number): { hauteur: string, temps: string }
+	return {
+		hauteur = `HauteurAscension_v{versionTour}`,
+		temps = `TempsAscension_v{versionTour}`,
+	}
+end
 
 --- Aura d'un étage franchi : la base pour le premier étage, puis de plus en plus haut on monte.
 --- Croissante avec la hauteur : l'étage n rapporte BASE + PAR_ETAGE × (n − 1).
@@ -49,6 +63,12 @@ function Ascension.estClassable(tentative: Tentative): boolean
 	return tentative.debut ~= nil and tentative.alertes == 0
 end
 
+--- Le `classable` de l'état envoyé au client (nil : hors tentative). Au sommet le chrono s'arrête, mais la tentative reste
+--- ce qu'elle était jusqu'à la montée suivante : seule une alerte (surveillance ou vol) la dit « non classée ».
+function Ascension.classableAffiche(tentative: Tentative?): boolean
+	return tentative ~= nil and tentative.alertes == 0
+end
+
 --- Cet étage paie-t-il son aura dans cette tentative ? Il faut un chrono parti du pied et aucune alerte de la
 --- surveillance (une alerte coupe tout : plus rien du tout). Sans paliers, il n'y a plus de seuil de hauteur :
 --- toute la tour se grimpe d'une traite, donc tous les étages paient.
@@ -58,6 +78,13 @@ function Ascension.etagePaye(tentative: Tentative, hauteurEtage: number): boolea
 		return false
 	end
 	return hauteurEtage == hauteurEtage
+end
+
+--- Nouveau record du temps de tour ? Même définition qu'à Sup de Vinci (serveur/Parcours) : classable, pas plus rapide
+--- que possible (`tempsMin` : un pied ou un sommet mal placés dans la carte inscriraient sinon un temps imbattable, pour
+--- toujours), et meilleur que l'ancien. La première montée classable (ancien = 0) est donc un record.
+function Ascension.estRecordTemps(ancien: number, duree: number, classable: boolean, tempsMin: number): boolean
+	return classable and duree >= tempsMin and Regles.estRecord(ancien, duree)
 end
 
 --- Nouveau record de hauteur ? (la plus grande gagne, contrairement aux temps)
