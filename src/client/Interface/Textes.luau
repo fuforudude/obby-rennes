@@ -33,7 +33,7 @@ local Textes = {
 	volActif = "Vol actif",
 	volNonClasse = "Partie non classée",
 
-	-- Boutons de coupure du son (BoutonsSons.luau).
+	-- Entrées de coupure du son dans le menu en coin (BoutonsSons.luau).
 	musique = { nom = "Musique", actif = "activée", coupe = "coupée" } :: BoutonSon,
 	effets = { nom = "Effets", actif = "actifs", coupe = "coupés" } :: BoutonSon,
 }

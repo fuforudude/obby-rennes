@@ -1,9 +1,9 @@
 --!strict
 -- Un bandeau d'une seule ligne, sobre, qui apparaît 3 secondes puis s'efface : le moule de l'annonce d'un déblocage
 -- (AnnonceCapacite) et de l'affichage au sommet (Sommet). Il ne bloque rien (aucun bouton, aucun focus) et ne clignote
--- pas. Pendant l'écran de transition (Transition.luau), rien ne s'affiche : une ligne reçue alors attend la fin du
--- fondu, une ligne déjà à l'écran s'efface et revient après. Le Frame porte le nom donné : BoutonsSons y lit `Visible`
--- pour se cacher.
+-- pas. Pendant l'écran de transition (Transition.luau), rien ne s'affiche : les lignes reçues alors attendent la fin du
+-- fondu dans une petite file, une ligne déjà à l'écran s'efface et passe en tête de file ; à la fin, elles se
+-- montrent l'une après l'autre (aucune n'est perdue).
 local Composants = require(script.Parent.Composants)
 local Transition = require(script.Parent.Transition)
 
@@ -57,14 +57,23 @@ function Bandeau.creer(gui: ScreenGui, nom: string, options: Options): (string) 
 
 	local jeton = 0
 	local affichee: string? = nil -- le texte à l'écran, pour le remettre si la transition l'interrompt
-	local enAttente: string? = nil -- une ligne à montrer à la fin de la transition
+	local file: { string } = {} -- les lignes à montrer, dans l'ordre, à la fin de la transition
 	local function apparition(visible: boolean)
 		jouer(bandeau, Composants.DUREE_FONDU, { BackgroundTransparency = if visible then 0.12 else 1 })
 		jouer(contour, Composants.DUREE_FONDU, { Transparency = if visible then 0 else 1 })
 		jouer(texte, Composants.DUREE_FONDU, { TextTransparency = if visible then 0 else 1 })
 	end
 
-	local function montrer(ligne: string)
+	local montrer: (string) -> () -- défini ci-dessous : la fin d'une ligne montre la suivante
+
+	--- Montre la prochaine ligne de la file, s'il y en a une et que la transition est finie.
+	local function suivante()
+		if #file > 0 and not Transition.enCours() then
+			montrer(table.remove(file, 1) :: string)
+		end
+	end
+
+	function montrer(ligne: string)
 		texte.Text = ligne
 		affichee = ligne
 		bandeau.Visible = true
@@ -78,6 +87,7 @@ function Bandeau.creer(gui: ScreenGui, nom: string, options: Options): (string) 
 					if mien == jeton then
 						bandeau.Visible = false
 						affichee = nil
+						suivante()
 					end
 				end)
 			end
@@ -88,20 +98,18 @@ function Bandeau.creer(gui: ScreenGui, nom: string, options: Options): (string) 
 		if commence then
 			jeton += 1 -- annule l'extinction prévue
 			if affichee then
-				enAttente = affichee
+				table.insert(file, 1, affichee)
 				affichee = nil
 			end
 			bandeau.Visible = false
-		elseif enAttente then
-			local ligne = enAttente
-			enAttente = nil
-			montrer(ligne)
+		else
+			suivante()
 		end
 	end)
 
 	return function(ligne: string)
 		if Transition.enCours() then
-			enAttente = ligne
+			table.insert(file, ligne)
 		else
 			montrer(ligne)
 		end

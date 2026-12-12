@@ -2,7 +2,8 @@
 -- L'annonce d'un déblocage : un petit bandeau d'une seule ligne, « Double saut débloqué !  ·  Espace » (ou « le bouton »
 -- sur mobile), au tiers haut de l'écran pendant 3 secondes, à la réception du remote `CapaciteDebloquee(capacite)`. Il
 -- ne bloque rien (aucun bouton, aucun focus) et ne clignote pas. Pendant l'écran de transition (Transition.luau), rien
--- ne s'affiche : une annonce reçue alors attend la fin du fondu, une annonce déjà à l'écran s'efface et revient après.
+-- ne s'affiche : les annonces reçues alors attendent la fin du fondu (une petite file, aucune n'est perdue), une annonce
+-- déjà à l'écran s'efface et revient en premier.
 -- Le bandeau lui-même (apparition, durée, transition) est celui de Bandeau.luau, partagé avec Sommet.luau.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")

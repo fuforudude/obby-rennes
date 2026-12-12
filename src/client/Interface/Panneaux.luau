@@ -1,9 +1,9 @@
 --!strict
--- Les panneaux du décor : chaque pièce taguée `PanneauAnecdote` (attribut `Numero`, 0 à 15) porte un SurfaceGui avec
--- deux TextLabel : `Titre` et `Corps`. Le client n'écrit que le nom du lieu dans `Titre` (texte simple, sans RichText :
--- la taille du texte est réglée par la carte) ; `Corps` reste vide et caché (plus d'anecdote ni de vanne sur le
--- décor). Les panneaux ajoutés plus tard (carte en streaming, génération tardive) sont pris en charge. Si la carte est
--- une ancienne version (un seul label `Texte`), on prévient une fois et on ignore.
+-- Les panneaux du décor : chaque pièce taguée `PanneauAnecdote` (attribut `Numero`, 0 à 15) porte un SurfaceGui avec un
+-- seul TextLabel, `Titre` (la carte n'a plus de `Corps` : plus d'anecdote ni de vanne sur le décor). Le client y écrit
+-- le nom du lieu (texte simple, sans RichText : la taille du texte est réglée par la carte). Les panneaux ajoutés
+-- plus tard (carte en streaming, génération tardive) sont pris en charge. Si la carte est une ancienne version (un
+-- seul label `Texte`), on prévient une fois et on ignore.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -11,7 +11,6 @@ local Etapes = require(ReplicatedStorage.Partage.Etapes)
 
 local TAG = "PanneauAnecdote"
 local NOM_TITRE = "Titre"
-local NOM_CORPS = "Corps"
 
 local Panneaux = {}
 
@@ -30,7 +29,7 @@ local function oublier(panneau: Instance)
 	end
 end
 
---- Écrit le nom du lieu dans le TextLabel « Titre » du panneau, et vide et cache « Corps ». Rend `true` si « Titre » est là.
+--- Écrit le nom du lieu dans le TextLabel « Titre » du panneau. Rend `true` si « Titre » est là.
 local function remplir(panneau: Instance): boolean
 	local numero = panneau:GetAttribute("Numero")
 	if typeof(numero) ~= "number" then
@@ -45,11 +44,6 @@ local function remplir(panneau: Instance): boolean
 			warn(`[Panneaux] {panneau:GetFullName()} : label « Texte » sans « Titre » (ancienne carte), ignoré`)
 		end
 		return false
-	end
-	local corps = panneau:FindFirstChild(NOM_CORPS, true)
-	if corps and corps:IsA("TextLabel") then
-		corps.Text = ""
-		corps.Visible = false
 	end
 	local etape = Etapes.obtenir(numero)
 	if etape then
