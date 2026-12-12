@@ -1,7 +1,7 @@
 --!strict
 -- Les deux boutons de coupure du son, « Musique » et « Effets », côte à côte en bas, juste au-dessus de la rangée des
--- capacités (IconesCapacites), à droite de la zone du joystick. Cachés tant que l'écran de transition de fin de tuto ou
--- l'annonce d'un déblocage est affiché. Un appui coupe ou remet ; le choix vaut pour la partie en cours (rien n'est
+-- capacités (IconesCapacites), à droite de la zone du joystick. Cachés tant que l'écran de transition de fin de tuto,
+-- l'annonce d'un déblocage ou l'affichage du sommet est affiché. Un appui coupe ou remet ; le choix vaut pour la partie en cours (rien n'est
 -- sauvegardé) et vit dans `Sons` : l'interface le relit, elle n'en garde pas de copie, donc il survit à la
 -- réapparition. L'état se lit sans la couleur : deuxième ligne « activée » / « coupée », nom barré quand c'est coupé.
 -- Placement : voir `monter`. Animation courte (couleur, 0,15 s) ; sélectionnables à la manette.
@@ -84,26 +84,31 @@ function BoutonsSons.monter(gui: ScreenGui)
 	creerBouton(rangee, 1, Textes.musique, Sons.musiqueCoupee, Sons.couperMusique)
 	creerBouton(rangee, 2, Textes.effets, Sons.effetsCoupes, Sons.couperEffets)
 
-	-- Cachée tant que la transition de fin de tuto ou l'annonce d'un déblocage est affichée (l'annonce est dans le même
-	-- écran, créée avant) : on suit son `Visible` et le début et la fin de la transition, quelle que soit la façon dont
-	-- ils apparaissent ou se ferment.
-	local annonce: GuiObject? = nil
-	local trouvee = gui:FindFirstChild("AnnonceCapacite")
-	if trouvee and trouvee:IsA("GuiObject") then
-		annonce = trouvee
-	else
-		warn("Interface : AnnonceCapacite introuvable, les boutons de son ne se cachent pas pour elle")
+	-- Cachée tant que la transition de fin de tuto, l'annonce d'un déblocage ou l'affichage du sommet est affiché (les
+	-- bandeaux sont dans le même écran, créés avant) : on suit leur `Visible` et le début et la fin de la transition,
+	-- quelle que soit la façon dont ils apparaissent ou se ferment.
+	local bandeaux: { GuiObject } = {}
+	for _, nom in { "AnnonceCapacite", "Sommet" } do
+		local trouve = gui:FindFirstChild(nom)
+		if trouve and trouve:IsA("GuiObject") then
+			table.insert(bandeaux, trouve)
+		else
+			warn(`Interface : {nom} introuvable, les boutons de son ne se cachent pas pour lui`)
+		end
 	end
 	local function majVisible()
-		local cache = Transition.enCours() or (annonce ~= nil and annonce.Visible)
+		local cache = Transition.enCours()
+		for _, bandeau in bandeaux do
+			cache = cache or bandeau.Visible
+		end
 		rangee.Visible = not cache
 		local selection = GuiService.SelectedObject
 		if cache and selection ~= nil and selection:IsDescendantOf(rangee) then
 			GuiService.SelectedObject = nil -- à la manette, pas de curseur sur un bouton caché
 		end
 	end
-	if annonce then
-		annonce:GetPropertyChangedSignal("Visible"):Connect(majVisible)
+	for _, bandeau in bandeaux do
+		bandeau:GetPropertyChangedSignal("Visible"):Connect(majVisible)
 	end
 	Transition.suivre(function()
 		majVisible()

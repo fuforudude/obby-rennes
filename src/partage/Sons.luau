@@ -72,13 +72,19 @@ end
 -- Ce que `sommet` lit d'un EtatAscension (partage/Remotes).
 export type EtatSommet = { recordSommet: boolean? }
 
---- L'effet à jouer quand l'état de l'ascension passe de `avant` (nil : première réception) à `apres`, ou nil. Il ne joue
---- qu'au passage « sommet pas atteint » -> « atteint » : ni sur un état répété, ni sur un premier message déjà au sommet.
+--- Le sommet vient-il d'être atteint ? Vrai seulement au passage « sommet pas atteint » -> « atteint » entre l'état
+--- `avant` (nil : première réception) et `apres` : ni sur un état répété, ni sur un premier message déjà au sommet.
+--- Les sons et l'affichage du sommet (client/Interface/Sommet) s'appuient sur cette seule détection.
+function Sons.sommetAtteint(avant: EtatSommet?, apres: EtatSommet): boolean
+	return avant ~= nil and avant.recordSommet == nil and apres.recordSommet ~= nil
+end
+
+--- L'effet à jouer quand l'état de l'ascension passe de `avant` à `apres`, ou nil (voir `sommetAtteint`).
 function Sons.sommet(avant: EtatSommet?, apres: EtatSommet): string?
-	if avant == nil or avant.recordSommet ~= nil or apres.recordSommet == nil then
+	if not Sons.sommetAtteint(avant, apres) then
 		return nil
 	end
-	return Sons.arrivee(apres.recordSommet)
+	return Sons.arrivee(apres.recordSommet == true)
 end
 
 return Sons

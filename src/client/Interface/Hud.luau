@@ -2,7 +2,7 @@
 -- L'interface du parcours, réduite à l'essentiel. En tuto, un seul petit groupe en haut au centre : l'étape (7/15) et le
 -- chrono. Pendant l'ascension, « 7/15 » devient la hauteur (« 182 m ») et le chrono est celui de l'ascension. S'y
 -- ajoutent, montés ici et dans le même écran : les capacités débloquées (IconesCapacites, en bas au centre), l'annonce
--- d'un déblocage (AnnonceCapacite) et les deux boutons de coupure du son (BoutonsSons, juste au-dessus des capacités).
+-- d'un déblocage (AnnonceCapacite), l'affichage au sommet (Sommet) et les deux boutons de coupure du son (BoutonsSons, juste au-dessus des capacités).
 -- Le petit menu en coin (icône à gauche, sous la barre de Roblox) contient « Recommencer » (avec sa confirmation) et
 -- « Passer l'étape ». Plus d'aura, de nom de zone, de vanne de chute ni de ligne record à l'écran : l'aura reste comptée
 -- par le serveur (liste des joueurs de Roblox). À la fin du tuto, l'écran de transition (Transition.luau) remplace
@@ -25,6 +25,7 @@ local BoutonsSons = require(script.Parent.BoutonsSons)
 local Composants = require(script.Parent.Composants)
 local IconesCapacites = require(script.Parent.IconesCapacites)
 local Panneaux = require(script.Parent.Panneaux)
+local Sommet = require(script.Parent.Sommet)
 local Textes = require(script.Parent.Textes)
 local Transition = require(script.Parent.Transition)
 local Vol = require(script.Parent.Vol)
@@ -150,6 +151,7 @@ function Hud.monter()
 	Transition.monter() -- son propre écran, au-dessus de celui-ci
 	IconesCapacites.monter(gui)
 	AnnonceCapacite.monter(gui)
+	Sommet.monter(gui)
 	BoutonsSons.monter(gui)
 	Vol.monter(gui) -- n'écoute que EtatVol : rien n'est créé tant que le serveur n'envoie pas `true`
 
@@ -258,6 +260,7 @@ function Hud.monter()
 				dernierChronoAscension = nil -- une nouvelle tentative repart de zéro
 			end
 			ascension = nouvel
+			Sommet.recevoir(recu)
 			afficherEtape()
 			afficherChrono()
 		end)
