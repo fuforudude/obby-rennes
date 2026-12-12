@@ -29,6 +29,9 @@ Le jeu devient un vrai jeu de parcours (obby). Les références à Rennes resten
 | Références à Rennes | Décor seulement / décor + noms / les retirer | Décor seulement | Le thème reste visible sans texte à lire. |
 | Panneau de fin du tuto | Garder / remplacer par l'écran de transition | Remplacé par l'écran de transition | Une seule étape, pas de bouton « Fermer ». |
 | Vol | — | Rien à changer | La touche F fonctionne. |
+| Mort pendant le fondu | Pied de la tour / dernier checkpoint | Pied de la tour | La transition est toujours complète. |
+| Rentrée des poussoirs | ~0,9 s / ~1,5 s / 0,5 s | ~0,9 s (6 fois la sortie) | On voit la pointe revenir ; la fenêtre de passage ne change pas. |
+| Retard des sons | — | Rien de plus que le préchargement | Retard dû au casque Bluetooth de l’utilisateur. |
 
 ## Tâches
 - **Gameplay** (serveur) : quand le tuto est fini, le serveur envoie `Arrivee` comme aujourd'hui, puis replace le joueur au pied de l'ascension (`PiedAscension`) après `Reglages.TRANSITION_ASCENSION` secondes (environ 1,5 s). Il pose `EnAscension` et appelle `Capacites.autoriserTeleportation` dans la même image. Pas de nouveau remote. Si le joueur meurt ou part pendant l'attente, rien ne casse. Tests du délai et du placement.
