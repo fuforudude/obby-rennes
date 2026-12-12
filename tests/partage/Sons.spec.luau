@@ -126,6 +126,15 @@ return function()
 			expect(Sons.sommet(nil, ARRIVE)).never.to.be.ok()
 			expect(Sons.sommet(nil, EN_COURS)).never.to.be.ok()
 		end)
+
+		it("sommetAtteint : la détection partagée avec l'affichage du sommet", function()
+			expect(Sons.sommetAtteint(EN_COURS, RECORD)).to.equal(true)
+			expect(Sons.sommetAtteint(EN_COURS, ARRIVE)).to.equal(true)
+			expect(Sons.sommetAtteint(RECORD, RECORD)).to.equal(false)
+			expect(Sons.sommetAtteint(ARRIVE, EN_COURS)).to.equal(false)
+			expect(Sons.sommetAtteint(EN_COURS, EN_COURS)).to.equal(false)
+			expect(Sons.sommetAtteint(nil, RECORD)).to.equal(false)
+		end)
 	end)
 
 	describe("catalogues", function()
@@ -152,6 +161,10 @@ return function()
 			for _, son in Sons.MUSIQUES do
 				expect(son.volume < 0.5).to.equal(true)
 			end
+		end)
+
+		it("le double saut, dont le fichier est fort, joue à la moitié du volume du saut au plus", function()
+			expect(Sons.EFFETS.doubleSaut.volume <= Sons.EFFETS.saut.volume / 2).to.equal(true)
 		end)
 	end)
 end

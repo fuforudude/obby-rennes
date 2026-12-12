@@ -1,4 +1,4 @@
--- Ce que l'interface affiche : formats de l'étape, du chrono, de l'aura, texte des panneaux du décor, écran d'arrivée.
+-- Ce que l'interface affiche : formats de l'étape, du chrono, de la transition de fin de tuto, de la hauteur.
 return function()
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 	local Affichage = require(ReplicatedStorage.Partage.Affichage)
@@ -14,19 +14,6 @@ return function()
 		end)
 	end)
 
-	describe("l'aura", function()
-		it("sépare les milliers", function()
-			expect(Affichage.aura(4200, 0, 10)).to.equal("4 200")
-		end)
-		it("n'affiche la série qu'à partir de ×2", function()
-			expect(Affichage.aura(4200, 1, 10)).to.equal("4 200")
-			expect(Affichage.aura(4200, 6, 10)).to.equal("4 200 ×6")
-		end)
-		it("plafonne la série", function()
-			expect(Affichage.aura(100, 25, 10)).to.equal("100 ×10")
-		end)
-	end)
-
 	describe("le chrono", function()
 		it("compte depuis le début de la course", function()
 			expect(Affichage.chrono(100, 183.456, nil)).to.equal("1:23.46")
@@ -39,48 +26,48 @@ return function()
 		end)
 	end)
 
-	describe("le menu « Passer l'étape »", function()
-		it("est caché tant que le produit n'existe pas", function()
+	describe("l'entrée « Passer l'étape » du menu", function()
+		it("n'existe pas tant que le produit n'est pas créé", function()
 			expect(Affichage.passerVisible(0, 3, 15)).to.equal(false)
 		end)
-		it("est visible avec un produit, avant l'arrivée", function()
+		it("existe avec un produit, avant l'arrivée", function()
 			expect(Affichage.passerVisible(1234, 3, 15)).to.equal(true)
 			expect(Affichage.passerVisible(1234, 15, 15)).to.equal(false)
 		end)
 	end)
 
-	describe("le panneau d'anecdote", function()
-		it("rend la zone en titre, puis l'anecdote et la vanne séparées d'une ligne vide", function()
-			local titre, corps =
-				Affichage.textePanneau({ numero = 3, zone = "Zone", anecdote = "Un fait.", blague = "Une vanne." })
-			expect(titre).to.equal("Zone")
-			expect(corps).to.equal("Un fait.\n\nUne vanne.")
+	describe("l'écran de transition", function()
+		it("formate le temps du tuto", function()
+			local r = Affichage.arrivee(83.456, false)
+			expect(r.temps).to.equal("1:23.46")
+			expect(r.nouveauRecord).to.equal(false)
 		end)
-		it("ne touche pas aux caractères spéciaux (texte simple, sans balises)", function()
-			local titre, corps =
-				Affichage.textePanneau({ numero = 1, zone = "A & B", anecdote = "<b>x</b>", blague = "« ok »" })
-			expect(titre).to.equal("A & B")
-			expect(corps).to.equal("<b>x</b>\n\n« ok »")
+		it("signale un nouveau record", function()
+			expect(Affichage.arrivee(83, true).nouveauRecord).to.equal(true)
 		end)
 	end)
 
-	describe("l'écran d'arrivée", function()
-		it("formate le temps, le gain et le record", function()
-			local r = Affichage.arrivee(83.456, true, false, 1000, 80, 1000)
+	describe("l'affichage au sommet", function()
+		it("donne le temps de la montée et « record » quand le temps est battu", function()
+			local r = Affichage.sommet(83.456, true, true)
 			expect(r.temps).to.equal("1:23.46")
-			expect(r.gain).to.equal("+1 000")
-			expect(r.record).to.equal("1:20.00")
-			expect(r.nouveauRecord).to.equal(false)
-			expect(r.nonClasse).to.equal(false)
-			expect(r.sansChute).to.equal(false)
+			expect(r.statut).to.equal("record")
 		end)
-		it("reconnaît un parcours sans chute", function()
-			expect(Affichage.arrivee(83, true, true, 6000, 83, 1000).sansChute).to.equal(true)
+		it("classé sans record : le temps seul", function()
+			local r = Affichage.sommet(120, false, true)
+			expect(r.temps).to.equal("2:00.00")
+			expect(r.statut).to.equal(nil)
 		end)
-		it("signale un temps non classé, sans record", function()
-			local r = Affichage.arrivee(83, false, false, 1000, 0, 1000)
-			expect(r.nonClasse).to.equal(true)
-			expect(r.record).to.equal(nil)
+		it("montée non classable : « non classé »", function()
+			expect(Affichage.sommet(120, false, false).statut).to.equal("nonClasse")
+		end)
+		it("sans durée valide (absente, abîmée), pas de temps et rien d'inventé", function()
+			expect(Affichage.sommet(nil, true, true).temps).to.equal(nil)
+			expect(Affichage.sommet("12", false, true).temps).to.equal(nil)
+			expect(Affichage.sommet(0 / 0, false, true).temps).to.equal(nil)
+			expect(Affichage.sommet(-5, false, true).temps).to.equal(nil)
+			expect(Affichage.sommet(math.huge, false, true).temps).to.equal(nil)
+			expect(Affichage.sommet(nil, true, true).statut).to.equal("record")
 		end)
 	end)
 
@@ -157,43 +144,12 @@ return function()
 		end)
 	end)
 
-	describe("la hauteur et le record", function()
-		local etat = { enAscension = true, hauteur = 650, meilleureHauteur = 900, debut = 10, classable = true }
-		it("met la hauteur et le record en forme avec le formateur d'Ascension", function()
-			local r = Affichage.ascension(etat, metres)
-			expect(r.hauteur).to.equal("182 m")
-			expect(r.record).to.equal("252 m")
-			expect(r.nonClasse).to.equal(false)
-		end)
-		it("n'a pas de record avant une première hauteur", function()
-			local r = Affichage.ascension({
-				enAscension = true,
-				hauteur = 10,
-				meilleureHauteur = 0,
-				debut = nil,
-				classable = true,
-			}, metres)
-			expect(r.record).to.equal(nil)
-		end)
-		it("signale une tentative non classable", function()
-			local r = Affichage.ascension({
-				enAscension = true,
-				hauteur = 10,
-				meilleureHauteur = 5,
-				debut = 4,
-				classable = false,
-			}, metres)
-			expect(r.nonClasse).to.equal(true)
+	describe("la hauteur", function()
+		it("est mise en forme avec le formateur d'Ascension", function()
+			expect(Affichage.hauteur(650, metres)).to.equal("182 m")
 		end)
 		it("ne rend jamais une hauteur négative", function()
-			local r = Affichage.ascension({
-				enAscension = true,
-				hauteur = -40,
-				meilleureHauteur = 0,
-				debut = nil,
-				classable = true,
-			}, metres)
-			expect(r.hauteur).to.equal("0 m")
+			expect(Affichage.hauteur(-40, metres)).to.equal("0 m")
 		end)
 	end)
 end

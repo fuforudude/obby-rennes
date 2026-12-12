@@ -1,22 +1,24 @@
 --!strict
 -- Tous les textes de l'interface, en un seul endroit pour pouvoir les traduire.
--- (Les zones, anecdotes et vannes viennent de src/partage/Etapes.luau, les vannes de chute de Vannes.luau.)
+-- (Les noms de zone des panneaux du décor viennent de src/partage/Etapes.luau.)
 --- Les mots d'un bouton de coupure du son : son nom, puis son état quand il joue et quand il est coupé.
 export type BoutonSon = { nom: string, actif: string, coupe: string }
 
 local Textes = {
 	chargement = "…",
-	aura = "Aura",
 	recommencer = "Recommencer",
 	recommencerConfirmer = "Sûr ? Encore une fois",
-	menu = "Menu",
 	passerEtape = "Passer l'étape (R$)",
 
-	arriveeTitre = "Partiel validé !",
-	arriveeFermer = "Fermer",
-	arriveeSansChute = "SANS TOMBER. Aura légendaire, respect.",
-	arriveeNouveauRecord = "Nouveau record !",
-	arriveeNonClasse = "Non classé (étape passée ou partie reprise)",
+	-- Écran de transition entre la fin du tuto et l'ascension.
+	transitionTitre = "L'Ascension",
+	transitionTuto = "Tuto",
+	transitionNouveauRecord = "Nouveau record",
+
+	-- Affichage au sommet de la tour (Sommet.luau).
+	sommetTitre = "Sommet !",
+	sommetNouveauRecord = "Nouveau record",
+	sommetNonClasse = "non classé",
 
 	-- Les capacités : le nom court sur la pastille (toujours lisible, sans icône sur mesure) et l'annonce.
 	capaciteCourte = { course = "Course", doubleSaut = "Saut ×2", dash = "Dash" },
@@ -25,39 +27,39 @@ local Textes = {
 		doubleSaut = "Double saut débloqué !",
 		dash = "Dash débloqué !",
 	},
-	-- Ce que fait la capacité, dans la phrase « <Verbe> <commande> <suite> » (voir annonceCommande).
-	annonceAction = {
-		course = { avant = "Maintiens ", apres = " pour courir" },
-		doubleSaut = { avant = "Rappuie sur ", apres = " en l'air" },
-		dash = { avant = "Appuie sur ", apres = " pour foncer" },
-	},
 	annonceBouton = "le bouton", -- sur mobile, à la place du nom de la touche
-	annonceTon = {
-		course = "Le métro est en grève ? Tant pis, tu cours.",
-		doubleSaut = "Même la tour ne te retient plus.",
-		dash = "La Vilaine ? Tu la survoles, tout simplement.",
-	},
 
 	-- Mode vol (testeurs) : les deux lignes de la mention.
 	volActif = "Vol actif",
 	volNonClasse = "Partie non classée",
 
-	-- Boutons de coupure du son (BoutonsSons.luau).
+	-- Entrées de coupure du son dans le menu en coin (BoutonsSons.luau).
 	musique = { nom = "Musique", actif = "activée", coupe = "coupée" } :: BoutonSon,
 	effets = { nom = "Effets", actif = "actifs", coupe = "coupés" } :: BoutonSon,
-
-	-- Ascension.
-	hauteurRecord = "Record",
-	nonClasse = "non classé",
 }
 
---- « Maintiens Maj pour courir », ou « Maintiens le bouton pour courir » sur mobile (`touche` absent).
-function Textes.annonceCommande(capacite: string, touche: string?): string
-	local action = (Textes.annonceAction :: { [string]: { avant: string, apres: string } })[capacite]
-	if not action then
+--- « Double saut débloqué !  ·  Espace », ou « … · le bouton » sur mobile (`touche` absent). Vide si la capacité
+--- est inconnue.
+function Textes.annonce(capacite: string, touche: string?): string
+	local titre = (Textes.annonceTitre :: { [string]: string })[capacite]
+	if not titre then
 		return ""
 	end
-	return `{action.avant}{touche or Textes.annonceBouton}{action.apres}`
+	return `{titre}  ·  {touche or Textes.annonceBouton}`
+end
+
+--- « Sommet !  ·  1:23.46  ·  Nouveau record » : le temps et le statut ("record" ou "nonClasse") n'y sont que s'il y a lieu.
+function Textes.sommet(temps: string?, statut: string?): string
+	local ligne = Textes.sommetTitre
+	if temps then
+		ligne ..= `  ·  {temps}`
+	end
+	if statut == "record" then
+		ligne ..= `  ·  {Textes.sommetNouveauRecord}`
+	elseif statut == "nonClasse" then
+		ligne ..= `  ·  {Textes.sommetNonClasse}`
+	end
+	return ligne
 end
 
 --- « Musique » sur une ligne et « activée » dessous ; coupé : le nom barré (RichText) et « coupée ».
@@ -68,26 +70,13 @@ function Textes.boutonSon(son: BoutonSon, coupe: boolean): string
 	return `{son.nom}\n{son.actif}`
 end
 
---- « Record 245 m », puis « · non classé » quand la tentative ne compte plus.
-function Textes.ascensionInfo(record: string?, nonClasse: boolean): string
-	local morceaux: { string } = {}
+--- La ligne sous « L'Ascension » : « Tuto 1:23.46 », puis « · Nouveau record » s'il y a lieu.
+function Textes.transitionLigne(temps: string, record: boolean): string
+	local ligne = `{Textes.transitionTuto} {temps}`
 	if record then
-		table.insert(morceaux, `{Textes.hauteurRecord} {record}`)
+		ligne ..= `  ·  {Textes.transitionNouveauRecord}`
 	end
-	if nonClasse then
-		table.insert(morceaux, Textes.nonClasse)
-	end
-	return table.concat(morceaux, "  ·  ")
-end
-
---- « 1:23.46   ·   +1 000 aura »
-function Textes.arriveeTempsEtGain(temps: string, gain: string): string
-	return `{temps}   ·   {gain} aura`
-end
-
---- « Record : 1:20.00 »
-function Textes.arriveeRecord(record: string): string
-	return `Record : {record}`
+	return ligne
 end
 
 return table.freeze(Textes)

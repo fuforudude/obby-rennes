@@ -36,7 +36,7 @@ Un seul chemin, jamais de choix de route, mais en trois dimensions : des hauts e
 |---|---|---|---|
 | 0 | La coloc à Villejean | Départ sur le balcon du 5e, descente de balcon en balcon, étendoir à linge qui bouge | 40 → 16 |
 | 1-2 | Fac bloquée / l'amphi | Escalier de chaises jusqu'à la fenêtre, traversée de l'amphi par les rangées (sol couvert de café renversé), sortie par la fenêtre d'en face | 10 → 31 |
-| 3-4 | Viaduc de la ligne b / la station | De rame en rame au-dessus de la ville, une rame qui repart quand même, descente par les escalators (dont un en panne) | 34 → 14 |
+| 3-4 | Viaduc de la ligne B / la station | De rame en rame au-dessus de la ville, une rame qui repart quand même, descente par les escalators (dont un en panne) | 34 → 14 |
 | 5-6 | Le cortège, place de la République | Pancartes, banderoles qui bougent, camion sono qui te porte | 15 → 19 |
 | 7-8 | Barricade de poubelles / la tour | Bacs au-dessus du jus de poubelle, puis **spirale de balcons autour d'une tour**, entrée au 20e par la fenêtre, traversée de l'appart (sol en Lego, ventilo de plafond), sortie de l'autre côté, descente par les échafaudages | 21 → 66 → 34 |
 | 9-10 | Rue de la Soif | De toit en toit sur les maisons à colombages, descente dans la rue par les auvents, enseigne de bar qui tourne | 33 → 10 |

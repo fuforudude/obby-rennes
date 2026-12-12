@@ -130,6 +130,10 @@ local Reglages = {
 	-- chrono, et où retoucher le pied en remontant ne relançait rien (il était déjà sous ASCENSION_SEUIL_DEPART).
 	-- −2 studs : juste sous le dessus du pied, assez bas pour qu'y marcher ne déclenche rien.
 	ASCENSION_HAUTEUR_GARDE = -2,
+	-- Fin du tuto : secondes entre l'arrivée (le serveur envoie `Arrivee`) et le placement du joueur au pied de
+	-- l'ascension. Le client s'en sert pour caler son fondu au noir et son titre « L'Ascension » : l'écran est noir
+	-- (0,5 s de fondu) puis le joueur réapparaît au pied et l'écran s'éclaircit. Plus long = titre lu plus longtemps.
+	TRANSITION_ASCENSION = 1.5,
 
 	-- Plateforme fragile du tuto (tag Fragile, src/serveur/Obstacles/Fragile.luau) : elle s'efface FRAGILE_DELAI
 	-- secondes après le premier contact, reste absente FRAGILE_ABSENCE secondes, puis revient. Pas d'attribut de carte.
@@ -148,9 +152,16 @@ local Reglages = {
 	-- vraiment dans le vide. Et c'est moins que DASH_VITESSE (70 studs/s, vitesse imposée) : un dash lancé dans
 	-- l'autre sens reprend la main sur la poussée, et le double saut rend la hauteur. Au-delà de 70, plus rien ne
 	-- rattraperait la poussée : l'obstacle deviendrait une mort certaine, ce que la spec ne veut pas.
-	-- Un même joueur n'est repoussé qu'une fois par PIEGE_DELAI_POUSSEE secondes (Touched se déclenche plusieurs
-	-- fois pour un seul contact).
+	-- Un même joueur n'est repoussé qu'une fois par PIEGE_DELAI_POUSSEE secondes (le contact dure plusieurs images).
+	-- La vitesse de poussée est imposée pendant PIEGE_DUREE_POUSSEE secondes (une contrainte LinearVelocity posée
+	-- par le serveur sur la racine, voir src/serveur/Obstacles/PiegeMur.luau), puis le joueur garde son élan :
+	-- 0,15 s à 60 studs/s, c'est 9 studs, de quoi sortir de la dalle depuis l'endroit où la pointe frappe.
 	PIEGE_POUSSEE = 60,
+	PIEGE_DUREE_POUSSEE = 0.15,
+	-- Le client coupe la poussée PIEGE_DUREE_POUSSEE secondes après l'avoir reçue ; le serveur ne la détruit que
+	-- PIEGE_MARGE_POUSSEE secondes plus tard (ménage). La marge absorbe la gigue du réseau ; elle reste sous
+	-- PIEGE_DELAI_POUSSEE (0,15 + 0,25 = 0,4) pour qu'une poussée ne survive pas à la suivante.
+	PIEGE_MARGE_POUSSEE = 0.25,
 	-- Plafond de la poussée qu'une carte peut demander (attribut « Poussee » du piège) : strictement sous
 	-- DASH_VITESSE (70), pour que le dash puisse toujours reprendre la main. Une valeur plus forte est ramenée à ce
 	-- plafond au lieu d'être refusée.
@@ -159,8 +170,18 @@ local Reglages = {
 	PIEGE_REPOS = 1.2,
 	PIEGE_DELAI_POUSSEE = 0.4,
 	-- Les pièges cherchent un joueur à portée toutes les PIEGE_PERIODE_SCAN secondes (pas à chaque image : c'est
-	-- une distance par piège et par joueur). La pointe, elle, bouge bien à chaque image.
+	-- une distance par piège et par joueur). Le contact d'une pointe en mouvement, lui, se juge à chaque image.
 	PIEGE_PERIODE_SCAN = 0.1,
+	-- Laser : le client voit le contact sur sa position et le rayon qu'il affiche, et le signale (ToucheParLaser) ; le
+	-- serveur vérifie que la mort est plausible avant de tuer (partage/Signalement.validerLaser). L'heure signalée doit
+	-- être à LASER_TOLERANCE_HEURE secondes au plus de l'heure du serveur ; la position signalée à LASER_ECART_POSITION
+	-- studs au plus de celle que le serveur connaît (elle a la latence de retard : 16 couvre un dash entier, 14 studs) ;
+	-- le rayon recalculé à l'heure signalée doit toucher cette position, marges du contact plus LASER_TOLERANCE_RAYON
+	-- studs. Au plus un signalement par LASER_DELAI_MIN secondes et par joueur.
+	LASER_TOLERANCE_HEURE = 1,
+	LASER_ECART_POSITION = 16,
+	LASER_TOLERANCE_RAYON = 1,
+	LASER_DELAI_MIN = 0.5,
 	-- Plateforme qui s'effondre : elle tombe EFFONDRABLE_DELAI secondes après le premier contact (le temps de la
 	-- traverser en courant), puis revient à sa place EFFONDRABLE_RETOUR secondes plus tard.
 	EFFONDRABLE_DELAI = 0.5,

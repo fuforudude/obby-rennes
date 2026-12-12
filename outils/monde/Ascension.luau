@@ -35,8 +35,9 @@
 -- - les six familles d'obstacles, de plus en plus denses en montant (2, 3, 4, 5, 7 puis 9 par tranche de 43 studs,
 --   30 en tout) :
 --   - « PiegeMur » (Model) + attributs « Direction » (Vector3 unitaire, sens de sortie), « Distance », « DureeSortie »
---     (temps passé dehors), « DureeRentree » (temps passé rentré, c'est la fenêtre de passage), « Portee »,
---     « Poussee » ; enfant « Pointe » (BasePart). Seul indice avant déclenchement : la fente et la trace d'usure ;
+--     et « DureeRentree » (durées des deux mouvements ; la rentrée est environ 6 fois plus lente), « Repos » (c'est la
+--     fenêtre de passage), « Portee », « Poussee » ; enfant « Pointe » (BasePart solide, large comme la dalle). Seul
+--     indice avant déclenchement : la fente et la trace d'usure ;
 --   - « Laser » (BasePart) + « Depart », « Arrivee » (Vector3 absolus du centre de la barre), « Periode »,
 --     « Decalage » : balayage aller-retour régulier, mortel au contact (le serveur tue) ;
 --   - « Effondrable » (BasePart du chemin) + « DelaiChute » (0,5) et « DelaiRetour » ;
@@ -1014,7 +1015,7 @@ return function(R, biblio)
 	end
 
 	-- Laser : barre de néon qui balaie la dalle d'un bord à l'autre, à hauteur de poitrine. Mortelle au contact (le
-	-- serveur tue). Rythme fixe et apprenable : aller-retour régulier calé sur l'horloge du serveur.
+	-- client voit le contact par le calcul et le signale, le serveur vérifie et tue : src/serveur/Obstacles/Laser.luau). Rythme fixe et apprenable : aller-retour régulier calé sur l'horloge du serveur.
 	local function poserLaser(p)
 		local x, y, z, hx, hz = reperes(p)
 		local n = rang("Laser")
@@ -1039,7 +1040,7 @@ return function(R, biblio)
 		)
 		barre.CanCollide = false
 		barre.CanQuery = false
-		barre.CanTouch = true -- le serveur tue au contact
+		barre.CanTouch = false -- le contact se calcule (Pieges.contactLaser, puis vérifié par le serveur), pas par Touched
 		barre:SetAttribute("Depart", depart)
 		barre:SetAttribute("Arrivee", arrivee)
 		barre:SetAttribute("Periode", entre(6, 7.5))
@@ -1182,7 +1183,11 @@ return function(R, biblio)
 	-- mouvements (la pointe est dangereuse pendant les deux, soit DureeSortie + DureeRentree), et « Repos » est le
 	-- temps rentré avant de pouvoir repartir — c'est la fenêtre de passage, et c'est pour ça qu'on la pose
 	-- explicitement au lieu de laisser Reglages.PIEGE_REPOS décider à la place de la carte.
-	local PIEGE_DEMI_POINTE = 2
+	local PIEGE_DEMI_POINTE = 2 -- demi-longueur, dans le sens de la sortie
+	local PIEGE_HAUTEUR_POINTE = 1.6
+	-- La rentrée est RAPPORT fois plus lente que la sortie (tiré entre ces deux bornes) : elle jaillit, puis se retire
+	-- lentement, le temps pour un joueur patient de la voir et de comprendre le piège.
+	local PIEGE_RAPPORT_RENTREE_MIN, PIEGE_RAPPORT_RENTREE_MAX = 5.8, 6.2 -- environ 0,9 s (choix de l'utilisateur)
 	local function poserPiegeMur(p)
 		local x, y, z, hx, hz = reperes(p)
 		local n = rang("PiegeMur")
@@ -1195,6 +1200,9 @@ return function(R, biblio)
 		local d = appui + 3.6
 		local distance = d - 0.2 -- sortie complète : le bout dépasse le centre de la dalle de 1 stud
 		local mx, mz = x + nx * d, z + nz * d
+		-- La pointe est large comme la dalle qu'elle balaie (décision de l'utilisateur) : la corde de la dalle qui passe
+		-- par son centre, en travers de la sortie. Jamais plus large que le mur qui la cache.
+		local largeur = math.min(2 * borduresurRayon(hx, hz, -nz, nx), demi * 2 + 4)
 		local a = math.atan2(-nz, nx) -- l'axe X local du mur pointe vers l'extérieur, le long de la normale
 		local repere = CFrame.new(mx, y + 4, mz) * CFrame.Angles(0, a, 0)
 		local modele = Instance.new("Model")
@@ -1202,21 +1210,24 @@ return function(R, biblio)
 		modele.Parent = dObstacles
 		modele:SetAttribute("Direction", Vector3.new(-nx, 0, -nz))
 		modele:SetAttribute("Distance", distance)
-		modele:SetAttribute("DureeSortie", entre(0.12, 0.18)) -- elle jaillit
-		modele:SetAttribute("DureeRentree", entre(0.35, 0.5)) -- elle se rétracte un peu plus lentement : on la voit
+		local sortie = entre(0.12, 0.18)
+		modele:SetAttribute("DureeSortie", sortie) -- elle jaillit
+		-- elle se retire lentement : on la voit, on comprend
+		modele:SetAttribute("DureeRentree", sortie * entre(PIEGE_RAPPORT_RENTREE_MIN, PIEGE_RAPPORT_RENTREE_MAX))
 		modele:SetAttribute("Repos", entre(1.8, 2.4)) -- la fenêtre de passage (1,2 s au moins, marge comprise)
 		modele:SetAttribute("Portee", d + demi + 4)
 		-- Pas d'attribut Poussee : Reglages.PIEGE_POUSSEE (60) s'applique, et il est sous DASH_VITESSE (70), donc un
 		-- dash lancé dans l'autre sens reprend la main. Au-dessus, le piège tuerait, ce que la spec refuse.
 		modele:AddTag("PiegeMur")
 		piece(modele, "Mur", 2.4, 14, demi * 2 + 5, repere, couleurs.beton, Enum.Material.Concrete)
-		-- L'indice, et lui seul : une fente dans la face intérieure et la traînée d'usure sous la fente.
+		-- L'indice, et lui seul : une fente dans la face intérieure (assez grande pour cacher le bout de la pointe
+		-- rentrée) et la traînée d'usure sous la fente.
 		piece(
 			modele,
 			"Fente",
 			0.3,
-			1.7,
-			7,
+			PIEGE_HAUTEUR_POINTE + 0.5,
+			math.max(7, largeur + 1),
 			repere * CFrame.new(-1.25, -1, 0),
 			Color3.fromRGB(22, 22, 26),
 			Enum.Material.Slate
@@ -1236,7 +1247,7 @@ return function(R, biblio)
 			"Caisson",
 			3,
 			4,
-			5,
+			math.max(5, largeur + 1), -- il cache l'arrière de la pointe rentrée
 			repere * CFrame.new(2.4, -1, 0),
 			Color3.fromRGB(48, 50, 58),
 			Enum.Material.Metal
@@ -1246,15 +1257,17 @@ return function(R, biblio)
 			modele,
 			"Pointe",
 			PIEGE_DEMI_POINTE * 2,
-			1.1,
-			1.1,
+			PIEGE_HAUTEUR_POINTE,
+			largeur,
 			repere * CFrame.new(PIEGE_DEMI_POINTE - 1.2, -1, 0),
 			couleurs.acier,
 			Enum.Material.DiamondPlate
 		)
-		pointe.CanCollide = false
+		-- Solide : on ne la traverse pas (chaque client la déplace, le serveur juge le contact et pousse : voir
+		-- src/serveur/Obstacles/PiegeMur.luau). On ne s'y tient pas.
+		pointe.CanCollide = true
 		pointe.CanQuery = false
-		pointe.CanTouch = true -- le serveur applique l'impulsion au contact
+		pointe.CanTouch = false
 		modele.PrimaryPart = pointe
 		return modele
 	end

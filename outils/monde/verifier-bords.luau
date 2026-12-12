@@ -44,7 +44,6 @@ local EXCEPTIONS: { { motif: string, raison: string } } = {
 	},
 	{ motif = "^Parcours%.4_LaTour%.Refend$", raison = "relief de 0,4 de la façade de la tour" },
 	{ motif = "^Parcours%.References%.CadreAffiche$", raison = "cadre d'une affiche (texte) au bord de la rue" },
-	{ motif = "^Evenements%.PanneauxAnecdotes%.", raison = "panneau de texte à côté d'un checkpoint" },
 	{
 		motif = "^Ascension%.Obstacles%.ChandelleBalancier$",
 		raison = "solide, elle barrerait Pas2_6 -> Pas2_7 (48 % d'arcs libres au lieu de 66) et ferait un perchoir à 12 studs",
@@ -196,7 +195,11 @@ for _, fichier in cartes do
 				continue
 			end
 			table.insert(solides, p)
-			local pousse = d:HasTag("Tournant") or d:HasTag("Balancier")
+			-- Ce qui bouge et pousse (barre tournante, pancarte, pointe d'un piège de mur) : on ne s'y tient pas.
+			local parent = d.Parent
+			local pousse = d:HasTag("Tournant")
+				or d:HasTag("Balancier")
+				or (d.Name == "Pointe" and parent ~= nil and parent:HasTag("PiegeMur"))
 			if not (pousse or d:HasTag("Mobile") or d:HasTag("Fragile") or d:HasTag("Effondrable")) then
 				table.insert(fixes, p)
 			end

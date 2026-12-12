@@ -14,7 +14,9 @@
 --               la pointe rentre) -> repos (Repos : pointe rentrée, rien ne la déclenche). DureeSortie et
 --               DureeRentree sont des durées d'ANIMATION, pas des temps passés dehors ou rentré. La pointe est
 --               dangereuse (elle pousse) pendant la sortie ET la rentrée ; la fenêtre de passage du joueur est
---               `Repos`. Sans attribut `Repos`, c'est Reglages.PIEGE_REPOS qui s'applique, en silence ;
+--               `Repos`. Sans attribut `Repos`, c'est Reglages.PIEGE_REPOS qui s'applique, en silence.
+--               Attribut posé par le serveur à chaque déclenchement : `Debut` (heure de GetServerTimeNow()), d'après
+--               lequel chaque client anime la pointe (src/client/Obstacles.luau) ;
 --   Laser       sur une BasePart : Depart, Arrivee (Vector3 absolus), Periode, Decalage (s) ;
 --   Effondrable sur une BasePart : DelaiChute (s, facultatif), DelaiRetour (s, facultatif) ;
 --   Balancier   (existant) : Poussee (multiplicateur de force, facultatif, 1 par défaut).
@@ -69,6 +71,11 @@ local function nombrePositif(valeur: any, defaut: number): number?
 end
 
 local Pieges = {}
+
+-- Nom de l'Attachment (avec sa LinearVelocity) que le serveur pose sur la racine du joueur poussé
+-- (src/serveur/Obstacles/PiegeMur.luau) ; le client coupe sa LinearVelocity (sans la détruire) au bout de
+-- PIEGE_DUREE_POUSSEE et pendant un dash ou un vol (src/client/Capacites.luau, Vol.luau).
+Pieges.NOM_POUSSEE = "PousseePiege"
 
 --- Les défauts du piège de mur, pris dans Reglages. C'est LA table que le service serveur passe à
 --- `piegeDepuisAttributs`, et celle que les tests utilisent : un champ oublié ici se voit donc dans les tests, et le
@@ -165,6 +172,82 @@ function Pieges.doitDeclencher(phase: PhasePiege, distance: number?, portee: num
 		return false
 	end
 	return (distance :: number) <= portee
+end
+
+--- L'instant du dernier déclenchement, lu dans l'attribut `Debut` que le serveur pose sur le Model (heure de
+--- `workspace:GetServerTimeNow()`). Absent ou abîmé : la pointe n'est jamais partie (-inf, donc « pret »).
+function Pieges.debutPiege(valeur: any): number
+	return if fini(valeur) then valeur :: number else -math.huge
+end
+
+--- Le départ affiché par un client quand l'attribut `Debut` change sous ses yeux : l'instant de la réception
+--- (`maintenant`, son heure serveur estimée), sans rattraper le retard réseau, pour que la sortie se voie toujours en
+--- entier (décision de l'utilisateur : départ à réception). Le serveur, lui, juge le contact sur le vrai `Debut`.
+--- Absent ou abîmé : la pointe n'est jamais partie (-inf).
+function Pieges.debutRecu(valeur: any, maintenant: number): number
+	return if fini(valeur) then maintenant else -math.huge
+end
+
+--- Où est la pointe pour un avancement donné (0 rentrée, 1 dehors) : elle glisse depuis sa pose rentrée, sans
+--- tourner. Le serveur (contact) et chaque client (affichage) la calculent avec cette même fonction.
+function Pieges.posePointe(pose: CFrame, p: ParametresPiege, avancement: number): CFrame
+	return pose + p.direction * (p.distance * avancement)
+end
+
+--- Le point (le centre d'un personnage) est-il dans la boîte `pose` de demi-taille `demi`, agrandie de `marge`
+--- sur chaque axe de la boîte ? C'est le contact que juge le serveur pour la pointe des pièges de mur, et sa
+--- vérification d'un contact laser signalé par un client (partage/Signalement) : le corps déborde de son centre,
+--- d'où la marge. Un point abîmé (NaN) ne touche rien.
+function Pieges.dansBoite(pose: CFrame, demi: Vector3, point: Vector3, marge: Vector3): boolean
+	local q = pose:PointToObjectSpace(point)
+	return math.abs(q.X) <= demi.X + marge.X and math.abs(q.Y) <= demi.Y + marge.Y and math.abs(q.Z) <= demi.Z + marge.Z
+end
+
+--- Le segment [a, b], exprimé dans le repère d'une boîte centrée sur l'origine de demi-taille `demi`, entre-t-il
+--- dans la boîte ? Rend la fraction du segment (0 en a, 1 en b) où il y entre la première fois, ou nil. Méthode des
+--- tranches : sur chaque axe, l'intervalle du segment entre les deux faces ; il touche si les trois se recoupent.
+--- Une coordonnée abîmée (NaN, infinie) ne touche rien.
+function Pieges.entreeSegmentBoite(a: Vector3, b: Vector3, demi: Vector3): number?
+	local debuts, fins, bornes = { a.X, a.Y, a.Z }, { b.X, b.Y, b.Z }, { demi.X, demi.Y, demi.Z }
+	local entree, sortie = 0, 1
+	for axe = 1, 3 do
+		local debut, ecart, borne = debuts[axe], fins[axe] - debuts[axe], bornes[axe]
+		if not fini(debut) or not fini(ecart) then
+			return nil
+		end
+		if math.abs(ecart) < 1e-9 then
+			if math.abs(debut) > borne then
+				return nil -- immobile sur cet axe, et dehors
+			end
+		else
+			local t1, t2 = (-borne - debut) / ecart, (borne - debut) / ecart
+			entree = math.max(entree, math.min(t1, t2))
+			sortie = math.min(sortie, math.max(t1, t2))
+			if entree > sortie then
+				return nil
+			end
+		end
+	end
+	return entree
+end
+
+--- Le contact continu du rayon d'un laser avec un personnage pendant une image, tel que le client le voit : le rayon
+--- (rotation fixe `rotation`) va de `c0` à `c1` pendant que le centre du personnage va de `p0` à `p1`. Dans le repère
+--- du rayon, le personnage parcourt donc le segment de (p0 - c0) à (p1 - c1) : on le teste contre la boîte du rayon
+--- agrandie de `marge` (le corps déborde de son centre). Ni un dash ni un balayage rapide ne passent entre deux images.
+--- Rend la fraction de l'image où le personnage entre dans le rayon, ou nil.
+function Pieges.contactLaser(
+	rotation: CFrame,
+	c0: Vector3,
+	c1: Vector3,
+	p0: Vector3,
+	p1: Vector3,
+	demi: Vector3,
+	marge: Vector3
+): number?
+	local a = rotation:VectorToObjectSpace(p0 - c0)
+	local b = rotation:VectorToObjectSpace(p1 - c1)
+	return Pieges.entreeSegmentBoite(a, b, demi + marge)
 end
 
 --- La vitesse du joueur après la poussée : la vitesse horizontale est remplacée par `poussee` studs/s dans la

@@ -1111,7 +1111,7 @@ return function(R, biblio)
 		tableauNoir
 
 	---------------------------------------------------------------------------------------------------------------
-	-- 3-4 · Le viaduc de la ligne b : de rame en rame au-dessus de la ville, puis on redescend vers la station.
+	-- 3-4 · Le viaduc de la ligne B : de rame en rame au-dessus de la ville, puis on redescend vers la station.
 	local metro = dossier("2_Metro", accents.metro)
 	dalle(metro, "Rebord", 4, 6, 128, 31, 0, couleurs.beton, Enum.Material.Concrete)
 	local function rame(nom, longueur, x)

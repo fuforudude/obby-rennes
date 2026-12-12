@@ -197,4 +197,130 @@ return function()
 			expect(Reglages.VERSION_TOUR >= 1 and Reglages.VERSION_TOUR % 1 == 0).to.equal(true)
 		end)
 	end)
+
+	describe("la transition de la fin du tuto au pied de l'ascension", function()
+		-- Un joueur en pleine forme au bout de l'attente : tout est réuni pour le placer.
+		local function etat(modif: { [string]: boolean }?): Ascension.EtatTransition
+			local e: { [string]: boolean } = {
+				enLigne = true,
+				attenteCourante = true,
+				personnageIdentique = true,
+				vivant = true,
+				racinePresente = true,
+				tutoFini = true,
+				dejaEnTentative = false,
+			}
+			for cle, valeur in modif or {} do
+				e[cle] = valeur
+			end
+			return e :: any
+		end
+
+		it("replace le joueur au pied quand rien n'a changé pendant l'attente", function()
+			expect(Ascension.transitionDoitPlacer(etat())).to.equal(true)
+		end)
+
+		it("ne place pas un joueur parti pendant l'attente", function()
+			expect(Ascension.transitionDoitPlacer(etat({ enLigne = false }))).to.equal(false)
+		end)
+
+		it("ne place pas si « Recommencer » ou une autre attente a annulé celle-ci", function()
+			expect(Ascension.transitionDoitPlacer(etat({ attenteCourante = false }))).to.equal(false)
+		end)
+
+		it("ne place pas un personnage remplacé (mort puis réapparition, Recommencer)", function()
+			expect(Ascension.transitionDoitPlacer(etat({ personnageIdentique = false }))).to.equal(false)
+		end)
+
+		it("ne place pas un joueur mort pendant l'attente", function()
+			expect(Ascension.transitionDoitPlacer(etat({ vivant = false }))).to.equal(false)
+		end)
+
+		it("ne place pas un personnage sans racine (le placement attendrait la racine)", function()
+			expect(Ascension.transitionDoitPlacer(etat({ racinePresente = false }))).to.equal(false)
+		end)
+
+		it("ne place pas si l'ascension n'est pas ouverte", function()
+			expect(Ascension.transitionDoitPlacer(etat({ tutoFini = false }))).to.equal(false)
+		end)
+
+		it("ne place pas un joueur déjà parti en tentative (pas de départ double)", function()
+			expect(Ascension.transitionDoitPlacer(etat({ dejaEnTentative = true }))).to.equal(false)
+		end)
+
+		-- Mort pendant le fondu (décision de l'utilisateur, docs/specs/2026-12-12-obby-epure.md) : la transition va
+		-- toujours au bout, le joueur réapparaît au pied de la tour, pas au checkpoint 15.
+		it("un joueur mort pendant le fondu garde sa transition pour sa réapparition", function()
+			expect(Ascension.transitionAttendReapparition(etat({ vivant = false }))).to.equal(true)
+		end)
+
+		it("un personnage sans racine au bout du fondu garde aussi sa transition", function()
+			expect(Ascension.transitionAttendReapparition(etat({ racinePresente = false }))).to.equal(true)
+		end)
+
+		it("un joueur replacé au bout du fondu n'a plus de transition en attente", function()
+			expect(Ascension.transitionAttendReapparition(etat())).to.equal(false)
+		end)
+
+		it("« Recommencer » ou le départ du joueur annulent la transition, même mort", function()
+			expect(Ascension.transitionAttendReapparition(etat({ vivant = false, attenteCourante = false }))).to.equal(
+				false
+			)
+			expect(Ascension.transitionAttendReapparition(etat({ vivant = false, enLigne = false }))).to.equal(false)
+		end)
+
+		it("pas de transition en attente si le joueur est déjà en tentative ou si le tuto n'est pas fini", function()
+			expect(Ascension.transitionAttendReapparition(etat({ vivant = false, dejaEnTentative = true }))).to.equal(
+				false
+			)
+			expect(Ascension.transitionAttendReapparition(etat({ vivant = false, tutoFini = false }))).to.equal(false)
+		end)
+
+		it("réapparaît au pied : le joueur en tentative d'ascension", function()
+			expect(Ascension.reapparaitAuPied({ tutoFini = true, enTentative = true, transitionEnAttente = false })).to.equal(
+				true
+			)
+		end)
+
+		it("réapparaît au pied : le joueur mort ou réapparu pendant le fondu de fin du tuto", function()
+			expect(Ascension.reapparaitAuPied({ tutoFini = true, enTentative = false, transitionEnAttente = true })).to.equal(
+				true
+			)
+		end)
+
+		it(
+			"réapparaît à son checkpoint : le joueur hors ascension et sans transition (« Recommencer » l'a annulée)",
+			function()
+				expect(
+					Ascension.reapparaitAuPied({ tutoFini = true, enTentative = false, transitionEnAttente = false })
+				).to.equal(false)
+			end
+		)
+
+		it("réapparaît à son checkpoint : le joueur qui n'a pas fini le tuto", function()
+			expect(Ascension.reapparaitAuPied({ tutoFini = false, enTentative = true, transitionEnAttente = true })).to.equal(
+				false
+			)
+		end)
+
+		it("joueur qui revient avec le tuto fini : il apparaît au pied de la tour", function()
+			expect(Ascension.revientAuPied({ tutoFini = true, etape = 15 }, 15)).to.equal(true)
+		end)
+
+		it("joueur qui revient sans avoir fini le tuto : il reprend à son checkpoint", function()
+			expect(Ascension.revientAuPied({ tutoFini = false, etape = 7 }, 15)).to.equal(false)
+			expect(Ascension.revientAuPied({ tutoFini = false, etape = 0 }, 15)).to.equal(false)
+		end)
+
+		it("joueur qui revient après « Recommencer » : il reste dans le tuto qu'il rejouait", function()
+			expect(Ascension.revientAuPied({ tutoFini = true, etape = 0 }, 15)).to.equal(false)
+			expect(Ascension.revientAuPied({ tutoFini = true, etape = 6 }, 15)).to.equal(false)
+		end)
+
+		it("le délai de transition est un réglage positif et court", function()
+			local Reglages = require(ReplicatedStorage.Partage.Reglages)
+			expect(type(Reglages.TRANSITION_ASCENSION)).to.equal("number")
+			expect(Reglages.TRANSITION_ASCENSION > 0 and Reglages.TRANSITION_ASCENSION <= 5).to.equal(true)
+		end)
+	end)
 end

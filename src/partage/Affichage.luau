@@ -1,22 +1,16 @@
 --!strict
--- Ce que l'interface affiche, en fonctions pures (testées) : l'étape, le chrono, l'aura et sa série, le texte des
--- panneaux d'anecdote du décor, le résumé de l'écran d'arrivée, et pour l'ascension : les capacités à montrer, l'annonce
--- d'un déblocage, la hauteur et le record. Aucune phrase française ici : elles sont
--- dans src/client/Interface/Textes.luau ; ce module ne rend que des nombres mis en forme, des noms de touche et des
--- états. La mise en forme d'une hauteur (« 182 m ») appartient à Ascension.formaterHauteur : l'appelant la passe en
+-- Ce que l'interface affiche, en fonctions pures (testées) : l'étape, le chrono, le résumé de l'écran de transition de
+-- la fin du tuto, et pour l'ascension : les capacités à montrer, l'annonce d'un déblocage et la hauteur. Aucune phrase
+-- française ici : elles sont dans src/client/Interface/Textes.luau ; ce module ne rend que des nombres mis en forme,
+-- des noms de touche et des états. La mise en forme d'une hauteur (« 182 m ») appartient à Ascension.formaterHauteur : l'appelant la passe en
 -- paramètre (`formater`), ce qui garde ce module sans dépendance et testable.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Etapes = require(ReplicatedStorage.Partage.Etapes)
 local Regles = require(ReplicatedStorage.Partage.Regles)
 
 export type ResumeArrivee = {
 	temps: string, -- « 1:23.46 »
-	gain: string, -- « +1 100 » (aura gagnée sur le parcours)
-	record: string?, -- le meilleur temps, absent tant qu'il n'y en a pas
 	nouveauRecord: boolean,
-	nonClasse: boolean, -- étape passée ou partie reprise : le temps n'entre pas au classement
-	sansChute: boolean, -- aura légendaire : parcours entier sans tomber
 }
 
 -- Les capacités de déplacement (mêmes noms que src/partage/Capacites.luau).
@@ -36,15 +30,7 @@ export type Annonce = {
 export type EtatAscension = {
 	enAscension: boolean,
 	hauteur: number, -- studs
-	meilleureHauteur: number, -- studs
 	debut: number?, -- horloge du serveur ; absent hors tentative
-	classable: boolean,
-}
-
-export type ResumeAscension = {
-	hauteur: string, -- « 182 m »
-	record: string?, -- « 245 m » ; absent tant qu'il n'y en a pas
-	nonClasse: boolean,
 }
 
 local ORDRE_CAPACITES: { Capacite } = { "course", "doubleSaut", "dash" }
@@ -58,16 +44,6 @@ function Affichage.etape(numero: number, total: number): string
 	return `{math.clamp(math.floor(numero), 0, total)}/{total}`
 end
 
---- « 4 200 ×6 » : l'aura, puis la série à partir de ×2 (plafonnée).
-function Affichage.aura(aura: number, serie: number, serieMax: number): string
-	local texte = Regles.formaterAura(aura)
-	local multiplicateur = math.clamp(math.floor(serie), 0, serieMax)
-	if multiplicateur >= 2 then
-		texte ..= ` ×{multiplicateur}`
-	end
-	return texte
-end
-
 --- Le chrono : depuis `debut` (horloge du serveur) en course, sinon le dernier temps de la course finie, sinon zéro.
 function Affichage.chrono(debut: number?, maintenant: number, dernierTemps: number?): string
 	if debut then
@@ -76,34 +52,14 @@ function Affichage.chrono(debut: number?, maintenant: number, dernierTemps: numb
 	return Regles.formaterTemps(dernierTemps or 0)
 end
 
---- Le menu en coin n'existe que si le produit « Passer l'étape » est créé et qu'il reste une étape à passer.
+--- L'entrée « Passer l'étape » du menu n'existe que si le produit est créé et qu'il reste une étape à passer.
 function Affichage.passerVisible(produit: number, etape: number, total: number): boolean
 	return produit ~= 0 and etape < total
 end
 
---- Le texte d'un panneau du décor, en deux morceaux de texte simple (sans balises) : le titre (la zone) et le corps
---- (l'anecdote, une ligne vide, puis la vanne).
-function Affichage.textePanneau(etape: Etapes.Etape): (string, string)
-	return etape.zone, `{etape.anecdote}\n\n{etape.blague}`
-end
-
---- Résumé de l'écran d'arrivée. `gainAura` > `auraArrivee` veut dire que le bonus « sans chute » est compris.
-function Affichage.arrivee(
-	temps: number,
-	classable: boolean,
-	record: boolean,
-	gainAura: number,
-	meilleurTemps: number,
-	auraArrivee: number
-): ResumeArrivee
-	return {
-		temps = Regles.formaterTemps(temps),
-		gain = `+{Regles.formaterAura(gainAura)}`,
-		record = if meilleurTemps > 0 then Regles.formaterTemps(meilleurTemps) else nil,
-		nouveauRecord = record,
-		nonClasse = not classable,
-		sansChute = gainAura > auraArrivee,
-	}
+--- Résumé de l'écran de transition : le temps du tuto, mis en forme, et s'il bat le record.
+function Affichage.arrivee(temps: number, record: boolean): ResumeArrivee
+	return { temps = Regles.formaterTemps(temps), nouveauRecord = record }
 end
 
 --- Une capacité reconnue (ou `nil` pour toute autre valeur : une donnée reçue du réseau n'est jamais crue).
@@ -147,14 +103,27 @@ function Affichage.annonce(capacite: any, tactile: boolean): Annonce?
 	return { capacite = connue, touche = if tactile then nil else TOUCHES[connue] }
 end
 
---- La hauteur du joueur et son record, mis en forme par `formater` (Ascension.formaterHauteur). Le record n'existe
---- qu'à partir d'une première hauteur ; « non classé » dès que la tentative n'est plus classable.
-function Affichage.ascension(etat: EtatAscension, formater: (number) -> string): ResumeAscension
-	return {
-		hauteur = formater(math.max(0, etat.hauteur)),
-		record = if etat.meilleureHauteur > 0 then formater(etat.meilleureHauteur) else nil,
-		nonClasse = not etat.classable,
-	}
+--- Ce que dit l'affichage du sommet : le temps de la montée (absent si le serveur ne l'envoie pas) et le statut.
+export type ResumeSommet = {
+	temps: string?, -- « 1:23.46 »
+	statut: "record" | "nonClasse" | nil, -- rien : classé, sans record
+}
+
+--- L'affichage au sommet, d'après l'état reçu du serveur : `duree` (secondes de la montée, `nil` ou valeur abîmée :
+--- pas de temps), `record` (recordSommet), `classable`. Un record est toujours classé ; sinon « non classé » si la
+--- tentative ne l'était pas.
+function Affichage.sommet(duree: any, record: boolean, classable: boolean): ResumeSommet
+	local temps: string? = nil
+	if type(duree) == "number" and duree > 0 and duree < math.huge then -- NaN échoue aussi `duree > 0`
+		temps = Regles.formaterTemps(duree)
+	end
+	local statut: "record" | "nonClasse" | nil = if record then "record" elseif not classable then "nonClasse" else nil
+	return { temps = temps, statut = statut }
+end
+
+--- La hauteur du joueur, mise en forme par `formater` (Ascension.formaterHauteur) ; jamais négative.
+function Affichage.hauteur(hauteur: number, formater: (number) -> string): string
+	return formater(math.max(0, hauteur))
 end
 
 return Affichage

@@ -21,6 +21,12 @@
 --   DemanderRecommencer()             repartir de la coloc, chrono à zéro
 --   ToucheParEvenement(objet: Instance)  « cet événement (tag Evenement) m'a touché » : le serveur vérifie que le
 --                                     danger est actif et que le joueur est près, puis le tue (serveur/Evenements)
+--   ToucheParLaser(laser: Instance, position: Vector3, heure: number)  « le rayon de ce laser (tag Laser) m'a touché
+--                                     ici, à cette heure serveur » (contact vu par le client sur sa position et son rayon
+--                                     affiché). Le serveur vérifie : BasePart taguée, attributs, position et heure finies,
+--                                     joueur vivant, heure proche de la sienne, position proche de celle qu'il connaît,
+--                                     rayon à cette heure sur cette position, cadence ; puis le tue (serveur/Evenements,
+--                                     règle pure dans partage/Signalement.validerLaser)
 --   SignalerEffet(capacite: string)    « j'ai fait un dash / un double saut » (effet déjà joué chez moi) : le serveur
 --                                     vérifie le type, la capacité (débloquée), que le joueur est vivant et la cadence
 --                                     (au plus un par capacité toutes les EFFET_DELAI_MIN s), puis relaie EffetCapacite
@@ -57,10 +63,11 @@ export type EtatAscension = {
 	debut: number?, -- heure serveur du départ au pied ; nil = pas de chrono (sommet atteint, ou hors ascension)
 	classable: boolean, -- aucune alerte de surveillance pendant cette tentative
 	recordSommet: boolean?, -- nil = sommet pas atteint dans cette tentative ; sinon : le temps de tour est-il battu ?
+	duree: number?, -- temps de la montée, en secondes ; nil tant que le sommet n'est pas atteint
 }
 
 -- Ce que `etatAscension` lit d'une tentative (serveur/Ascension).
-export type TentativeEnCours = { debut: number?, hauteur: number, recordSommet: boolean? }
+export type TentativeEnCours = { debut: number?, hauteur: number, recordSommet: boolean?, duree: number? }
 
 local NOMS = {
 	"EtatCourse",
@@ -69,6 +76,7 @@ local NOMS = {
 	"EtatAscension",
 	"DemanderRecommencer",
 	"ToucheParEvenement",
+	"ToucheParLaser",
 	"EffetCapacite",
 	"SignalerEffet",
 	"DemanderVol",
@@ -140,6 +148,7 @@ function Remotes.etatAscension(
 		debut = if tentative then tentative.debut else nil,
 		classable = classable,
 		recordSommet = if tentative then tentative.recordSommet else nil,
+		duree = if tentative then tentative.duree else nil,
 	}
 end
 

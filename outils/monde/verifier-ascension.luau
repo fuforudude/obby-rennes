@@ -312,7 +312,10 @@ for _, d in modele:GetDescendants() do
 	if d:HasTag("Mortel") then
 		table.insert(mortels, boite)
 	end
-	local estObstacle = false
+	-- La pointe d'un piège de mur est solide et bouge (chaque client la déplace) : elle pousse, comme une barre
+	-- tournante ; ce n'est ni une plateforme ni un solide fixe.
+	local parent = d.Parent
+	local estObstacle = d.Name == "Pointe" and parent ~= nil and parent:HasTag("PiegeMur")
 	for famille, def in FAMILLES do
 		if def.piece and d:HasTag(famille) then
 			table.insert(obstacles[famille], d)
@@ -952,8 +955,12 @@ FAMILLES.Laser.simuler = function(l)
 	if l.CanCollide then
 		defaut(`{nom} : un laser ne porte pas, il tue : il ne doit pas avoir de collision`)
 	end
-	if not l.CanTouch then
-		defaut(`{nom} : un laser doit pouvoir être touché (CanTouch) pour tuer`)
+	-- Le contact se juge par le calcul (src/client/Obstacles.luau, vérifié par le serveur ; Pieges.contactLaser) : un CanTouch
+	-- resté vrai ne ferait que du travail de physique inutile à chaque image du balayage.
+	if l.CanTouch or l.CanQuery then
+		defaut(
+			`{nom} : un laser ne doit être ni touchable (CanTouch) ni interrogeable (CanQuery) : le serveur calcule le contact`
+		)
 	end
 	if (l.CFrame.Position - depart).Magnitude > 0.05 then
 		defaut(`{nom} : la pièce n'est pas posée sur son attribut Depart`)
@@ -1131,11 +1138,10 @@ FAMILLES.PiegeMur.simuler = function(m)
 		defaut(`{nom} : pas d'enfant « Pointe » (BasePart)`)
 		return
 	end
-	if pointe.CanCollide then
-		defaut(`{pointe:GetFullName()} : la pointe pousse par le code, elle ne doit pas avoir de collision`)
-	end
-	if not pointe.CanTouch then
-		defaut(`{pointe:GetFullName()} : la pointe doit pouvoir être touchée (CanTouch) pour pousser`)
+	-- Le serveur juge le contact par le calcul (src/serveur/Obstacles/PiegeMur.luau) : CanTouch ne sert à rien. La
+	-- collision, si : c'est elle qui empêche le joueur de traverser la pointe (décision de l'utilisateur).
+	if not pointe.CanCollide then
+		defaut(`{pointe:GetFullName()} : la pointe doit être solide (CanCollide) : on ne la traverse pas`)
 	end
 	if not m:FindFirstChild("Fente") or not m:FindFirstChild("Usure") then
 		defaut(`{nom} : il faut une « Fente » et une « Usure » — c'est le seul indice avant le déclenchement`)

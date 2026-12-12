@@ -28,6 +28,9 @@ local derniereDemande: { [Player]: number } = {}
 -- Services qui doivent lâcher le joueur quand il clique « Recommencer » (src/serveur/Ascension.luau y abandonne la
 -- tentative d'ascension). Un abonnement plutôt qu'un require : Ascension requiert déjà Parcours.
 local avantRecommencer: { (Player) -> () } = {}
+-- Services prévenus quand le joueur atteint l'arrivée du tuto, juste après l'envoi de `Arrivee` (même raison : Ascension
+-- requiert déjà Parcours). Ascension y programme la transition vers le pied de l'ascension.
+local apresArrivee: { (Player) -> () } = {}
 
 local function maintenant(): number
 	return workspace:GetServerTimeNow()
@@ -123,6 +126,12 @@ local function terminer(joueur: Player)
 		majAura(joueur, donnees)
 	end
 	arrivee:FireClient(joueur, duree, classable, record, gain)
+	for _, fonction in apresArrivee do
+		local ok, erreur = pcallAvecErreur(fonction, joueur)
+		if not ok then
+			warn(`[Parcours] suite de l'arrivée en échec : {erreur}`)
+		end
+	end
 end
 
 local function joueurDepuis(touche: BasePart): Player?
@@ -221,6 +230,12 @@ local Parcours = {}
 --- Abonne un service à « Recommencer » : `fonction(joueur)` est appelée avant que le joueur soit renvoyé au départ.
 function Parcours.avantRecommencer(fonction: (Player) -> ())
 	table.insert(avantRecommencer, fonction)
+end
+
+--- Abonne un service à l'arrivée du tuto : `fonction(joueur)` est appelée juste après l'envoi de `Arrivee`, que le joueur
+--- soit arrivé en marchant ou par « Passer l'étape ». Une erreur de la fonction est journalisée, jamais propagée.
+function Parcours.apresArrivee(fonction: (Player) -> ())
+	table.insert(apresArrivee, fonction)
 end
 
 --- Le joueur va voler (serveur/Vol) : sa course n'est plus classable et son aura est figée, jusqu'à « Recommencer » (qui

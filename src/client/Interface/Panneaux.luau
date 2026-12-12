@@ -1,18 +1,16 @@
 --!strict
--- Les panneaux d'anecdote du décor : chaque pièce taguée `PanneauAnecdote` (attribut `Numero`, 0 à 15) porte un
--- SurfaceGui avec deux TextLabel : `Titre` (le nom de la zone) et `Corps` (l'anecdote, une ligne vide, puis la vanne),
--- en texte simple, sans RichText : la taille du texte est réglée par la carte. Le client y écrit ce que dit
--- Etapes.obtenir pour ce checkpoint. Les panneaux ajoutés plus tard (carte en streaming, génération tardive) sont
--- pris en charge. Si la carte est une ancienne version (un seul label `Texte`), on prévient une fois et on ignore.
+-- Les panneaux du décor : chaque pièce taguée `PanneauAnecdote` (attribut `Numero`, 0 à 15) porte un SurfaceGui avec un
+-- seul TextLabel, `Titre` (la carte n'a plus de `Corps` : plus d'anecdote ni de vanne sur le décor). Le client y écrit
+-- le nom du lieu (texte simple, sans RichText : la taille du texte est réglée par la carte). Les panneaux ajoutés
+-- plus tard (carte en streaming, génération tardive) sont pris en charge. Si la carte est une ancienne version (un
+-- seul label `Texte`), on prévient une fois et on ignore.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Affichage = require(ReplicatedStorage.Partage.Affichage)
 local Etapes = require(ReplicatedStorage.Partage.Etapes)
 
 local TAG = "PanneauAnecdote"
 local NOM_TITRE = "Titre"
-local NOM_CORPS = "Corps"
 
 local Panneaux = {}
 
@@ -31,30 +29,26 @@ local function oublier(panneau: Instance)
 	end
 end
 
---- Écrit le texte du checkpoint dans les TextLabel « Titre » et « Corps » du panneau. Rend `true` s'ils sont là.
+--- Écrit le nom du lieu dans le TextLabel « Titre » du panneau. Rend `true` si « Titre » est là.
 local function remplir(panneau: Instance): boolean
 	local numero = panneau:GetAttribute("Numero")
 	if typeof(numero) ~= "number" then
 		return false
 	end
 	local titre = panneau:FindFirstChild(NOM_TITRE, true)
-	local corps = panneau:FindFirstChild(NOM_CORPS, true)
-	if not (titre and titre:IsA("TextLabel") and corps and corps:IsA("TextLabel")) then
+	if not (titre and titre:IsA("TextLabel")) then
 		-- Ancienne carte (label `Texte` seul) : on prévient une fois. Sinon, le SurfaceGui n'est pas encore arrivé.
 		local ancien = panneau:FindFirstChild("Texte", true)
 		if ancien and ancien:IsA("TextLabel") and not avertiAncienneCarte then
 			avertiAncienneCarte = true
-			warn(
-				`[Panneaux] {panneau:GetFullName()} : label « Texte » sans « Titre » ni « Corps » (ancienne carte), ignoré`
-			)
+			warn(`[Panneaux] {panneau:GetFullName()} : label « Texte » sans « Titre » (ancienne carte), ignoré`)
 		end
 		return false
 	end
 	local etape = Etapes.obtenir(numero)
 	if etape then
 		titre.RichText = false
-		corps.RichText = false
-		titre.Text, corps.Text = Affichage.textePanneau(etape)
+		titre.Text = etape.zone
 	end
 	return true
 end

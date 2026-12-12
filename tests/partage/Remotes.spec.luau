@@ -96,5 +96,23 @@ return function()
 			local simple = Remotes.etatAscension({ debut = nil, hauteur = 258, recordSommet = false }, 258, false)
 			expect(simple.recordSommet).to.equal(false)
 		end)
+
+		it("au sommet : transmet le temps de la montée, le record et le statut classé (critère 10)", function()
+			local etat =
+				Remotes.etatAscension({ debut = nil, hauteur = 258, recordSommet = true, duree = 93.5 }, 258, true)
+			expect(champs(etat)).to.equal("classable,duree,enAscension,hauteur,meilleureHauteur,recordSommet")
+			expect(etat.duree).to.equal(93.5)
+			expect(etat.recordSommet).to.equal(true)
+			expect(etat.classable).to.equal(true)
+			local nonClasse =
+				Remotes.etatAscension({ debut = nil, hauteur = 258, recordSommet = false, duree = 80 }, 258, false)
+			expect(nonClasse.duree).to.equal(80)
+			expect(nonClasse.classable).to.equal(false)
+		end)
+
+		it("pas de temps de montée tant que le sommet n'est pas atteint", function()
+			expect(Remotes.etatAscension({ debut = 12, hauteur = 40, duree = nil }, 120, true).duree).to.equal(nil)
+			expect(Remotes.etatAscension(nil, 120, true).duree).to.equal(nil)
+		end)
 	end)
 end

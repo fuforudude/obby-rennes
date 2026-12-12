@@ -226,4 +226,145 @@ return function()
 			expect(pourquoi).to.equal("trop_loin")
 		end)
 	end)
+
+	-- Le laser : le client voit le contact sur sa position et son rayon affiché, le serveur vérifie la plausibilité.
+	describe("laser (ToucheParLaser) : le client signale, le serveur vérifie la plausibilité", function()
+		-- Un rayon long sur Z (demi-taille 0,25 × 0,25 × 10) qui balaie de x = 0 à x = 20 en 2 s puis revient (période
+		-- 4 s) : à t = 1 il est en x = 10.
+		local ATTRIBUTS_LASER = {
+			Depart = Vector3.new(0, 100, 0),
+			Arrivee = Vector3.new(20, 100, 0),
+			Periode = 4,
+			Decalage = 0,
+		}
+
+		-- Une entrée valide : touché à t = 1 en (10, 100, 3), le serveur voit le joueur un peu en retard, à 1,5 stud.
+		local function entreeLaser(modif: { [string]: any }?)
+			local e: { [string]: any } = {
+				objetValide = true,
+				avecTag = true,
+				attributs = ATTRIBUTS_LASER,
+				rotation = CFrame.identity,
+				demi = Vector3.new(0.25, 0.25, 10),
+				position = Vector3.new(10, 100, 3),
+				heure = 1,
+				heureServeur = 1.2,
+				vivant = true,
+				positionServeur = Vector3.new(11.5, 100, 3),
+				marge = Vector3.new(0.8, 2, 0.8),
+				toleranceHeure = 1,
+				ecartPosition = 16,
+				toleranceRayon = 1,
+			}
+			for cle, valeur in modif or {} do
+				e[cle] = valeur
+			end
+			if e.positionServeur == false then
+				e.positionServeur = nil -- « pas de personnage »
+			end
+			return e
+		end
+
+		local function raisonLaser(modif: { [string]: any }?)
+			local ok, pourquoi = Signalement.validerLaser(entreeLaser(modif) :: any)
+			return ok, pourquoi
+		end
+
+		local function refuse(modif: { [string]: any }, attendue: string)
+			local ok, pourquoi = raisonLaser(modif)
+			expect(ok).to.equal(false)
+			expect(pourquoi).to.equal(attendue)
+		end
+
+		it(
+			"accepte un contact plausible : joueur vivant, près de sa position serveur, rayon là à cette heure",
+			function()
+				local ok, pourquoi = raisonLaser()
+				expect(ok).to.equal(true)
+				expect(pourquoi).never.to.be.ok()
+			end
+		)
+
+		it("accepte le bord du rayon, marges comprises (le corps déborde de son centre)", function()
+			expect((raisonLaser({ position = Vector3.new(10 + 0.25 + 0.8 + 0.9, 100, 3) }))).to.equal(true)
+		end)
+
+		it("refuse un objet qui n'est pas une BasePart de la carte (mauvais type)", function()
+			refuse({ objetValide = false }, "objet_invalide")
+		end)
+
+		it("refuse une pièce sans le tag Laser", function()
+			refuse({ avecTag = false }, "pas_un_laser")
+		end)
+
+		it("refuse un laser aux attributs invalides", function()
+			refuse({ attributs = { Depart = Vector3.zero } }, "attributs_invalides")
+		end)
+
+		it("refuse une position qui n'est pas un Vector3, ou abîmée (NaN, infinie)", function()
+			refuse({ position = "ici" }, "arguments_invalides")
+			refuse({ position = 3 }, "arguments_invalides")
+			refuse({ position = Vector3.new(0 / 0, 100, 3) }, "arguments_invalides")
+			refuse({ position = Vector3.new(10, math.huge, 3) }, "arguments_invalides")
+		end)
+
+		it("refuse une heure qui n'est pas un nombre fini", function()
+			refuse({ heure = "1" }, "arguments_invalides")
+			refuse({ heure = 0 / 0 }, "arguments_invalides")
+			refuse({ heure = math.huge }, "arguments_invalides")
+		end)
+
+		it("refuse un joueur mort ou sans personnage", function()
+			refuse({ vivant = false }, "joueur_mort")
+			refuse({ positionServeur = false }, "joueur_mort")
+		end)
+
+		it("refuse une heure trop loin de l'heure du serveur (au-delà de la tolérance réseau)", function()
+			refuse({ heureServeur = 2.5 }, "heure_invalide")
+			refuse({ heureServeur = -0.5 }, "heure_invalide")
+		end)
+
+		it("refuse une position signalée trop loin de celle que le serveur connaît", function()
+			refuse({ positionServeur = Vector3.new(30, 100, 3) }, "trop_loin")
+		end)
+
+		it("refuse quand le rayon n'était pas là à l'heure signalée", function()
+			-- À t = 2 le rayon est en x = 20, à 10 studs du point signalé.
+			refuse({ heure = 2, heureServeur = 2 }, "rayon_absent")
+			-- Au-delà de la marge et de la tolérance : 10 + 0,25 + 0,8 + 1 = 12,05.
+			refuse({ position = Vector3.new(12.2, 100, 3) }, "rayon_absent")
+		end)
+
+		it("le rayon suit la rotation de la pièce", function()
+			-- Tourné d'un quart de tour, le grand côté passe sur X : à 3 studs sur Z, on est hors du rayon.
+			refuse({ rotation = CFrame.Angles(0, math.rad(90), 0) }, "rayon_absent")
+		end)
+
+		describe("traiterLaser (cadence + validation, comme le service)", function()
+			local DELAI = 0.5
+			local function traiter(derniers: { [any]: number }, instant: number, modif: { [string]: any }?)
+				local ok, pourquoi = Signalement.traiterLaser(derniers, "A", instant, DELAI, function()
+					return entreeLaser(modif) :: any
+				end)
+				return ok, pourquoi
+			end
+
+			it("accepte le premier signalement, refuse le suivant dans le délai (trop souvent)", function()
+				local derniers = {}
+				expect(traiter(derniers, 100)).to.equal(true)
+				local ok, pourquoi = traiter(derniers, 100.2)
+				expect(ok).to.equal(false)
+				expect(pourquoi).to.equal("trop_souvent")
+				expect(traiter(derniers, 100.5)).to.equal(true)
+			end)
+
+			it("note l'heure même quand la validation refuse (un spam invalide reste limité)", function()
+				local derniers = {}
+				local _, pourquoi = traiter(derniers, 100, { avecTag = false })
+				expect(pourquoi).to.equal("pas_un_laser")
+				local _, suite = traiter(derniers, 100.1)
+				expect(suite).to.equal("trop_souvent")
+			end)
+		end)
+	end)
 end
