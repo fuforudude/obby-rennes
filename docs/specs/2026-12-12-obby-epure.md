@@ -35,6 +35,10 @@ Le jeu devient un vrai jeu de parcours (obby). Les références à Rennes resten
 | Rentrée des poussoirs | ~0,9 s / ~1,5 s / 0,5 s | ~0,9 s (6 fois la sortie) | On voit la pointe revenir ; la fenêtre de passage ne change pas. |
 | Affichage au sommet | Bandeau 3 s / rien | Bandeau 3 s | Il n’existait aucun panneau au sommet : sans lui, le record ne se voyait plus. |
 | Panneaux du décor | Réduits / retirés / tels quels | Réduits à une enseigne | Titre seul : plus de grande zone vide. |
+| Jugement des lasers | Tester d’abord / marge selon la vitesse / le client signale | Tester d’abord | La QA joue avec une latence simulée ; on ne change que si c’est injuste. |
+| Sortie des pointes chez le client | Départ à réception / non solide / tester tel quel | Départ à réception | Pointe solide, sortie toujours fluide, sans rattraper le retard réseau. |
+| Boutons Musique / Effets | Dans le menu / les laisser | Dans le menu du coin | Écran vraiment épuré. |
+| Joueur qui revient, tuto fini | Pied de la tour / fin du tuto | Pied de la tour | Le tuto reste accessible par Recommencer. |
 | Retard des sons | — | Rien de plus que le préchargement | Retard dû au casque Bluetooth de l’utilisateur. |
 
 ## Tâches
