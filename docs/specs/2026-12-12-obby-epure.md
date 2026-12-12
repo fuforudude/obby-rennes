@@ -39,6 +39,8 @@ Le jeu devient un vrai jeu de parcours (obby). Les références à Rennes resten
 | Sortie des pointes chez le client | Départ à réception / non solide / tester tel quel | Départ à réception | Pointe solide, sortie toujours fluide, sans rattraper le retard réseau. |
 | Boutons Musique / Effets | Dans le menu / les laisser | Dans le menu du coin | Écran vraiment épuré. |
 | Joueur qui revient, tuto fini | Pied de la tour / fin du tuto | Pied de la tour | Le tuto reste accessible par Recommencer. |
+| Contact des lasers (après QA : ~6 morts sur 10 injustes à l’esquive) | Le client signale / marge réduite / tel quel | Le client signale, le serveur vérifie la plausibilité | Juste à l’écran ; rien à gagner en trichant, le classement exclut déjà les parties suspectes. |
+| Affiches à blagues du décor | Garder / alléger / retirer | Les garder | Références dans le décor, rien à lire pendant la partie. |
 | Retard des sons | — | Rien de plus que le préchargement | Retard dû au casque Bluetooth de l’utilisateur. |
 
 ## Tâches
