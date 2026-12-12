@@ -1,7 +1,7 @@
 --!strict
 -- Les deux boutons de coupure du son, « Musique » et « Effets », côte à côte en bas, juste au-dessus de la rangée des
--- capacités (IconesCapacites), à droite de la zone du joystick. Cachés tant que l'écran d'arrivée ou l'annonce d'un
--- déblocage est affiché. Un appui coupe ou remet ; le choix vaut pour la partie en cours (rien n'est
+-- capacités (IconesCapacites), à droite de la zone du joystick. Cachés tant que l'écran de transition de fin de tuto ou
+-- l'annonce d'un déblocage est affiché. Un appui coupe ou remet ; le choix vaut pour la partie en cours (rien n'est
 -- sauvegardé) et vit dans `Sons` : l'interface le relit, elle n'en garde pas de copie, donc il survit à la
 -- réapparition. L'état se lit sans la couleur : deuxième ligne « activée » / « coupée », nom barré quand c'est coupé.
 -- Placement : voir `monter`. Animation courte (couleur, 0,15 s) ; sélectionnables à la manette.
@@ -10,6 +10,7 @@ local GuiService = game:GetService("GuiService")
 local Composants = require(script.Parent.Composants)
 local Sons = require(script.Parent.Parent.Sons)
 local Textes = require(script.Parent.Textes)
+local Transition = require(script.Parent.Transition)
 
 local COULEURS = Composants.COULEURS
 local creer = Composants.creer
@@ -30,7 +31,7 @@ local function creerBouton(
 	local b = Composants.bouton(parent, "", COULEURS.vinci, 10)
 	b.Name = textes.nom
 	b.LayoutOrder = ordre
-	b.SelectionOrder = 3 + ordre -- après Recommencer (1), le menu (2) et Passer l'étape (3)
+	b.SelectionOrder = 3 + ordre -- après le menu (2) et ses entrées Recommencer (1) et Passer l'étape (3)
 	b.RichText = true -- le nom barré quand c'est coupé
 	b.Size = UDim2.new(0.5, -3, 1, 0) -- la moitié de la rangée, moins la moitié de l'écart
 
@@ -83,31 +84,30 @@ function BoutonsSons.monter(gui: ScreenGui)
 	creerBouton(rangee, 1, Textes.musique, Sons.musiqueCoupee, Sons.couperMusique)
 	creerBouton(rangee, 2, Textes.effets, Sons.effetsCoupes, Sons.couperEffets)
 
-	-- Cachée tant que l'écran d'arrivée ou l'annonce d'un déblocage est affiché (ils sont dans le même écran, créés
-	-- avant) : on suit leur `Visible`, quelle que soit la façon dont ils apparaissent ou se ferment.
-	local bloquants: { GuiObject } = {}
-	for _, nom in { "Arrivee", "AnnonceCapacite" } do
-		local objet = gui:FindFirstChild(nom)
-		if objet and objet:IsA("GuiObject") then
-			table.insert(bloquants, objet)
-		else
-			warn(`Interface : {nom} introuvable, les boutons de son ne se cachent pas pour lui`)
-		end
+	-- Cachée tant que la transition de fin de tuto ou l'annonce d'un déblocage est affichée (l'annonce est dans le même
+	-- écran, créée avant) : on suit son `Visible` et le début et la fin de la transition, quelle que soit la façon dont
+	-- ils apparaissent ou se ferment.
+	local annonce: GuiObject? = nil
+	local trouvee = gui:FindFirstChild("AnnonceCapacite")
+	if trouvee and trouvee:IsA("GuiObject") then
+		annonce = trouvee
+	else
+		warn("Interface : AnnonceCapacite introuvable, les boutons de son ne se cachent pas pour elle")
 	end
 	local function majVisible()
-		local cache = false
-		for _, objet in bloquants do
-			cache = cache or objet.Visible
-		end
+		local cache = Transition.enCours() or (annonce ~= nil and annonce.Visible)
 		rangee.Visible = not cache
 		local selection = GuiService.SelectedObject
 		if cache and selection ~= nil and selection:IsDescendantOf(rangee) then
 			GuiService.SelectedObject = nil -- à la manette, pas de curseur sur un bouton caché
 		end
 	end
-	for _, objet in bloquants do
-		objet:GetPropertyChangedSignal("Visible"):Connect(majVisible)
+	if annonce then
+		annonce:GetPropertyChangedSignal("Visible"):Connect(majVisible)
 	end
+	Transition.suivre(function()
+		majVisible()
+	end)
 	majVisible()
 end
 
