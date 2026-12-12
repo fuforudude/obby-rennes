@@ -197,6 +197,11 @@ local Reglages = {
 	DELAI_REAPPARITION = 1.5, -- secondes
 	MAX_ACHATS_MEMORISES = 100,
 
+	-- Fin du tuto : délai (secondes) entre l'événement `Arrivee` et le placement du joueur au pied de la tour. Le
+	-- serveur attend ce délai avant de le replacer ; le client fait un fondu au noir, affiche « L'Ascension », et
+	-- s'éclaircit à ce moment-là (client/Interface/Transition.luau).
+	TRANSITION_ASCENSION = 1.5,
+
 	-- Noms des DataStore : les changer revient à repartir de zéro.
 	STORE_JOUEURS = "Joueurs_v1",
 	STORE_CLASSEMENT = "MeilleursTemps_v1",
