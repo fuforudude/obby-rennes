@@ -16,10 +16,12 @@
 --   ni aucun balancier (sur toute son amplitude) ne doit y entrer. C'est un défaut : le personnage réapparaît
 --   là, un danger qui y passe le pousserait ou le tuerait à la réapparition.
 -- - Textes de SurfaceGui (les deux cartes) : aucun TextScaled, TextSize de 12 à 100, texte qui tient dans son label (pire cas
---   des panneaux : les étapes de src/partage/Etapes.luau ; des tableaux : 10 lignes de classement), selon la règle
+--   des panneaux : les noms de zone de src/partage/Etapes.luau ; des tableaux : 10 lignes de classement), selon la règle
 --   de taille commune (outils/monde/biblio/texte.luau, la même que celle des générateurs).
--- - PanneauAnecdote : Numero 0 à NB_ETAPES (Reglages), une fois chacun, un TextLabel « Titre » et un TextLabel « Corps », près de son checkpoint, sans toucher de
---   pièce solide de la carte.
+-- - PanneauAnecdote : Numero 0 à NB_ETAPES (Reglages), une fois chacun, en enseigne (spec
+--   2026-12-12-obby-epure, critère 11) : un seul TextLabel, « Titre » (plus de « Corps »), face de 3,5 studs de haut
+--   au plus, lettres d'au moins un stud (TextSize / PixelsPerStud) ; près de son checkpoint, sans toucher de pièce
+--   solide de la carte.
 -- Horaires : ceux de src/partage/Horaires.luau (chargé s'il existe, sinon même formule recopiée ci-dessous) ;
 -- marges de contact : celles de src/partage/Reglages.luau (EVENEMENT_MARGE_HORIZONTALE / _VERTICALE).
 -- Code de sortie 1 au moindre défaut.
@@ -644,18 +646,31 @@ for _, p in evenementsModele:GetDescendants() do
 	end
 	vus[n] = true
 	local gui = p:FindFirstChildOfClass("SurfaceGui")
-	for _, nom in { "Titre", "Corps" } do
-		local label = gui and gui:FindFirstChild(nom)
-		if not label or not label:IsA("TextLabel") then
-			defaut(`PanneauAnecdote {n} : pas de SurfaceGui avec un TextLabel « {nom} »`)
-		end
+	local titre = gui and gui:FindFirstChild("Titre")
+	if not titre or not titre:IsA("TextLabel") then
+		defaut(`PanneauAnecdote {n} : pas de SurfaceGui avec un TextLabel « Titre »`)
+	elseif titre.TextSize / gui.PixelsPerStud < 1 then
+		defaut(
+			`PanneauAnecdote {n} : titre de {string.format("%.2f", titre.TextSize / gui.PixelsPerStud)} stud, illisible depuis le parcours (1 au moins)`
+		)
 	end
 	if gui and gui:FindFirstChild("Texte") then
 		defaut(`PanneauAnecdote {n} : l'ancien label « Texte » est encore là`)
 	end
-	local corps = gui and gui:FindFirstChild("Corps")
-	if corps and corps:IsA("TextLabel") and (corps.TextScaled or not corps.TextWrapped or corps.RichText) then
-		defaut(`PanneauAnecdote {n} : « Corps » doit être à taille fixe, à la ligne, sans texte enrichi`)
+	if gui and gui:FindFirstChild("Corps") then
+		defaut(`PanneauAnecdote {n} : « Corps » est encore là (le panneau est une enseigne, titre seul)`)
+	end
+	local nbLabels = 0
+	for _, d in (if gui then gui:GetDescendants() else {}) do
+		if d:IsA("TextLabel") then
+			nbLabels += 1
+		end
+	end
+	if nbLabels ~= 1 then
+		defaut(`PanneauAnecdote {n} : {nbLabels} TextLabel (un seul attendu, « Titre »)`)
+	end
+	if p.Size.Y > 3.5 then
+		defaut(`PanneauAnecdote {n} : {p.Size.Y} studs de haut, plus une enseigne (3,5 au plus)`)
 	end
 	local cp = checkpoints[n]
 	local distance = if cp then (p.CFrame.Position - cp).Magnitude else math.huge
@@ -812,7 +827,7 @@ assert(nbFeux > 0, "aucun « ! » de préavis trouvé")
 -- Textes des SurfaceGui : jamais TextScaled (en jeu, il rend un texte minuscule sur ces panneaux), tous à taille
 -- fixe de 12 à 100 px, à la ligne, et dont le texte tient dans son label. La règle de taille est celle,
 -- commune aux générateurs, de outils/monde/biblio/texte.luau (un seul exemplaire). Les textes écrits à
--- l'exécution sont essayés dans leur pire cas : Titre et Corps des panneaux d'anecdotes avec chacune des 16 étapes de
+-- l'exécution sont essayés dans leur pire cas : Titre des panneaux d'anecdotes avec chacune des 16 zones de
 -- src/partage/Etapes.luau, Liste des tableaux avec 10 lignes « %2d. %-14s valeur » (src/serveur/Classement.luau).
 print("\n== Textes des SurfaceGui (taille fixe) ==")
 local Texte = require("./biblio/texte")
@@ -820,11 +835,9 @@ local ajusterTexte, METRIQUES, TAILLE_MIN, TAILLE_MAX =
 	Texte.ajusterTexte, Texte.METRIQUES, Texte.TAILLE_MIN, Texte.TAILLE_MAX
 
 local Etapes = luau.load(fs.readFile("src/partage/Etapes.luau"), { debugName = "Etapes" })()
-local zonesEtapes, corpsEtapes = {}, {}
+local zonesEtapes = {}
 for n = 0, Etapes.nombre() - 1 do
-	local e = Etapes.obtenir(n)
-	table.insert(zonesEtapes, e.zone)
-	table.insert(corpsEtapes, `{e.anecdote}\n\n{e.blague}`)
+	table.insert(zonesEtapes, Etapes.obtenir(n).zone)
 end
 local lignesClassement = {}
 for rang = 1, Reglages.TAILLE_CLASSEMENT do
@@ -901,9 +914,7 @@ for carte, modele in { Evenements = evenementsModele, Parcours = parcoursModele 
 			local police = policeDe(label)
 			local l, h, densite, w, hauteur = dimensionsPixels(gui.Parent, gui, label)
 			local contenus = { label.Text }
-			if label.Name == "Corps" and gui.Parent:HasTag("PanneauAnecdote") then
-				contenus = corpsEtapes
-			elseif label.Name == "Titre" and gui.Parent:HasTag("PanneauAnecdote") then
+			if label.Name == "Titre" and gui.Parent:HasTag("PanneauAnecdote") then
 				contenus = zonesEtapes
 			elseif label.Name == "Liste" then
 				contenus = listeClassement

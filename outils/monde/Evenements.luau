@@ -16,7 +16,8 @@
 -- - tag « Balancier » sur une BasePart ancrée posée au repos : Pivot, Axe, Amplitude (degrés), Periode, Decalage.
 --   Attributs de contrôle seulement (lus par verifier-evenements.luau, ignorés par le jeu) : ZoneControleMin et
 --   ZoneControleMax, la boîte que le joueur traverse, où l'on mesure la fenêtre de passage.
--- - tag « PanneauAnecdote » + Numero (0 à 15) : SurfaceGui (face avant) avec deux TextLabel vides, « Titre » et « Corps ».
+-- - tag « PanneauAnecdote » + Numero (0 à 15) : enseigne, SurfaceGui (face avant) avec un seul TextLabel
+--   vide, « Titre » (le nom du lieu, écrit par le client) ; plus de « Corps » (spec 2026-12-12-obby-epure, critère 11).
 
 return function(R, biblio)
 	local Instance, Vector3, Color3, CFrame, Enum, UDim2 = R.Instance, R.Vector3, R.Color3, R.CFrame, R.Enum, R.UDim2
@@ -1112,17 +1113,17 @@ return function(R, biblio)
 	end
 
 	---------------------------------------------------------------------------------------------------------------
-	-- Panneaux d'anecdotes : un par checkpoint, sur le côté de la dalle (hors des sauts), tourné vers son centre.
-	-- Contrat avec le client : le SurfaceGui (40 px/stud, soit 480 × 300 px) contient deux TextLabel que le client
-	-- remplit : « Titre » (en haut, 20 % de la hauteur, gras : le nom de la zone) et « Corps » (le reste : anecdote et
-	-- vanne, à la ligne, texte brut, aligné en haut à gauche). Les deux ont une taille de texte fixe, calculée par
-	-- calibrerSurfaces pour le texte le plus long que src/partage/Etapes.luau peut y mettre (verifier-evenements.luau
-	-- le contrôle sur les 16 étapes) : titre = nom de zone le plus long, corps = anecdote, ligne vide, vanne.
+	-- Panneaux des lieux : un par checkpoint, sur le côté de la dalle (hors des sauts), tourné vers son centre.
+	-- Une enseigne (spec 2026-12-12-obby-epure, critère 11) : le SurfaceGui (40 px/stud, soit 480 × 120 px) ne contient
+	-- que le TextLabel « Titre », que le client remplit avec le nom de la zone (gras, centré, une ou deux lignes). Sa
+	-- taille de texte est fixe, calculée par calibrerSurfaces pour le nom de zone le plus large de
+	-- src/partage/Etapes.luau (verifier-evenements.luau le contrôle sur les 16 étapes).
 	local panneaux = dossier(racine, "PanneauxAnecdotes")
-	local LARGEUR, HAUTEUR = 12, 7.5
+	local LARGEUR, HAUTEUR = 12, 3
+	-- Centre au-dessus de la dalle : celui de l'ancien panneau de 7,5 de haut (posé à 1,5 au-dessus de la dalle).
+	-- L'enseigne reste dans le volume qu'il occupait : aucun saut ni décor nouvellement touché.
+	local CENTRE_AU_DESSUS = 1.5 + 7.5 / 2
 	local ZONE_LA_PLUS_LONGUE = "Le dernier bar avant le partiel" -- n°10, le plus large à l'écran (n°15 de peu derrière)
-	local CORPS_LE_PLUS_LONG =
-		"Le viaduc de la ligne B est l'un des ouvrages les plus photographiés de Rennes, et les rames y passent toutes les quatre minutes, même quand tu es en retard.\n\nRéveil à 7 h 52, métro bloqué, partiel à 8 h : ton aura est en danger critique." -- ~235 caractères
 
 	local function panneau(numero: number, cf, accent, piedDepuis)
 		local p = piece(panneaux, `PanneauAnecdote{numero}`, LARGEUR, HAUTEUR, 0.3, cf, Color3.fromRGB(25, 27, 35))
@@ -1135,33 +1136,19 @@ return function(R, biblio)
 		gui.LightInfluence = 0
 		local titre = Instance.new("TextLabel")
 		titre.Name = "Titre"
-		titre.Position = UDim2.fromScale(0.03, 0.02)
-		titre.Size = UDim2.fromScale(0.94, 0.18)
+		titre.Size = UDim2.fromScale(1, 1)
 		titre.BackgroundTransparency = 1
 		titre.TextColor3 = Color3.fromRGB(255, 255, 255)
-		titre.TextXAlignment = Enum.TextXAlignment.Left
 		titre.Font = Enum.Font.GothamBlack
 		titre.Text = ""
 		titre:SetAttribute("TexteLePlusLong", ZONE_LA_PLUS_LONGUE)
-		titre.Parent = gui
-		local corps = Instance.new("TextLabel")
-		corps.Name = "Corps"
-		corps.Position = UDim2.fromScale(0, 0.2)
-		corps.Size = UDim2.fromScale(1, 0.8)
-		corps.BackgroundTransparency = 1
-		corps.TextColor3 = Color3.fromRGB(245, 245, 245)
-		corps:SetAttribute("TexteLePlusLong", CORPS_LE_PLUS_LONG)
-		corps.TextXAlignment = Enum.TextXAlignment.Left
-		corps.TextYAlignment = Enum.TextYAlignment.Top
-		corps.Font = Enum.Font.Gotham
-		corps.Text = ""
-		corps.Parent = gui
 		local marge = Instance.new("UIPadding")
 		marge.PaddingLeft = UDim.new(0, 12)
 		marge.PaddingRight = UDim.new(0, 12)
 		marge.PaddingTop = UDim.new(0, 6)
 		marge.PaddingBottom = UDim.new(0, 6)
-		marge.Parent = corps
+		marge.Parent = titre
+		titre.Parent = gui
 		gui.Parent = p
 		-- Liseré de la couleur de la zone en haut, et pied jusqu'au sol (ou au toit) quand le panneau est dehors.
 		fantome(
@@ -1201,7 +1188,7 @@ return function(R, biblio)
 	-- pour que le panneau, large de 12, ne balaye pas de l'espace en biais).
 	local function aCote(numero, cx, dessus, cz, t, cote, dx, accent, piedDepuis, droit)
 		local x, z = cx + dx, cz + cote * (t / 2 + 3.5)
-		local y = dessus + 1.5 + HAUTEUR / 2
+		local y = dessus + CENTRE_AU_DESSUS
 		local cf = CFrame.new(x, y, z) * if droit then versLaDirection(0, -cote) else versLaDirection(cx - x, cz - z)
 		return panneau(numero, cf, accent, piedDepuis)
 	end
