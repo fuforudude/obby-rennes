@@ -203,6 +203,7 @@ const cassees = [
   ["casser-ascension", "frole-mortel", "verifier-ascension", ["saut Pas1_5 -> Pas1_6 barré"]],
   ["casser-ascension", "passager", "verifier-ascension", ["PoutreDeTriche, elle ou son passager"]],
   ["casser-ascension", "laser-habillage", "verifier-ascension", ["traverse la dalle Ascension.Chemin."]],
+  ["casser-ascension", "laser-touche", "verifier-ascension", ["ni touchable (CanTouch)"]],
   // Contrôle null : c'est la fabrique elle-même (la génération trafiquée) qui doit échouer avec le message.
   ["casser-ascension", "famille-inconnue", null, ["famille d'obstacle inconnue « Ascenseur »"]],
 ];

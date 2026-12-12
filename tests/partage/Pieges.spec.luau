@@ -274,6 +274,22 @@ return function()
 				end
 			end
 		)
+
+		it("nouveau Debut reçu en jeu : la pointe part à la réception, sans rattraper le retard réseau", function()
+			-- Le serveur l'a déclenchée à 100 ; le client reçoit l'attribut à 100,2 (heure serveur estimée).
+			local debut = Pieges.debutRecu(100, 100.2)
+			expect(debut).to.equal(100.2)
+			local phase, avancement = Pieges.phasePiege(100.2 - debut, p)
+			expect(phase).to.equal("sortie")
+			expect(avancement).to.equal(0)
+		end)
+
+		it("Debut reçu abîmé ou retiré : la pointe est rentrée et prête", function()
+			for _, valeur in { "absent", "12", 0 / 0, math.huge } :: { any } do
+				local debut = Pieges.debutRecu(if valeur == "absent" then nil else valeur, 500)
+				expect((Pieges.phasePiege(500 - debut, p))).to.equal("pret")
+			end
+		end)
 	end)
 
 	describe(

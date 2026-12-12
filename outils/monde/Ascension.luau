@@ -1015,7 +1015,7 @@ return function(R, biblio)
 	end
 
 	-- Laser : barre de néon qui balaie la dalle d'un bord à l'autre, à hauteur de poitrine. Mortelle au contact (le
-	-- serveur tue). Rythme fixe et apprenable : aller-retour régulier calé sur l'horloge du serveur.
+	-- serveur tue, en calculant le contact : src/serveur/Obstacles/Laser.luau). Rythme fixe et apprenable : aller-retour régulier calé sur l'horloge du serveur.
 	local function poserLaser(p)
 		local x, y, z, hx, hz = reperes(p)
 		local n = rang("Laser")
@@ -1040,7 +1040,7 @@ return function(R, biblio)
 		)
 		barre.CanCollide = false
 		barre.CanQuery = false
-		barre.CanTouch = true -- le serveur tue au contact
+		barre.CanTouch = false -- le serveur juge le contact par le calcul (Pieges.dansBoite), pas par Touched
 		barre:SetAttribute("Depart", depart)
 		barre:SetAttribute("Arrivee", arrivee)
 		barre:SetAttribute("Periode", entre(6, 7.5))

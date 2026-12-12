@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local Pieges = require(ReplicatedStorage.Partage.Pieges)
 local Reglages = require(ReplicatedStorage.Partage.Reglages)
 local Remotes = require(ReplicatedStorage.Partage.Remotes)
 local RegleVol = require(ReplicatedStorage.Partage.Vol)
@@ -76,6 +77,12 @@ local function demarrerVol()
 		return
 	end
 
+	-- Le vol l'emporte sur la poussée d'un piège (deux contraintes de force infinie se combattraient) : on la retire ici,
+	-- et client/Capacites retire celles qui arrivent pendant le vol.
+	local poussee = racine:FindFirstChild(Pieges.NOM_POUSSEE)
+	if poussee then
+		poussee:Destroy()
+	end
 	local attache = Instance.new("Attachment")
 	attache.Name = "VolAttache"
 	attache.Parent = racine

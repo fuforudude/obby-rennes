@@ -72,6 +72,10 @@ end
 
 local Pieges = {}
 
+-- Nom de l'Attachment (avec sa LinearVelocity) que le serveur pose sur la racine du joueur poussé
+-- (src/serveur/Obstacles/PiegeMur.luau) ; le client le retire pendant un dash ou un vol (src/client/Capacites.luau, Vol.luau).
+Pieges.NOM_POUSSEE = "PousseePiege"
+
 --- Les défauts du piège de mur, pris dans Reglages. C'est LA table que le service serveur passe à
 --- `piegeDepuisAttributs`, et celle que les tests utilisent : un champ oublié ici se voit donc dans les tests, et le
 --- vérificateur de types refuse une table incomplète.
@@ -173,6 +177,14 @@ end
 --- `workspace:GetServerTimeNow()`). Absent ou abîmé : la pointe n'est jamais partie (-inf, donc « pret »).
 function Pieges.debutPiege(valeur: any): number
 	return if fini(valeur) then valeur :: number else -math.huge
+end
+
+--- Le départ affiché par un client quand l'attribut `Debut` change sous ses yeux : l'instant de la réception
+--- (`maintenant`, son heure serveur estimée), sans rattraper le retard réseau, pour que la sortie se voie toujours en
+--- entier (décision de l'utilisateur : départ à réception). Le serveur, lui, juge le contact sur le vrai `Debut`.
+--- Absent ou abîmé : la pointe n'est jamais partie (-inf).
+function Pieges.debutRecu(valeur: any, maintenant: number): number
+	return if fini(valeur) then maintenant else -math.huge
 end
 
 --- Où est la pointe pour un avancement donné (0 rentrée, 1 dehors) : elle glisse depuis sa pose rentrée, sans

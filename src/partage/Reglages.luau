@@ -158,6 +158,10 @@ local Reglages = {
 	-- 0,15 s à 60 studs/s, c'est 9 studs, de quoi sortir de la dalle depuis l'endroit où la pointe frappe.
 	PIEGE_POUSSEE = 60,
 	PIEGE_DUREE_POUSSEE = 0.15,
+	-- Le client retire la poussée PIEGE_DUREE_POUSSEE secondes après l'avoir reçue ; le serveur ne la détruit que
+	-- PIEGE_MARGE_POUSSEE secondes plus tard (ménage). La marge absorbe la gigue du réseau ; elle reste sous
+	-- PIEGE_DELAI_POUSSEE (0,15 + 0,25 = 0,4) pour qu'une poussée ne survive pas à la suivante.
+	PIEGE_MARGE_POUSSEE = 0.25,
 	-- Plafond de la poussée qu'une carte peut demander (attribut « Poussee » du piège) : strictement sous
 	-- DASH_VITESSE (70), pour que le dash puisse toujours reprendre la main. Une valeur plus forte est ramenée à ce
 	-- plafond au lieu d'être refusée.

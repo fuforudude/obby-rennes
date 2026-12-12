@@ -57,10 +57,11 @@ export type EtatAscension = {
 	debut: number?, -- heure serveur du départ au pied ; nil = pas de chrono (sommet atteint, ou hors ascension)
 	classable: boolean, -- aucune alerte de surveillance pendant cette tentative
 	recordSommet: boolean?, -- nil = sommet pas atteint dans cette tentative ; sinon : le temps de tour est-il battu ?
+	duree: number?, -- temps de la montée, en secondes ; nil tant que le sommet n'est pas atteint
 }
 
 -- Ce que `etatAscension` lit d'une tentative (serveur/Ascension).
-export type TentativeEnCours = { debut: number?, hauteur: number, recordSommet: boolean? }
+export type TentativeEnCours = { debut: number?, hauteur: number, recordSommet: boolean?, duree: number? }
 
 local NOMS = {
 	"EtatCourse",
@@ -140,6 +141,7 @@ function Remotes.etatAscension(
 		debut = if tentative then tentative.debut else nil,
 		classable = classable,
 		recordSommet = if tentative then tentative.recordSommet else nil,
+		duree = if tentative then tentative.duree else nil,
 	}
 end
 

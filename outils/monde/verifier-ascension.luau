@@ -955,8 +955,12 @@ FAMILLES.Laser.simuler = function(l)
 	if l.CanCollide then
 		defaut(`{nom} : un laser ne porte pas, il tue : il ne doit pas avoir de collision`)
 	end
-	if not l.CanTouch then
-		defaut(`{nom} : un laser doit pouvoir être touché (CanTouch) pour tuer`)
+	-- Le serveur juge le contact par le calcul (src/serveur/Obstacles/Laser.luau, Pieges.dansBoite) : un CanTouch
+	-- resté vrai ne ferait que du travail de physique inutile à chaque image du balayage.
+	if l.CanTouch or l.CanQuery then
+		defaut(
+			`{nom} : un laser ne doit être ni touchable (CanTouch) ni interrogeable (CanQuery) : le serveur calcule le contact`
+		)
 	end
 	if (l.CFrame.Position - depart).Magnitude > 0.05 then
 		defaut(`{nom} : la pièce n'est pas posée sur son attribut Depart`)

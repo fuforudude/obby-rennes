@@ -21,7 +21,7 @@ local Commun = require(script.Parent.Commun)
 -- Attribut posé sur le HumanoidRootPart : heure du dernier coup de pointe reçu. Sur le personnage plutôt que dans
 -- une table du service : il disparaît avec lui, donc rien à nettoyer et rien qui fuit.
 local ATTRIBUT_DERNIERE_POUSSEE = "DernierePousseePiege"
-local NOM_POUSSEE = "PousseePiege"
+local NOM_POUSSEE = Pieges.NOM_POUSSEE
 
 type Piege = {
 	modele: Model,
@@ -50,6 +50,10 @@ end
 --- physiquement à son client, qui écrase toute vitesse écrite par le serveur. Une contrainte, elle, est répliquée
 --- chez lui et c'est sa physique qui l'applique : le serveur ordonne, sans RemoteEvent, et le client ne décide rien.
 --- Un même joueur n'est repoussé qu'une fois par PIEGE_DELAI_POUSSEE secondes.
+--- Durée : le client retire la contrainte PIEGE_DUREE_POUSSEE secondes après l'avoir reçue (src/client/Capacites.luau),
+--- pour que la gigue entre l'arrivée de sa création et celle de sa destruction ne change pas la longueur du coup ; il la
+--- retire aussi aussitôt pendant un dash ou un vol, qui l'emportent toujours. Le serveur la détruit
+--- PIEGE_MARGE_POUSSEE secondes plus tard, pour le ménage.
 local function pousser(piege: Piege, racine: BasePart)
 	local horloge = os.clock()
 	local derniere = racine:GetAttribute(ATTRIBUT_DERNIERE_POUSSEE)
@@ -74,7 +78,7 @@ local function pousser(piege: Piege, racine: BasePart)
 	contrainte.MaxForce = math.huge
 	contrainte.Parent = attache
 	attache.Parent = racine
-	task.delay(Reglages.PIEGE_DUREE_POUSSEE, function()
+	task.delay(Reglages.PIEGE_DUREE_POUSSEE + Reglages.PIEGE_MARGE_POUSSEE, function()
 		attache:Destroy()
 	end)
 end

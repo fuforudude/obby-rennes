@@ -3,14 +3,18 @@
 -- des pièges de mur (tag PiegeMur). Une pièce ancrée déplacée par le serveur à chaque image n'arrive chez le joueur
 -- que par à-coups (la réplication n'envoie pas toutes les images) : chaque client la déplace donc lui-même, à chaque
 -- image, avec les fonctions de src/partage/Pieges.luau et l'horloge du serveur (`workspace:GetServerTimeNow()`).
--- Tous les joueurs voient la même chose au même moment.
+-- Tous les joueurs voient les lasers au même moment ; la pointe, chacun à la réception de son départ (voir plus bas).
 --
 -- Rien ici ne décide de rien : la mort par le laser et la poussée de la pointe sont jugées par le serveur
 -- (src/serveur/Obstacles/Laser.luau, PiegeMur.luau). La pointe déplacée ici est solide pour le personnage local :
 -- c'est ce qui l'empêche de la traverser.
 --
 -- Laser : position = Pieges.positionLaser(t). Pointe : le serveur écrit l'heure de son départ dans l'attribut
--- `Debut` du Model ; avancement = Pieges.phasePiege(t - Debut).
+-- `Debut` du Model ; avancement = Pieges.phasePiege(t - départ affiché). Le départ affiché est l'instant où ce client
+-- reçoit le nouveau `Debut` (Pieges.debutRecu, décision de l'utilisateur : départ à réception) : la sortie se voit
+-- toujours en entier, sans rattraper le retard réseau, et la pointe reste solide. Seul le premier affichage d'un piège
+-- déjà en cours (streaming, arrivée du joueur) se cale sur l'heure serveur de `Debut`. Le serveur, lui, juge le
+-- contact sur son propre `Debut`.
 -- Streaming : les objets arrivent et partent avec leur tag (GetInstanceAddedSignal / RemovedSignal) ; la pointe d'un
 -- piège peut arriver après son Model, elle est cherchée tant qu'elle manque (dans le Model seulement).
 local CollectionService = game:GetService("CollectionService")
@@ -26,6 +30,8 @@ type Piege = {
 	pointe: BasePart?,
 	pose: CFrame, -- la pointe rentrée, telle que le serveur l'a posée
 	avancement: number, -- dernier avancement affiché : on ne réécrit pas un CFrame identique
+	debut: number, -- départ affiché (heure serveur estimée), voir l'en-tête
+	connexion: RBXScriptConnection, -- changement de `Debut`, coupée quand le piège part (tag retiré)
 }
 
 local lasers: { [Instance]: Laser } = {}
@@ -43,13 +49,24 @@ local function ajouterLaser(objet: Instance)
 end
 
 local function ajouterPiege(objet: Instance)
-	if not objet:IsA("Model") then
-		return
+	if not objet:IsA("Model") or pieges[objet] then
+		return -- déjà suivi : pas une seconde connexion
 	end
 	local parametres = Pieges.piegeDepuisAttributs(objet:GetAttributes(), Pieges.defautsPiege())
 	if parametres then
-		pieges[objet] =
-			{ modele = objet, parametres = parametres, pointe = nil, pose = CFrame.identity, avancement = 0 }
+		local piege: Piege
+		piege = {
+			modele = objet,
+			parametres = parametres,
+			pointe = nil,
+			pose = CFrame.identity,
+			avancement = 0,
+			debut = Pieges.debutPiege(objet:GetAttribute("Debut")), -- déjà en cours : calé sur l'heure serveur
+			connexion = objet:GetAttributeChangedSignal("Debut"):Connect(function()
+				piege.debut = Pieges.debutRecu(objet:GetAttribute("Debut"), workspace:GetServerTimeNow())
+			end),
+		}
+		pieges[objet] = piege
 	end
 end
 
@@ -81,8 +98,7 @@ local function surImage()
 		if not pointe then
 			continue
 		end
-		local debut = Pieges.debutPiege(piege.modele:GetAttribute("Debut"))
-		local _, avancement = Pieges.phasePiege(t - debut, piege.parametres)
+		local _, avancement = Pieges.phasePiege(t - piege.debut, piege.parametres)
 		if math.abs(avancement - piege.avancement) > 1e-4 then
 			piege.avancement = avancement
 			pointe.CFrame = Pieges.posePointe(piege.pose, piege.parametres, avancement)
@@ -101,7 +117,11 @@ function Obstacles.demarrer()
 		CollectionService:GetInstanceAddedSignal(tag):Connect(ajouter)
 		CollectionService:GetInstanceRemovedSignal(tag):Connect(function(objet)
 			lasers[objet] = nil
-			pieges[objet] = nil
+			local piege = pieges[objet]
+			if piege then
+				piege.connexion:Disconnect()
+				pieges[objet] = nil
+			end
 		end)
 		for _, objet in CollectionService:GetTagged(tag) do
 			ajouter(objet)

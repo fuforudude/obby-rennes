@@ -303,6 +303,20 @@ return function()
 			)
 		end)
 
+		it("joueur qui revient avec le tuto fini : il apparaît au pied de la tour", function()
+			expect(Ascension.revientAuPied({ tutoFini = true, etape = 15 }, 15)).to.equal(true)
+		end)
+
+		it("joueur qui revient sans avoir fini le tuto : il reprend à son checkpoint", function()
+			expect(Ascension.revientAuPied({ tutoFini = false, etape = 7 }, 15)).to.equal(false)
+			expect(Ascension.revientAuPied({ tutoFini = false, etape = 0 }, 15)).to.equal(false)
+		end)
+
+		it("joueur qui revient après « Recommencer » : il reste dans le tuto qu'il rejouait", function()
+			expect(Ascension.revientAuPied({ tutoFini = true, etape = 0 }, 15)).to.equal(false)
+			expect(Ascension.revientAuPied({ tutoFini = true, etape = 6 }, 15)).to.equal(false)
+		end)
+
 		it("le délai de transition est un réglage positif et court", function()
 			local Reglages = require(ReplicatedStorage.Partage.Reglages)
 			expect(type(Reglages.TRANSITION_ASCENSION)).to.equal("number")

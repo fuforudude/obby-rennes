@@ -87,6 +87,14 @@ function Ascension.reapparaitAuPied(etat: EtatReapparition): boolean
 	return etat.tutoFini and (etat.enTentative or etat.transitionEnAttente)
 end
 
+--- Un joueur dont les données viennent d'être chargées apparaît-il au pied de la tour (par le même chemin que la
+--- transition de fin du tuto) ? Oui s'il a fini le tuto et que sa sauvegarde est à l'arrivée (décision de
+--- l'utilisateur : pied de la tour). Un joueur qui rejouait le tuto après « Recommencer » (étape sous l'arrivée)
+--- reprend à son checkpoint, comme celui qui ne l'a jamais fini.
+function Ascension.revientAuPied(donnees: { tutoFini: boolean, etape: number }, nbEtapes: number): boolean
+	return donnees.tutoFini and donnees.etape >= nbEtapes
+end
+
 --- Aura d'un étage franchi : la base pour le premier étage, puis de plus en plus haut on monte.
 --- Croissante avec la hauteur : l'étage n rapporte BASE + PAR_ETAGE × (n − 1).
 --- Un numéro abîmé (NaN, infini, négatif) compte pour l'étage 1 : une pièce mal taguée dans la carte ne rapporte

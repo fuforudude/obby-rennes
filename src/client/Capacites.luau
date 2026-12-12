@@ -32,6 +32,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Mouvement = require(ReplicatedStorage.Partage.Capacites)
+local Pieges = require(ReplicatedStorage.Partage.Pieges)
 local Effets = require(script.Parent.EffetsVisuels)
 local RegleEffets = require(ReplicatedStorage.Partage.EffetsCapacites)
 local Reglages = require(ReplicatedStorage.Partage.Reglages)
@@ -322,6 +323,35 @@ local function finirDash(s: Session, id: number)
 	end
 end
 
+-- Poussée des pièges de mur ----------------------------------------------------------------------------------------
+-- Le serveur pose sur la racine une LinearVelocity de force infinie (Pieges.NOM_POUSSEE, src/serveur/Obstacles/
+-- PiegeMur.luau). Deux contraintes de force infinie se combattent : pendant un dash ou un vol, ce client (qui fait la
+-- physique de son personnage) retire donc la poussée, et le dash ou le vol l'emporte toujours. Hors dash et vol, il la
+-- retire PIEGE_DUREE_POUSSEE secondes après l'avoir reçue : la durée du coup ne dépend plus de la gigue du réseau. Le
+-- client ne décide jamais d'une poussée : il n'en crée aucune et ne fait qu'en raccourcir une.
+
+local function retirerPoussee(racine: BasePart)
+	local poussee = racine:FindFirstChild(Pieges.NOM_POUSSEE)
+	if poussee then
+		poussee:Destroy()
+	end
+end
+
+local function surEnfantRacine(s: Session, enfant: Instance)
+	if enfant.Name ~= Pieges.NOM_POUSSEE then
+		return
+	end
+	if s.dash ~= nil or Vol.actif() then
+		enfant:Destroy()
+		return
+	end
+	task.delay(Reglages.PIEGE_DUREE_POUSSEE, function()
+		if enfant.Parent then
+			enfant:Destroy()
+		end
+	end)
+end
+
 local function lancerDash()
 	local s = session
 	if not s or not s.actif or debloquees.dash ~= true or not s.dashDispo or s.dash ~= nil or Vol.actif() then
@@ -341,6 +371,7 @@ local function lancerDash()
 	-- Une contrainte physique (LinearVelocity) fixe la vitesse sur le plan horizontal pendant DASH_DUREE secondes, avec
 	-- une force illimitée ; la verticale reste libre (la gravité continue). Elle est retirée à la fin : on ne
 	-- téléporte jamais le personnage, il se déplace par la physique et rencontre les obstacles.
+	retirerPoussee(s.racine) -- le dash l'emporte sur la poussée d'un piège (voir plus haut)
 	local attache = Instance.new("Attachment")
 	attache.Name = "DashAttache"
 	attache.Parent = s.racine
@@ -428,6 +459,13 @@ local function ouvrirSession(personnage: Model)
 	session = s
 	definirDoubleDispo(s, true) -- un nouveau personnage repart avec les deux capacités prêtes
 	definirDashDispo(s, true)
+
+	table.insert(
+		s.connexions,
+		racine.ChildAdded:Connect(function(enfant)
+			surEnfantRacine(s, enfant)
+		end)
+	)
 
 	-- Recharge : au contact du sol. Landed = atterrissage après un envol (recharge double saut et dash) ;
 	-- Running = au sol (recharge le double saut ; le dash lancé au sol a son propre délai).

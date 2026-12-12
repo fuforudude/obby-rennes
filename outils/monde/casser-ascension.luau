@@ -18,6 +18,7 @@
 --                4e argument « inoffensif » pour le voir) -> « saut Pas1_5 -> Pas1_6 barré »
 --   passager     une poutre solide sans requête au-dessus de la course d'une nacelle -> « elle ou son passager »
 --   laser-habillage  un habillage solide dans le balayage d'un laser -> « traverse »
+--   laser-touche le premier laser redevient touchable (CanTouch) -> « ni touchable »
 --   bouts        bouts des barres tournantes portés à 3 studs -> « dépasse de la barre »
 --   tag-sans-simulateur  tag « Fragile » (un piège du tuto, connu du jeu) posé sur une dalle du chemin
 --                -> « tag « Fragile » sans simulateur » (aucune famille du registre FAMILLES ne le contrôle)
@@ -40,7 +41,7 @@ local sortie = process.args[2] or "ascension-cassee.rbxm"
 local source = process.args[3] or "monde/Ascension.rbxm"
 assert(
 	panne,
-	"panne attendue : marches, lasers, pieges, repos, poussee, balanciers, mobiles, effondrables, tournants, bouts, mur, mur-acces, frole-mortel, passager, laser-habillage, "
+	"panne attendue : marches, lasers, pieges, repos, poussee, balanciers, mobiles, effondrables, tournants, bouts, mur, mur-acces, frole-mortel, passager, laser-habillage, laser-touche, "
 		.. "tag-sans-simulateur ou famille-inconnue"
 )
 
@@ -236,6 +237,12 @@ pannes["laser-habillage"] = function(): string
 		end
 	end
 	error("aucun habillage solide dans le chemin")
+end
+
+pannes["laser-touche"] = function(): string
+	local l = tagues("Laser")[1]
+	l.CanTouch = true
+	return `{l.Name} touchable`
 end
 
 function pannes.bouts(): string
