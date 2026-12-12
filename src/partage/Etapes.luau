@@ -11,7 +11,7 @@ local LISTE: { Etape } = {
 	{ numero = 0, zone = "La coloc à Villejean" },
 	{ numero = 1, zone = "Fac bloquée" },
 	{ numero = 2, zone = "L'amphi bloqué" },
-	{ numero = 3, zone = "Le viaduc de la ligne b" },
+	{ numero = 3, zone = "Le viaduc de la ligne B" },
 	{ numero = 4, zone = "La station" },
 	{ numero = 5, zone = "Place de la République" },
 	{ numero = 6, zone = "Le cortège" },

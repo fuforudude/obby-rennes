@@ -15,8 +15,8 @@ export type Instant = {
 	horloge: number, -- os.clock() du serveur
 	-- Positions des joueurs vivants, relevées toutes les Reglages.PIEGE_PERIODE_SCAN secondes : nil aux autres images.
 	positions: { Vector3 }?,
-	-- Les personnages vivants, relevés à chaque image : le contact des lasers et des pointes, que le serveur juge
-	-- lui-même (voir Laser.luau).
+	-- Les personnages vivants, relevés à chaque image : le contact des pointes, que le serveur juge lui-même (voir
+	-- PiegeMur.luau ; celui des lasers est signalé par le client, voir Laser.luau).
 	vivants: { Vivant },
 }
 
@@ -34,7 +34,8 @@ export type Famille = {
 
 local Commun = {}
 
--- Marges du contact que juge le serveur (Pieges.dansBoite) : le corps déborde de son centre. Les mêmes que celles
+-- Marges du contact (Pieges.dansBoite ; aussi celles du contact laser, vu par le client et vérifié par le serveur,
+-- recopiées dans src/client/Obstacles.luau) : le corps déborde de son centre. Les mêmes que celles
 -- des contrôles de carte (outils/monde/verifier-ascension.luau), donc les fenêtres de passage vérifiées tiennent.
 Commun.MARGE_CONTACT = Vector3.new(
 	Reglages.EVENEMENT_MARGE_HORIZONTALE,

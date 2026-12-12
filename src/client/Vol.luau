@@ -77,11 +77,13 @@ local function demarrerVol()
 		return
 	end
 
-	-- Le vol l'emporte sur la poussée d'un piège (deux contraintes de force infinie se combattraient) : on la retire ici,
-	-- et client/Capacites retire celles qui arrivent pendant le vol.
-	local poussee = racine:FindFirstChild(Pieges.NOM_POUSSEE)
-	if poussee then
-		poussee:Destroy()
+	-- Le vol l'emporte sur la poussée d'un piège (deux contraintes de force infinie se combattraient) : on la coupe ici,
+	-- et client/Capacites coupe celles qui arrivent pendant le vol. Couper, pas détruire : voir client/Capacites.
+	for _, objet in racine:GetDescendants() do
+		local parent = objet.Parent
+		if objet:IsA("LinearVelocity") and parent and parent.Name == Pieges.NOM_POUSSEE then
+			objet.Enabled = false
+		end
 	end
 	local attache = Instance.new("Attachment")
 	attache.Name = "VolAttache"

@@ -15,7 +15,8 @@
 -- Les décisions (lecture des attributs, cycle du piège, balayage du laser) sont des fonctions pures testées :
 -- src/partage/Pieges.luau. Les familles ne font que lire l'horloge, bouger les pièces et pousser les joueurs. Un
 -- attribut invalide est signalé par `warn` et l'obstacle est ignoré. Le rayon des lasers et la pointe des pièges de
--- mur ne sont pas déplacés ici mais par chaque client (src/client/Obstacles.luau) ; le serveur juge leur contact.
+-- mur ne sont pas déplacés ici mais par chaque client (src/client/Obstacles.luau) ; le serveur juge le contact de la
+-- pointe, et vérifie celui du laser que le client lui signale (src/serveur/Evenements.luau).
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

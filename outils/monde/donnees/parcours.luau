@@ -51,7 +51,7 @@ local checkpoints = {
 		dessus = 34,
 		z = 0,
 		taille = 12,
-		nomArche = "Le viaduc de la ligne b",
+		nomArche = "Le viaduc de la ligne B",
 		zone = "metro",
 		panneau = { cote = -1, dx = 3 },
 	},

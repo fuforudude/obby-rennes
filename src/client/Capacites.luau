@@ -326,30 +326,47 @@ end
 -- Poussée des pièges de mur ----------------------------------------------------------------------------------------
 -- Le serveur pose sur la racine une LinearVelocity de force infinie (Pieges.NOM_POUSSEE, src/serveur/Obstacles/
 -- PiegeMur.luau). Deux contraintes de force infinie se combattent : pendant un dash ou un vol, ce client (qui fait la
--- physique de son personnage) retire donc la poussée, et le dash ou le vol l'emporte toujours. Hors dash et vol, il la
--- retire PIEGE_DUREE_POUSSEE secondes après l'avoir reçue : la durée du coup ne dépend plus de la gigue du réseau. Le
+-- physique de son personnage) coupe donc la poussée, et le dash ou le vol l'emporte toujours. Hors dash et vol, il la
+-- coupe PIEGE_DUREE_POUSSEE secondes après l'avoir reçue : la durée du coup ne dépend plus de la gigue du réseau. Le
 -- client ne décide jamais d'une poussée : il n'en crée aucune et ne fait qu'en raccourcir une.
+-- Couper, pas détruire : l'instance vient du serveur, qui reste seul chargé du ménage (il la détruit
+-- PIEGE_MARGE_POUSSEE secondes plus tard). La détruire ici était refusé par le moteur une fois sur deux à l'arrêt
+-- (« Something unexpectedly tried to set the parent of PousseePiege to NULL… ») : la poussée durait alors jusqu'au
+-- ménage du serveur, 0,40 s au lieu de 0,15. `Enabled = false` ne touche pas au parent : rien à refuser. Et l'on vise
+-- la LinearVelocity elle-même, à son arrivée (DescendantAdded), pas l'Attachment : elle peut arriver après lui.
+
+--- La LinearVelocity d'une poussée, ou nil (`objet` est un descendant de la racine).
+local function contraintePoussee(objet: Instance): LinearVelocity?
+	local parent = objet.Parent
+	if objet:IsA("LinearVelocity") and parent and parent.Name == Pieges.NOM_POUSSEE then
+		return objet
+	end
+	return nil
+end
+
+local function couper(contrainte: LinearVelocity)
+	contrainte.Enabled = false
+end
 
 local function retirerPoussee(racine: BasePart)
-	local poussee = racine:FindFirstChild(Pieges.NOM_POUSSEE)
-	if poussee then
-		poussee:Destroy()
+	for _, objet in racine:GetDescendants() do
+		local contrainte = contraintePoussee(objet)
+		if contrainte then
+			couper(contrainte)
+		end
 	end
 end
 
-local function surEnfantRacine(s: Session, enfant: Instance)
-	if enfant.Name ~= Pieges.NOM_POUSSEE then
+local function surDescendantRacine(s: Session, objet: Instance)
+	local contrainte = contraintePoussee(objet)
+	if not contrainte then
 		return
 	end
 	if s.dash ~= nil or Vol.actif() then
-		enfant:Destroy()
+		couper(contrainte)
 		return
 	end
-	task.delay(Reglages.PIEGE_DUREE_POUSSEE, function()
-		if enfant.Parent then
-			enfant:Destroy()
-		end
-	end)
+	task.delay(Reglages.PIEGE_DUREE_POUSSEE, couper, contrainte)
 end
 
 local function lancerDash()
@@ -462,8 +479,8 @@ local function ouvrirSession(personnage: Model)
 
 	table.insert(
 		s.connexions,
-		racine.ChildAdded:Connect(function(enfant)
-			surEnfantRacine(s, enfant)
+		racine.DescendantAdded:Connect(function(objet)
+			surDescendantRacine(s, objet)
 		end)
 	)
 

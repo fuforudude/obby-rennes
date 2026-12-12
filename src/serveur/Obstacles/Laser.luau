@@ -6,8 +6,11 @@
 --
 -- Qui fait quoi : chaque client déplace la pièce visible à chaque image (src/client/Obstacles.luau, même fonction,
 -- même horloge) ; le serveur ne la déplace pas — une pièce ancrée déplacée par le serveur n'arrive chez les joueurs
--- que par à-coups. Le serveur, lui, décide seul de la mort : à chaque image il calcule où est le rayon et tue le
--- joueur vivant dont le centre y est, marges comprises (Pieges.dansBoite). Rien ne vient du client.
+-- que par à-coups. Le contact, le client le voit sur sa position et son rayon affiché, et le signale (remote
+-- ToucheParLaser) ; le serveur vérifie qu'il est plausible puis tue (src/serveur/Evenements.luau, règle pure
+-- partage/Signalement.validerLaser). Le serveur ne juge plus lui-même le contact sur sa position du joueur, en
+-- retard de la latence : morts injustes et dashs qui traversaient (décision de l'utilisateur, spec obby épuré).
+-- Ce module ne fait donc que vérifier les attributs et préparer la pièce : il ne suit pas l'horloge.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Pieges = require(ReplicatedStorage.Partage.Pieges)
@@ -15,26 +18,13 @@ local Commun = require(script.Parent.Commun)
 
 local function preparer(objet: Instance): Commun.Maj?
 	local part = objet :: BasePart
-	local parametres = Pieges.laserDepuisAttributs(part:GetAttributes())
-	if not parametres then
+	if not Pieges.laserDepuisAttributs(part:GetAttributes()) then
 		warn(`[Obstacles] {part:GetFullName()} : attributs Depart / Arrivee / Periode / Decalage invalides`)
 		return nil
 	end
 	part.Anchored = true
 	part.CanCollide = false
-	local rotation = part.CFrame.Rotation
-	local demi = part.Size / 2
-	return function(instant: Commun.Instant)
-		if #instant.vivants == 0 then
-			return
-		end
-		local pose = CFrame.new(Pieges.positionLaser(instant.serveur, parametres)) * rotation
-		for _, vivant in instant.vivants do
-			if Pieges.dansBoite(pose, demi, vivant.racine.Position, Commun.MARGE_CONTACT) then
-				vivant.humanoide.Health = 0
-			end
-		end
-	end
+	return nil
 end
 
 local famille: Commun.Famille = { tag = "Laser", classe = "BasePart", preparer = preparer }

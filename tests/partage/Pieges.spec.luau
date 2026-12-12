@@ -325,6 +325,69 @@ return function()
 		end
 	)
 
+	describe("laser : contact continu vu par le client, entre deux images (segment contre boîte)", function()
+		-- Un rayon long sur X (demi-taille 10 × 0,25 × 0,25), marges du jeu : boîte agrandie de ±10,8 × ±2,25 × ±1,05.
+		local DEMI = Vector3.new(10, 0.25, 0.25)
+		local MARGE = Vector3.new(0.8, 2, 0.8)
+		local DROIT = CFrame.identity
+
+		it("un segment qui traverse la boîte de part en part la touche (dash : pas d'effet tunnel)", function()
+			local u = Pieges.entreeSegmentBoite(Vector3.new(0, 0, -5), Vector3.new(0, 0, 5), Vector3.new(1, 1, 1))
+			expect(u).to.be.ok()
+			expect(proche(u :: number, 0.4)).to.equal(true) -- entre en z = -1, soit 4 studs sur 10
+		end)
+
+		it("un segment qui commence dans la boîte la touche dès le début", function()
+			expect(Pieges.entreeSegmentBoite(Vector3.zero, Vector3.new(0, 0, 5), Vector3.new(1, 1, 1))).to.equal(0)
+		end)
+
+		it("un segment qui passe à côté, ou s'arrête avant, ne touche pas", function()
+			local un = Vector3.new(1, 1, 1)
+			expect(Pieges.entreeSegmentBoite(Vector3.new(2, 0, -5), Vector3.new(2, 0, 5), un)).never.to.be.ok()
+			expect(Pieges.entreeSegmentBoite(Vector3.new(0, 0, -5), Vector3.new(0, 0, -1.5), un)).never.to.be.ok()
+		end)
+
+		it("un point immobile se juge comme un point (dedans ou dehors)", function()
+			local un = Vector3.new(1, 1, 1)
+			expect(Pieges.entreeSegmentBoite(Vector3.new(0.5, 0, 0), Vector3.new(0.5, 0, 0), un)).to.equal(0)
+			expect(Pieges.entreeSegmentBoite(Vector3.new(1.5, 0, 0), Vector3.new(1.5, 0, 0), un)).never.to.be.ok()
+		end)
+
+		it("une position abîmée (NaN, infinie) ne touche rien", function()
+			local un = Vector3.new(1, 1, 1)
+			expect(Pieges.entreeSegmentBoite(Vector3.new(0 / 0, 0, 0), Vector3.zero, un)).never.to.be.ok()
+			expect(Pieges.entreeSegmentBoite(Vector3.zero, Vector3.new(0, math.huge, 0), un)).never.to.be.ok()
+		end)
+
+		it("un dash qui franchit le rayon en une image est touché, au point où il y entre", function()
+			-- 70 studs/s pendant une image de 1/10 s : de z = -4 à z = 3, le rayon immobile en z = 0.
+			local c = Vector3.new(0, 10, 0)
+			local u = Pieges.contactLaser(DROIT, c, c, Vector3.new(0, 10, -4), Vector3.new(0, 10, 3), DEMI, MARGE)
+			expect(u).to.be.ok()
+			expect(proche(u :: number, (4 - 1.05) / 7)).to.equal(true)
+		end)
+
+		it("un rayon qui balaie au-delà d'un joueur immobile en une image le touche", function()
+			local p = Vector3.new(0, 10, 0)
+			local u = Pieges.contactLaser(DROIT, Vector3.new(0, 10, -3), Vector3.new(0, 10, 3), p, p, DEMI, MARGE)
+			expect(u).to.be.ok()
+		end)
+
+		it("un joueur qui esquive juste à temps (déjà hors du rayon affiché) n'est pas touché", function()
+			-- Le rayon arrive en z = 0 ; le joueur, parti de z = 1,2, est à z = 1,6 : toujours au-delà de 1,05.
+			local c0, c1 = Vector3.new(0, 10, -0.5), Vector3.new(0, 10, 0)
+			local u = Pieges.contactLaser(DROIT, c0, c1, Vector3.new(0, 10, 1.2), Vector3.new(0, 10, 1.6), DEMI, MARGE)
+			expect(u).never.to.be.ok()
+		end)
+
+		it("le contact suit la rotation du rayon", function()
+			local tourne = CFrame.Angles(0, math.rad(90), 0) -- le grand côté passe sur Z
+			local c = Vector3.new(0, 10, 0)
+			expect(Pieges.contactLaser(tourne, c, c, Vector3.new(0, 10, 8), Vector3.new(0, 10, 8), DEMI, MARGE)).to.be.ok()
+			expect(Pieges.contactLaser(tourne, c, c, Vector3.new(8, 10, 0), Vector3.new(8, 10, 0), DEMI, MARGE)).never.to.be.ok()
+		end)
+	end)
+
 	describe("laser : balayage régulier, calé sur l'horloge du serveur", function()
 		local DEPART, ARRIVEE = Vector3.new(0, 100, 0), Vector3.new(20, 100, 0)
 

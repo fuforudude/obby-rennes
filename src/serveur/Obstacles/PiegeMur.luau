@@ -50,10 +50,10 @@ end
 --- physiquement à son client, qui écrase toute vitesse écrite par le serveur. Une contrainte, elle, est répliquée
 --- chez lui et c'est sa physique qui l'applique : le serveur ordonne, sans RemoteEvent, et le client ne décide rien.
 --- Un même joueur n'est repoussé qu'une fois par PIEGE_DELAI_POUSSEE secondes.
---- Durée : le client retire la contrainte PIEGE_DUREE_POUSSEE secondes après l'avoir reçue (src/client/Capacites.luau),
---- pour que la gigue entre l'arrivée de sa création et celle de sa destruction ne change pas la longueur du coup ; il la
---- retire aussi aussitôt pendant un dash ou un vol, qui l'emportent toujours. Le serveur la détruit
---- PIEGE_MARGE_POUSSEE secondes plus tard, pour le ménage.
+--- Durée : le client coupe la contrainte (Enabled = false, sans la détruire) PIEGE_DUREE_POUSSEE secondes après l'avoir
+--- reçue (src/client/Capacites.luau), pour que la gigue entre l'arrivée de sa création et celle de sa destruction ne
+--- change pas la longueur du coup ; il la coupe aussi aussitôt pendant un dash ou un vol, qui l'emportent toujours. Le
+--- serveur, seul à la détruire, le fait PIEGE_MARGE_POUSSEE secondes plus tard, pour le ménage.
 local function pousser(piege: Piege, racine: BasePart)
 	local horloge = os.clock()
 	local derniere = racine:GetAttribute(ATTRIBUT_DERNIERE_POUSSEE)
