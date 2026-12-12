@@ -197,4 +197,61 @@ return function()
 			expect(Reglages.VERSION_TOUR >= 1 and Reglages.VERSION_TOUR % 1 == 0).to.equal(true)
 		end)
 	end)
+
+	describe("la transition de la fin du tuto au pied de l'ascension", function()
+		-- Un joueur en pleine forme au bout de l'attente : tout est réuni pour le placer.
+		local function etat(modif: { [string]: boolean }?): Ascension.EtatTransition
+			local e: { [string]: boolean } = {
+				enLigne = true,
+				attenteCourante = true,
+				personnageIdentique = true,
+				vivant = true,
+				racinePresente = true,
+				tutoFini = true,
+				dejaEnTentative = false,
+			}
+			for cle, valeur in modif or {} do
+				e[cle] = valeur
+			end
+			return e :: any
+		end
+
+		it("replace le joueur au pied quand rien n'a changé pendant l'attente", function()
+			expect(Ascension.transitionDoitPlacer(etat())).to.equal(true)
+		end)
+
+		it("ne place pas un joueur parti pendant l'attente", function()
+			expect(Ascension.transitionDoitPlacer(etat({ enLigne = false }))).to.equal(false)
+		end)
+
+		it("ne place pas si « Recommencer » ou une autre attente a annulé celle-ci", function()
+			expect(Ascension.transitionDoitPlacer(etat({ attenteCourante = false }))).to.equal(false)
+		end)
+
+		it("ne place pas un personnage remplacé (mort puis réapparition, Recommencer)", function()
+			expect(Ascension.transitionDoitPlacer(etat({ personnageIdentique = false }))).to.equal(false)
+		end)
+
+		it("ne place pas un joueur mort pendant l'attente", function()
+			expect(Ascension.transitionDoitPlacer(etat({ vivant = false }))).to.equal(false)
+		end)
+
+		it("ne place pas un personnage sans racine (le placement attendrait la racine)", function()
+			expect(Ascension.transitionDoitPlacer(etat({ racinePresente = false }))).to.equal(false)
+		end)
+
+		it("ne place pas si l'ascension n'est pas ouverte", function()
+			expect(Ascension.transitionDoitPlacer(etat({ tutoFini = false }))).to.equal(false)
+		end)
+
+		it("ne place pas un joueur déjà parti en tentative (pas de départ double)", function()
+			expect(Ascension.transitionDoitPlacer(etat({ dejaEnTentative = true }))).to.equal(false)
+		end)
+
+		it("le délai de transition est un réglage positif et court", function()
+			local Reglages = require(ReplicatedStorage.Partage.Reglages)
+			expect(type(Reglages.TRANSITION_ASCENSION)).to.equal("number")
+			expect(Reglages.TRANSITION_ASCENSION > 0 and Reglages.TRANSITION_ASCENSION <= 5).to.equal(true)
+		end)
+	end)
 end

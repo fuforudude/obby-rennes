@@ -19,6 +19,9 @@
 -- l'ascension reste ouverte, mais la tentative en cours est abandonnée (Parcours nous prévient par
 -- `Parcours.avantRecommencer`) et le joueur retourne au tuto. L'attribut repasse à false au chargement des données
 -- et dès que le joueur quitte l'ascension.
+-- Fin du tuto : Parcours envoie `Arrivee` puis nous prévient (`Parcours.apresArrivee`) ; `programmerTransition` replace le
+-- joueur au pied `Reglages.TRANSITION_ASCENSION` secondes plus tard, si la règle `RegleAscension.transitionDoitPlacer`
+-- le confirme encore (joueur vivant, même personnage, pas parti, pas « Recommencer »). Aucun nouveau remote.
 -- L'aura des étages passe par Parcours.ajouterAura : même chemin que l'aura des checkpoints (liste des joueurs,
 -- classement par lots, état renvoyé au client).
 --
@@ -74,6 +77,9 @@ local pied: BasePart? = nil
 local etagesHauteur: { [number]: number } = {} -- hauteur du dessus de l'étage n (au-dessus du pied)
 -- Renvoi au pied en cours (chute sous la hauteur de garde) : pas deux à la fois pour le même joueur.
 local renvoiEnCours: { [Player]: boolean } = {}
+-- Transition en cours (fin du tuto -> pied de l'ascension) : le jeton de l'attente, rendu nil quand elle est annulée
+-- ou terminée. Un jeton par joueur : une deuxième arrivée pendant l'attente ne programme pas un deuxième placement.
+local transitions: { [Player]: {} } = {}
 -- os.clock() du dernier EtatAscension envoyé à un joueur hors tentative (voir releverTous).
 local dernierEtatRepos: { [Player]: number } = {}
 
@@ -170,6 +176,7 @@ end
 --- Le joueur n'est plus dans l'ascension : Parcours.luau reprend la main sur sa réapparition.
 local function quitterAscension(joueur: Player)
 	tentatives[joueur] = nil
+	transitions[joueur] = nil -- annule une transition en attente (nouveau personnage, « Recommencer », chargement)
 	joueur:SetAttribute(ATTRIBUT_EN_ASCENSION, false)
 	envoyerEtat(joueur)
 end
@@ -199,6 +206,39 @@ local function renvoyerApresChute(joueur: Player)
 		renvoiEnCours[joueur] = nil
 		if not ok then
 			warn(`[Ascension] renvoi au pied de {joueur.Name} en échec : {erreur}`)
+		end
+	end)
+end
+
+--- Fin du tuto : `Parcours` a déjà envoyé `Arrivee` (le client assombrit l'écran). Après `Reglages.TRANSITION_ASCENSION`
+--- secondes, le joueur est replacé au pied et sa tentative s'ouvre, par le même chemin qu'un renvoi après une chute
+--- (`renvoyerApresChute` -> `replacerAuPied` : placement, `Capacites.autoriserTeleportation` dans la même image, attribut
+--- `EnAscension`, `Capacites.nouvelleTentative`, état envoyé). Pendant l'attente tout peut changer : la règle pure
+--- `RegleAscension.transitionDoitPlacer` décide, au moment de placer, si le joueur y a encore droit.
+local function programmerTransition(joueur: Player)
+	if transitions[joueur] then
+		return -- déjà programmée : pas deux placements
+	end
+	local jeton = {}
+	local personnage = joueur.Character
+	transitions[joueur] = jeton
+	task.delay(Reglages.TRANSITION_ASCENSION, function()
+		local donnees = Donnees.obtenir(joueur)
+		local humanoide = personnage and personnage:FindFirstChildOfClass("Humanoid")
+		local placer = RegleAscension.transitionDoitPlacer({
+			enLigne = joueur.Parent == Players,
+			attenteCourante = transitions[joueur] == jeton,
+			personnageIdentique = personnage ~= nil and joueur.Character == personnage,
+			vivant = humanoide ~= nil and humanoide.Health > 0,
+			racinePresente = personnage ~= nil and personnage:FindFirstChild("HumanoidRootPart") ~= nil,
+			tutoFini = donnees ~= nil and Regles.ascensionOuverte(donnees),
+			dejaEnTentative = tentatives[joueur] ~= nil,
+		})
+		if transitions[joueur] == jeton then
+			transitions[joueur] = nil
+		end
+		if placer then
+			renvoyerApresChute(joueur)
 		end
 	end)
 end
@@ -363,6 +403,7 @@ end
 
 local function surChargement(joueur: Player)
 	tentatives[joueur] = nil
+	transitions[joueur] = nil
 	renvoiEnCours[joueur] = nil
 	dernierEtatRepos[joueur] = nil -- l'état repart au prochain tour, puis toutes les PERIODE_ETAT_REPOS secondes
 	joueur:SetAttribute(ATTRIBUT_EN_ASCENSION, false) -- on entre dans l'ascension en touchant son pied
@@ -419,6 +460,8 @@ function Ascension.demarrer()
 	-- « Recommencer » renvoie au tuto : la tentative d'ascension est abandonnée (jamais classée : le chrono et le
 	-- classement ne se règlent qu'au sommet), le record de hauteur et tutoFini restent acquis.
 	Parcours.avantRecommencer(quitterAscension)
+	-- Fin du tuto : transition automatique vers le pied (plus de panneau à fermer ni de marche à faire).
+	Parcours.apresArrivee(programmerTransition)
 
 	local function suivre(joueur: Player)
 		joueur.CharacterAdded:Connect(function()
@@ -432,6 +475,7 @@ function Ascension.demarrer()
 	Players.PlayerRemoving:Connect(function(joueur)
 		Classement.envoyerHauteur(joueur) -- dernière hauteur connue, sans attendre le prochain lot
 		tentatives[joueur] = nil
+		transitions[joueur] = nil
 		renvoiEnCours[joueur] = nil
 		dernierEtatRepos[joueur] = nil
 	end)

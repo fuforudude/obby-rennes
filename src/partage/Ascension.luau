@@ -21,6 +21,17 @@ export type Tentative = {
 	alertes: number, -- alertes de la surveillance des déplacements (src/serveur/Capacites.luau)
 }
 
+-- Ce que le serveur sait d'un joueur au bout de l'attente qui suit la fin du tuto (voir `transitionDoitPlacer`).
+export type EtatTransition = {
+	enLigne: boolean, -- le joueur est toujours sur le serveur
+	attenteCourante: boolean, -- cette attente est toujours celle enregistrée (ni annulée par « Recommencer », ni remplacée)
+	personnageIdentique: boolean, -- c'est encore le personnage qui a franchi l'arrivée
+	vivant: boolean, -- son humanoïde existe et a de la vie
+	racinePresente: boolean, -- sa HumanoidRootPart existe (sinon le placement attendrait jusqu'à 5 s)
+	tutoFini: boolean, -- l'ascension lui est ouverte (Regles.ascensionOuverte)
+	dejaEnTentative: boolean, -- une tentative d'ascension est déjà ouverte pour lui
+}
+
 -- 1 stud Roblox vaut à peu près 0,28 m : c'est ce qui rend « 650 studs » comme « 182 m ».
 local METRES_PAR_STUD = 0.28
 
@@ -36,6 +47,19 @@ function Ascension.nomsClassementsTour(versionTour: number): { hauteur: string, 
 		hauteur = `HauteurAscension_v{versionTour}`,
 		temps = `TempsAscension_v{versionTour}`,
 	}
+end
+
+--- Fin du tuto : le joueur doit-il encore être replacé au pied de l'ascension, `Reglages.TRANSITION_ASCENSION`
+--- secondes après l'arrivée ? Oui seulement si tout est resté tel qu'à l'arrivée. Un joueur mort, parti, au personnage
+--- remplacé, ou dont l'attente a été annulée, n'est pas replacé : aucun placement fantôme, aucune erreur.
+function Ascension.transitionDoitPlacer(etat: EtatTransition): boolean
+	return etat.enLigne
+		and etat.attenteCourante
+		and etat.personnageIdentique
+		and etat.vivant
+		and etat.racinePresente
+		and etat.tutoFini
+		and not etat.dejaEnTentative
 end
 
 --- Aura d'un étage franchi : la base pour le premier étage, puis de plus en plus haut on monte.
