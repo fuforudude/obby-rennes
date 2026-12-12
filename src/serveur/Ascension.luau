@@ -21,7 +21,8 @@
 -- et dès que le joueur quitte l'ascension.
 -- Fin du tuto : Parcours envoie `Arrivee` puis nous prévient (`Parcours.apresArrivee`) ; `programmerTransition` replace le
 -- joueur au pied `Reglages.TRANSITION_ASCENSION` secondes plus tard, si la règle `RegleAscension.transitionDoitPlacer`
--- le confirme encore (joueur vivant, même personnage, pas parti, pas « Recommencer »). Aucun nouveau remote.
+-- le confirme encore (joueur vivant, même personnage, pas parti, pas « Recommencer »). Mort ou réapparu pendant
+-- l'attente, il réapparaît au pied (`RegleAscension.reapparaitAuPied`). Aucun nouveau remote.
 -- L'aura des étages passe par Parcours.ajouterAura : même chemin que l'aura des checkpoints (liste des joueurs,
 -- classement par lots, état renvoyé au client).
 --
@@ -225,7 +226,7 @@ local function programmerTransition(joueur: Player)
 	task.delay(Reglages.TRANSITION_ASCENSION, function()
 		local donnees = Donnees.obtenir(joueur)
 		local humanoide = personnage and personnage:FindFirstChildOfClass("Humanoid")
-		local placer = RegleAscension.transitionDoitPlacer({
+		local etat: RegleAscension.EtatTransition = {
 			enLigne = joueur.Parent == Players,
 			attenteCourante = transitions[joueur] == jeton,
 			personnageIdentique = personnage ~= nil and joueur.Character == personnage,
@@ -233,11 +234,13 @@ local function programmerTransition(joueur: Player)
 			racinePresente = personnage ~= nil and personnage:FindFirstChild("HumanoidRootPart") ~= nil,
 			tutoFini = donnees ~= nil and Regles.ascensionOuverte(donnees),
 			dejaEnTentative = tentatives[joueur] ~= nil,
-		})
-		if transitions[joueur] == jeton then
+		}
+		-- Mort pendant le fondu : la transition reste en attente, et c'est sa réapparition qui le mettra au pied
+		-- (`surPersonnage`). Sinon elle est terminée ici, placement ou pas.
+		if transitions[joueur] == jeton and not RegleAscension.transitionAttendReapparition(etat) then
 			transitions[joueur] = nil
 		end
-		if placer then
+		if RegleAscension.transitionDoitPlacer(etat) then
 			renvoyerApresChute(joueur)
 		end
 	end)
@@ -384,7 +387,10 @@ local function releverTous()
 	end
 end
 
---- Réapparition : au pied si le joueur est dans l'ascension, sinon on laisse Parcours.luau faire son travail.
+--- Réapparition : au pied si le joueur est dans l'ascension ou dans la transition de fin du tuto (mort ou réapparu
+--- pendant le fondu : décision de l'utilisateur, la transition va toujours au bout), sinon on laisse Parcours.luau
+--- faire son travail. Dans le cas de la transition, Parcours (qui ne voit pas encore `EnAscension`) le pose d'abord
+--- au checkpoint 15, sous l'écran assombri, puis `replacerAuPied` le met au pied.
 local function surPersonnage(joueur: Player)
 	-- Nouveau personnage : l'interface se reconstruit, l'état doit repartir tout de suite (les deux branches
 	-- ci-dessous l'envoient ; si les données ne sont pas encore chargées, c'est le rappel périodique qui le fera).
@@ -393,10 +399,16 @@ local function surPersonnage(joueur: Player)
 	if not donnees then
 		return
 	end
-	if not ascensionOuverte(donnees) or tentatives[joueur] == nil then
+	local auPied = RegleAscension.reapparaitAuPied({
+		tutoFini = ascensionOuverte(donnees),
+		enTentative = tentatives[joueur] ~= nil,
+		transitionEnAttente = transitions[joueur] ~= nil,
+	})
+	if not auPied then
 		quitterAscension(joueur)
 		return
 	end
+	transitions[joueur] = nil -- la réapparition fait la transition : l'attente ne placera plus personne
 	-- Après les autres abonnés de CharacterAdded (dont Parcours, qui nous laisse la main par l'attribut).
 	task.defer(replacerAuPied, joueur)
 end

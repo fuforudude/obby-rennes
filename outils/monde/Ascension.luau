@@ -35,7 +35,7 @@
 -- - les six familles d'obstacles, de plus en plus denses en montant (2, 3, 4, 5, 7 puis 9 par tranche de 43 studs,
 --   30 en tout) :
 --   - « PiegeMur » (Model) + attributs « Direction » (Vector3 unitaire, sens de sortie), « Distance », « DureeSortie »
---     et « DureeRentree » (durées des deux mouvements ; la rentrée est 3,5 à 4 fois plus lente), « Repos » (c'est la
+--     et « DureeRentree » (durées des deux mouvements ; la rentrée est environ 6 fois plus lente), « Repos » (c'est la
 --     fenêtre de passage), « Portee », « Poussee » ; enfant « Pointe » (BasePart solide, large comme la dalle). Seul
 --     indice avant déclenchement : la fente et la trace d'usure ;
 --   - « Laser » (BasePart) + « Depart », « Arrivee » (Vector3 absolus du centre de la barre), « Periode »,
@@ -1187,7 +1187,7 @@ return function(R, biblio)
 	local PIEGE_HAUTEUR_POINTE = 1.6
 	-- La rentrée est RAPPORT fois plus lente que la sortie (tiré entre ces deux bornes) : elle jaillit, puis se retire
 	-- lentement, le temps pour un joueur patient de la voir et de comprendre le piège.
-	local PIEGE_RAPPORT_RENTREE_MIN, PIEGE_RAPPORT_RENTREE_MAX = 3.5, 4
+	local PIEGE_RAPPORT_RENTREE_MIN, PIEGE_RAPPORT_RENTREE_MAX = 5.8, 6.2 -- environ 0,9 s (choix de l'utilisateur)
 	local function poserPiegeMur(p)
 		local x, y, z, hx, hz = reperes(p)
 		local n = rang("PiegeMur")

@@ -62,6 +62,31 @@ function Ascension.transitionDoitPlacer(etat: EtatTransition): boolean
 		and not etat.dejaEnTentative
 end
 
+--- Au bout de l'attente, un joueur qui n'est pas replacé garde-t-il sa transition pour sa prochaine réapparition ?
+--- Oui s'il est mort (ou sans racine) pendant le fondu : il réapparaîtra au pied de la tour, pas au checkpoint 15
+--- (décision de l'utilisateur : la transition va toujours au bout). Non si l'attente a été annulée (« Recommencer »,
+--- départ du joueur), s'il est déjà dans l'ascension, ou si le tuto n'est pas fini.
+function Ascension.transitionAttendReapparition(etat: EtatTransition): boolean
+	return etat.enLigne
+		and etat.attenteCourante
+		and etat.tutoFini
+		and not etat.dejaEnTentative
+		and not Ascension.transitionDoitPlacer(etat)
+end
+
+-- Ce que le serveur sait d'un joueur qui réapparaît (voir `reapparaitAuPied`).
+export type EtatReapparition = {
+	tutoFini: boolean, -- l'ascension lui est ouverte (Regles.ascensionOuverte)
+	enTentative: boolean, -- une tentative d'ascension est ouverte pour lui
+	transitionEnAttente: boolean, -- la transition de fin du tuto n'est pas encore arrivée au pied
+}
+
+--- Ce joueur qui réapparaît va-t-il au pied de l'ascension (sinon Parcours le place à son checkpoint) ? Il faut que
+--- le tuto soit fini, et qu'il soit dans une tentative ou dans la transition qui suit la fin du tuto.
+function Ascension.reapparaitAuPied(etat: EtatReapparition): boolean
+	return etat.tutoFini and (etat.enTentative or etat.transitionEnAttente)
+end
+
 --- Aura d'un étage franchi : la base pour le premier étage, puis de plus en plus haut on monte.
 --- Croissante avec la hauteur : l'étage n rapporte BASE + PAR_ETAGE × (n − 1).
 --- Un numéro abîmé (NaN, infini, négatif) compte pour l'étage 1 : une pièce mal taguée dans la carte ne rapporte
