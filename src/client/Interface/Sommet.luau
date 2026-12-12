@@ -1,8 +1,7 @@
 --!strict
 -- L'affichage au sommet de la tour : une ligne au centre pendant 3 secondes, « Sommet !  ·  1:23.46  ·  Nouveau
 -- record » (ou « non classé » ; rien de plus si la montée est classée sans record). Aucun bouton, rien à fermer. Même
--- bandeau sobre que l'annonce d'un déblocage (Bandeau.luau) : il ne s'affiche pas par-dessus l'écran de transition, et
--- les boutons du son se cachent pendant qu'il est à l'écran (BoutonsSons).
+-- bandeau sobre que l'annonce d'un déblocage (Bandeau.luau) : il ne s'affiche pas par-dessus l'écran de transition.
 -- Le Hud lui passe chaque EtatAscension reçu (`recevoir`) : un seul abonné au remote, donc la file de messages du
 -- démarrage ne se partage pas. Le sommet est détecté par la règle des sons (partage/Sons : `sommetAtteint`).
 -- Le temps de la montée vient du champ `duree` de l'état, s'il existe : sans lui, la ligne n'a pas de temps (voir le

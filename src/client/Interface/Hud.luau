@@ -2,11 +2,12 @@
 -- L'interface du parcours, réduite à l'essentiel. En tuto, un seul petit groupe en haut au centre : l'étape (7/15) et le
 -- chrono. Pendant l'ascension, « 7/15 » devient la hauteur (« 182 m ») et le chrono est celui de l'ascension. S'y
 -- ajoutent, montés ici et dans le même écran : les capacités débloquées (IconesCapacites, en bas au centre), l'annonce
--- d'un déblocage (AnnonceCapacite), l'affichage au sommet (Sommet) et les deux boutons de coupure du son (BoutonsSons, juste au-dessus des capacités).
--- Le petit menu en coin (icône à gauche, sous la barre de Roblox) contient « Recommencer » (avec sa confirmation) et
--- « Passer l'étape ». Plus d'aura, de nom de zone, de vanne de chute ni de ligne record à l'écran : l'aura reste comptée
--- par le serveur (liste des joueurs de Roblox). À la fin du tuto, l'écran de transition (Transition.luau) remplace
--- l'ancien panneau d'arrivée.
+-- d'un déblocage (AnnonceCapacite) et l'affichage au sommet (Sommet).
+-- Le petit menu en coin (icône à gauche, sous la barre de Roblox) contient « Recommencer » (avec sa confirmation),
+-- « Passer l'étape » et, sur une ligne, les deux coupures du son « Musique » et « Effets » (BoutonsSons).
+-- Plus d'aura, de nom de zone, de vanne de chute ni de ligne record à l'écran : l'aura reste comptée par le serveur
+-- (liste des joueurs de Roblox). À la fin du tuto, l'écran de transition (Transition.luau) remplace l'ancien panneau
+-- d'arrivée.
 -- Tout ce qui s'affiche vient de l'état envoyé par le serveur ; le serveur seul décide (le bouton envoie une demande).
 -- Tailles en proportions de l'écran, bornées par des contraintes ; boutons d'au moins 44 px ; animations < 0,3 s.
 local ContextActionService = game:GetService("ContextActionService")
@@ -94,7 +95,7 @@ function Hud.monter()
 	})
 
 	-- Le menu en coin : une icône (trois barres) au bord gauche, à 30 % de la hauteur, sous la barre de Roblox.
-	-- Elle ouvre un petit panneau avec « Recommencer » et, s'il existe, « Passer l'étape ». Cachée tant que le serveur
+	-- Elle ouvre un petit panneau avec « Recommencer », s'il existe « Passer l'étape », et « Musique » / « Effets ». Cachée tant que le serveur
 	-- n'a pas envoyé l'état de la course.
 	local icone = creer("TextButton", {
 		Name = "Menu",
@@ -122,7 +123,8 @@ function Hud.monter()
 		arrondir(barre, 4)
 	end
 	-- La liste du menu, à droite de l'icône : 4,2 fois sa largeur (185 à 235 px), une entrée de la hauteur de l'icône
-	-- (44 à 56 px), les entrées l'une sous l'autre : « Recommencer », puis « Passer l'étape » (s'il existe).
+	-- (44 à 56 px), les entrées l'une sous l'autre : « Recommencer », puis « Passer l'étape » (s'il existe), puis la ligne
+	-- « Musique » / « Effets » (3 entrées : 144 à 180 px de haut, qui tiennent sous l'icône à 568 x 320).
 	local liste = creer("Frame", {
 		Name = "Liste",
 		Position = UDim2.new(1, 6, 0, 0),
@@ -146,13 +148,13 @@ function Hud.monter()
 	boutonPasser.Size = UDim2.fromScale(1, 1)
 	boutonPasser.Visible = false
 	boutonPasser.SelectionOrder = 3
+	BoutonsSons.creer(liste, 3)
 
 	-- Les composants de l'ascension, dans le même écran : capacités, annonce de déblocage.
 	Transition.monter() -- son propre écran, au-dessus de celui-ci
 	IconesCapacites.monter(gui)
 	AnnonceCapacite.monter(gui)
 	Sommet.monter(gui)
-	BoutonsSons.monter(gui)
 	Vol.monter(gui) -- n'écoute que EtatVol : rien n'est créé tant que le serveur n'envoie pas `true`
 
 	gui.Parent = joueur:WaitForChild("PlayerGui")

@@ -3,12 +3,15 @@
 -- centre avec une seule ligne dessous (le temps du tuto, et « Nouveau record » s'il y a lieu), puis éclaircissement.
 -- Il est calé sur `Reglages.TRANSITION_ASCENSION` : le serveur replace le joueur au pied de la tour à ce moment-là, et
 -- l'écran est alors noir (le message d'arrivée met un peu de temps à nous parvenir : `MARGE` garde le noir un instant de
--- plus). Aucun bouton, aucun focus, rien à fermer. L'écran vit dans son propre ScreenGui, sans marges d'écran, au-dessus
+-- plus). Si le joueur meurt pendant le fondu, le serveur ne le place qu'après sa réapparition (au checkpoint 15) :
+-- l'écran reste noir jusqu'à ce que l'attribut `EnAscension` du joueur passe à vrai (il est alors au pied), au plus
+-- `ATTENTE_MAX` secondes après le début pour ne jamais rester bloqué. Aucun bouton, aucun focus, rien à fermer. L'écran vit dans son propre ScreenGui, sans marges d'écran, au-dessus
 -- du reste (HUD compris) : rien d'autre n'est lisible pendant ce temps. Les autres éléments de l'interface qui doivent
--- s'effacer ou attendre (annonce d'une capacité, boutons du son) suivent `Transition.suivre`.
+-- s'effacer ou attendre (annonce d'une capacité, sommet) suivent `Transition.suivre`.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Regles = require(ReplicatedStorage.Partage.Regles)
 local Reglages = require(ReplicatedStorage.Partage.Reglages)
 
 local Composants = require(script.Parent.Composants)
@@ -21,6 +24,7 @@ local jouer = Composants.jouer
 local DUREE_ASSOMBRIR = 0.5
 local DUREE_ECLAIRCIR = 0.5
 local MARGE = 0.3 -- secondes de noir en plus, pour le trajet du message du serveur
+local ATTENTE_MAX = 5 -- secondes depuis le début : au-delà, on éclaircit même si le joueur n'est pas au pied
 
 local Transition = {}
 
@@ -142,8 +146,7 @@ function Transition.jouer(temps: string, record: boolean)
 	jouer(barre, DUREE_ASSOMBRIR, { BackgroundTransparency = 0 })
 	jouer(texteLigne, DUREE_ASSOMBRIR, { TextTransparency = 0 })
 
-	-- Le joueur est replacé au pied de la tour pendant que l'écran est noir : on éclaircit après ce délai.
-	task.delay(Reglages.TRANSITION_ASCENSION + MARGE, function()
+	local function eclaircir()
 		if mien ~= jeton then
 			return -- une transition plus récente a pris le relais
 		end
@@ -158,6 +161,40 @@ function Transition.jouer(temps: string, record: boolean)
 			gui.Enabled = false
 			changer(false)
 		end)
+	end
+
+	-- Le joueur est replacé au pied de la tour pendant que l'écran est noir : on éclaircit après ce délai, et une fois
+	-- au pied (attribut `EnAscension`) s'il est mort entre-temps.
+	local joueur = Players.LocalPlayer
+	local function auPied(): boolean
+		return joueur:GetAttribute(Regles.ATTRIBUT_EN_ASCENSION) == true
+	end
+	task.delay(Reglages.TRANSITION_ASCENSION + MARGE, function()
+		if mien ~= jeton then
+			return
+		end
+		if auPied() then
+			eclaircir()
+			return
+		end
+		local fini = false
+		local ecoute: RBXScriptConnection? = nil
+		local function terminer()
+			if fini then
+				return
+			end
+			fini = true
+			if ecoute then
+				ecoute:Disconnect()
+			end
+			eclaircir()
+		end
+		ecoute = joueur:GetAttributeChangedSignal(Regles.ATTRIBUT_EN_ASCENSION):Connect(function()
+			if auPied() then
+				task.delay(MARGE, terminer) -- le temps que la position du personnage nous parvienne
+			end
+		end)
+		task.delay(ATTENTE_MAX - (Reglages.TRANSITION_ASCENSION + MARGE), terminer)
 	end)
 end
 
