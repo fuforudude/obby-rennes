@@ -15,6 +15,11 @@ local Textes = {
 	transitionTuto = "Tuto",
 	transitionNouveauRecord = "Nouveau record",
 
+	-- Affichage au sommet de la tour (Sommet.luau).
+	sommetTitre = "Sommet !",
+	sommetNouveauRecord = "Nouveau record",
+	sommetNonClasse = "non classé",
+
 	-- Les capacités : le nom court sur la pastille (toujours lisible, sans icône sur mesure) et l'annonce.
 	capaciteCourte = { course = "Course", doubleSaut = "Saut ×2", dash = "Dash" },
 	annonceTitre = {
@@ -41,6 +46,20 @@ function Textes.annonce(capacite: string, touche: string?): string
 		return ""
 	end
 	return `{titre}  ·  {touche or Textes.annonceBouton}`
+end
+
+--- « Sommet !  ·  1:23.46  ·  Nouveau record » : le temps et le statut ("record" ou "nonClasse") n'y sont que s'il y a lieu.
+function Textes.sommet(temps: string?, statut: string?): string
+	local ligne = Textes.sommetTitre
+	if temps then
+		ligne ..= `  ·  {temps}`
+	end
+	if statut == "record" then
+		ligne ..= `  ·  {Textes.sommetNouveauRecord}`
+	elseif statut == "nonClasse" then
+		ligne ..= `  ·  {Textes.sommetNonClasse}`
+	end
+	return ligne
 end
 
 --- « Musique » sur une ligne et « activée » dessous ; coupé : le nom barré (RichText) et « coupée ».

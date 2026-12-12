@@ -103,6 +103,24 @@ function Affichage.annonce(capacite: any, tactile: boolean): Annonce?
 	return { capacite = connue, touche = if tactile then nil else TOUCHES[connue] }
 end
 
+--- Ce que dit l'affichage du sommet : le temps de la montée (absent si le serveur ne l'envoie pas) et le statut.
+export type ResumeSommet = {
+	temps: string?, -- « 1:23.46 »
+	statut: "record" | "nonClasse" | nil, -- rien : classé, sans record
+}
+
+--- L'affichage au sommet, d'après l'état reçu du serveur : `duree` (secondes de la montée, `nil` ou valeur abîmée :
+--- pas de temps), `record` (recordSommet), `classable`. Un record est toujours classé ; sinon « non classé » si la
+--- tentative ne l'était pas.
+function Affichage.sommet(duree: any, record: boolean, classable: boolean): ResumeSommet
+	local temps: string? = nil
+	if type(duree) == "number" and duree > 0 and duree < math.huge then -- NaN échoue aussi `duree > 0`
+		temps = Regles.formaterTemps(duree)
+	end
+	local statut: "record" | "nonClasse" | nil = if record then "record" elseif not classable then "nonClasse" else nil
+	return { temps = temps, statut = statut }
+end
+
 --- La hauteur du joueur, mise en forme par `formater` (Ascension.formaterHauteur) ; jamais négative.
 function Affichage.hauteur(hauteur: number, formater: (number) -> string): string
 	return formater(math.max(0, hauteur))
