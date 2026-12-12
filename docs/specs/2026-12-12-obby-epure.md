@@ -19,6 +19,8 @@ Le jeu devient un vrai jeu de parcours (obby). Les références à Rennes resten
 6. Le déblocage d'une capacité s'annonce en une courte ligne : « Double saut débloqué ! » suivi de la touche (ou « le bouton » sur mobile). Plus de phrase d'humour.
 7. Le joueur qui atteint la fin du tuto voit l'écran s'assombrir en 0,5 s environ. Le grand titre « L'Ascension » s'affiche au centre, avec une seule ligne dessous : son temps du tuto et, le cas échéant, « Nouveau record ». Environ 1,5 s plus tard, il réapparaît au pied de la tour, l'écran s'éclaircit, et le chrono de l'ascension est prêt. Il n'y a ni panneau à fermer ni marche à faire.
 8. Pendant la transition, aucun autre texte ne s'affiche : une annonce de capacité débloquée à l'arrivée du tuto attend la fin du fondu.
+10. Au sommet de la tour, une ligne s’affiche au centre pendant 3 s : « Sommet ! » et le temps de la montée, plus « Nouveau record » ou « non classé » s’il y a lieu. Aucun bouton à fermer.
+11. Les panneaux du décor sont réduits à la taille d’une enseigne qui porte le nom du lieu, bien lisible, sans zone vide.
 9. Le mode vol des testeurs, la musique, les sons, la sauvegarde et le classement fonctionnent comme avant.
 
 ## Décisions
@@ -31,6 +33,8 @@ Le jeu devient un vrai jeu de parcours (obby). Les références à Rennes resten
 | Vol | — | Rien à changer | La touche F fonctionne. |
 | Mort pendant le fondu | Pied de la tour / dernier checkpoint | Pied de la tour | La transition est toujours complète. |
 | Rentrée des poussoirs | ~0,9 s / ~1,5 s / 0,5 s | ~0,9 s (6 fois la sortie) | On voit la pointe revenir ; la fenêtre de passage ne change pas. |
+| Affichage au sommet | Bandeau 3 s / rien | Bandeau 3 s | Il n’existait aucun panneau au sommet : sans lui, le record ne se voyait plus. |
+| Panneaux du décor | Réduits / retirés / tels quels | Réduits à une enseigne | Titre seul : plus de grande zone vide. |
 | Retard des sons | — | Rien de plus que le préchargement | Retard dû au casque Bluetooth de l’utilisateur. |
 
 ## Tâches
