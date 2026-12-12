@@ -130,6 +130,10 @@ local Reglages = {
 	-- chrono, et où retoucher le pied en remontant ne relançait rien (il était déjà sous ASCENSION_SEUIL_DEPART).
 	-- −2 studs : juste sous le dessus du pied, assez bas pour qu'y marcher ne déclenche rien.
 	ASCENSION_HAUTEUR_GARDE = -2,
+	-- Fin du tuto : secondes entre l'arrivée (le serveur envoie `Arrivee`) et le placement du joueur au pied de
+	-- l'ascension. Le client s'en sert pour caler son fondu au noir et son titre « L'Ascension » : l'écran est noir
+	-- (0,5 s de fondu) puis le joueur réapparaît au pied et l'écran s'éclaircit. Plus long = titre lu plus longtemps.
+	TRANSITION_ASCENSION = 1.5,
 
 	-- Plateforme fragile du tuto (tag Fragile, src/serveur/Obstacles/Fragile.luau) : elle s'efface FRAGILE_DELAI
 	-- secondes après le premier contact, reste absente FRAGILE_ABSENCE secondes, puis revient. Pas d'attribut de carte.
