@@ -14,7 +14,9 @@
 --               la pointe rentre) -> repos (Repos : pointe rentrée, rien ne la déclenche). DureeSortie et
 --               DureeRentree sont des durées d'ANIMATION, pas des temps passés dehors ou rentré. La pointe est
 --               dangereuse (elle pousse) pendant la sortie ET la rentrée ; la fenêtre de passage du joueur est
---               `Repos`. Sans attribut `Repos`, c'est Reglages.PIEGE_REPOS qui s'applique, en silence ;
+--               `Repos`. Sans attribut `Repos`, c'est Reglages.PIEGE_REPOS qui s'applique, en silence.
+--               Attribut posé par le serveur à chaque déclenchement : `Debut` (heure de GetServerTimeNow()), d'après
+--               lequel chaque client anime la pointe (src/client/Obstacles.luau) ;
 --   Laser       sur une BasePart : Depart, Arrivee (Vector3 absolus), Periode, Decalage (s) ;
 --   Effondrable sur une BasePart : DelaiChute (s, facultatif), DelaiRetour (s, facultatif) ;
 --   Balancier   (existant) : Poussee (multiplicateur de force, facultatif, 1 par défaut).
@@ -165,6 +167,26 @@ function Pieges.doitDeclencher(phase: PhasePiege, distance: number?, portee: num
 		return false
 	end
 	return (distance :: number) <= portee
+end
+
+--- L'instant du dernier déclenchement, lu dans l'attribut `Debut` que le serveur pose sur le Model (heure de
+--- `workspace:GetServerTimeNow()`). Absent ou abîmé : la pointe n'est jamais partie (-inf, donc « pret »).
+function Pieges.debutPiege(valeur: any): number
+	return if fini(valeur) then valeur :: number else -math.huge
+end
+
+--- Où est la pointe pour un avancement donné (0 rentrée, 1 dehors) : elle glisse depuis sa pose rentrée, sans
+--- tourner. Le serveur (contact) et chaque client (affichage) la calculent avec cette même fonction.
+function Pieges.posePointe(pose: CFrame, p: ParametresPiege, avancement: number): CFrame
+	return pose + p.direction * (p.distance * avancement)
+end
+
+--- Le point (le centre d'un personnage) est-il dans la boîte `pose` de demi-taille `demi`, agrandie de `marge`
+--- sur chaque axe de la boîte ? C'est le contact que juge le serveur pour les obstacles qu'il ne déplace plus
+--- lui-même (laser, pointe) : le corps déborde de son centre, d'où la marge. Un point abîmé (NaN) ne touche rien.
+function Pieges.dansBoite(pose: CFrame, demi: Vector3, point: Vector3, marge: Vector3): boolean
+	local q = pose:PointToObjectSpace(point)
+	return math.abs(q.X) <= demi.X + marge.X and math.abs(q.Y) <= demi.Y + marge.Y and math.abs(q.Z) <= demi.Z + marge.Z
 end
 
 --- La vitesse du joueur après la poussée : la vitesse horizontale est remplacée par `poussee` studs/s dans la

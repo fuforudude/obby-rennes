@@ -5,7 +5,7 @@
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local process = require("@lune/process")
-local roblox = require("@lune/roblox") -- Vector3 pour les specs qui en ont besoin
+local roblox = require("@lune/roblox") -- Vector3 et CFrame pour les specs qui en ont besoin
 
 local jeu -- le faux `game`, défini plus bas
 
@@ -14,7 +14,7 @@ local cache = {}
 local function charger(chemin: string)
 	if cache[chemin] == nil then
 		-- Un module de partage peut lui aussi appeler `game:GetService("ReplicatedStorage")` et `require`.
-		local env = { game = jeu, require = charger, Vector3 = roblox.Vector3 }
+		local env = { game = jeu, require = charger, Vector3 = roblox.Vector3, CFrame = roblox.CFrame }
 		cache[chemin] =
 			luau.load(fs.readFile(chemin), { debugName = chemin, environment = setmetatable(env, { __index = _G }) })()
 	end
@@ -105,6 +105,7 @@ for _, fichier in fichiers do
 		game = faux,
 		require = charger,
 		Vector3 = roblox.Vector3,
+		CFrame = roblox.CFrame,
 		describe = describe,
 		it = it,
 		expect = expect,

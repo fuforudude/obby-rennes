@@ -10,6 +10,7 @@
 -- Un seul objet Sound par son, réutilisé : un son qui ne charge pas est signalé une fois par Roblox, puis silencieux.
 -- Les bruits de personnage de Roblox (pas, chute...) passent dans le groupe des effets pour que la coupure les prenne ;
 -- sur son propre personnage, son saut et sa mort par défaut sont tus, remplacés par ceux du jeu.
+local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
@@ -210,10 +211,16 @@ function Sons.demarrer()
 	end
 	demarre = true
 
-	-- Créés d'avance : le premier saut s'entend tout de suite au lieu d'attendre le chargement.
+	-- Créés d'avance et préchargés : sans PreloadAsync, rien ne garantit que l'audio est téléchargé avant sa première
+	-- lecture, qui partirait alors en retard. Sans bloquer le démarrage (PreloadAsync attend la fin des
+	-- téléchargements) ; un échec laisse simplement le chargement à la première lecture.
+	local aPrecharger = {}
 	for nom in Regles.EFFETS do
-		obtenir(effets, Regles.EFFETS, nom, "Effets")
+		table.insert(aPrecharger, obtenir(effets, Regles.EFFETS, nom, "Effets"))
 	end
+	task.spawn(pcall, function()
+		ContentProvider:PreloadAsync(aPrecharger)
+	end)
 
 	Players.PlayerAdded:Connect(suivre)
 	for _, autre in Players:GetPlayers() do

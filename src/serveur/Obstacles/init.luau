@@ -14,7 +14,8 @@
 -- tenir à jour : ce service parcourt le dossier.
 -- Les décisions (lecture des attributs, cycle du piège, balayage du laser) sont des fonctions pures testées :
 -- src/partage/Pieges.luau. Les familles ne font que lire l'horloge, bouger les pièces et pousser les joueurs. Un
--- attribut invalide est signalé par `warn` et l'obstacle est ignoré.
+-- attribut invalide est signalé par `warn` et l'obstacle est ignoré. Le rayon des lasers et la pointe des pièges de
+-- mur ne sont pas déplacés ici mais par chaque client (src/client/Obstacles.luau) ; le serveur juge leur contact.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -30,26 +31,32 @@ local liaisonHorloge: RBXScriptConnection? = nil
 local signales: { [Instance]: true } = {} -- objets dont la mise à jour a déjà planté : signalés une seule fois
 local prochainScan = 0
 
---- Les positions des joueurs vivants : relevées une seule fois par scan, partagées par tous les obstacles.
-local function positionsVivantes(): { Vector3 }
-	local positions = {}
+--- Les personnages vivants : relevés une seule fois par image, partagés par tous les obstacles.
+local function personnagesVivants(): { Commun.Vivant }
+	local vivants = {}
 	for _, joueur in Players:GetPlayers() do
 		local personnage = joueur.Character
 		local humanoide = personnage and personnage:FindFirstChildOfClass("Humanoid")
 		local racine = personnage and personnage:FindFirstChild("HumanoidRootPart")
 		if humanoide and humanoide.Health > 0 and racine and racine:IsA("BasePart") then
-			table.insert(positions, racine.Position)
+			table.insert(vivants, { racine = racine, humanoide = humanoide })
 		end
 	end
-	return positions
+	return vivants
 end
 
 local function majHorloge()
-	local instant: Commun.Instant = { serveur = workspace:GetServerTimeNow(), horloge = os.clock(), positions = nil }
-	-- Les objets bougent à chaque image ; la recherche des joueurs à portée, elle, est plus rare.
+	local vivants = personnagesVivants()
+	local instant: Commun.Instant =
+		{ serveur = workspace:GetServerTimeNow(), horloge = os.clock(), positions = nil, vivants = vivants }
+	-- Le contact se juge à chaque image ; la recherche des joueurs à portée d'un piège, elle, est plus rare.
 	if instant.horloge >= prochainScan then
 		prochainScan = instant.horloge + Reglages.PIEGE_PERIODE_SCAN
-		instant.positions = positionsVivantes()
+		local positions = table.create(#vivants)
+		for _, vivant in vivants do
+			table.insert(positions, vivant.racine.Position)
+		end
+		instant.positions = positions
 	end
 	-- Une famille qui plante n'arrête pas les autres sur cette image ; l'erreur est signalée une fois par objet.
 	for objet, maj in suivis do

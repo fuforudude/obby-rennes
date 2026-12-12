@@ -196,7 +196,11 @@ for _, fichier in cartes do
 				continue
 			end
 			table.insert(solides, p)
-			local pousse = d:HasTag("Tournant") or d:HasTag("Balancier")
+			-- Ce qui bouge et pousse (barre tournante, pancarte, pointe d'un piège de mur) : on ne s'y tient pas.
+			local parent = d.Parent
+			local pousse = d:HasTag("Tournant")
+				or d:HasTag("Balancier")
+				or (d.Name == "Pointe" and parent ~= nil and parent:HasTag("PiegeMur"))
 			if not (pousse or d:HasTag("Mobile") or d:HasTag("Fragile") or d:HasTag("Effondrable")) then
 				table.insert(fixes, p)
 			end

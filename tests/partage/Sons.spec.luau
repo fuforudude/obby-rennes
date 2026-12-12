@@ -153,5 +153,9 @@ return function()
 				expect(son.volume < 0.5).to.equal(true)
 			end
 		end)
+
+		it("le double saut, dont le fichier est fort, joue à la moitié du volume du saut au plus", function()
+			expect(Sons.EFFETS.doubleSaut.volume <= Sons.EFFETS.saut.volume / 2).to.equal(true)
+		end)
 	end)
 end

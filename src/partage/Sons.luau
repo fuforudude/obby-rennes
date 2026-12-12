@@ -20,7 +20,8 @@ Sons.MUSIQUES = {
 
 Sons.EFFETS = {
 	saut = { id = "rbxasset://sounds/action_jump.mp3", volume = 0.4 }, -- fourni avec Roblox
-	doubleSaut = { id = "rbxassetid://12222124", volume = 0.4 }, -- Short spring sound.wav
+	-- Le fichier est nettement plus fort que les autres effets : moitié du volume du saut.
+	doubleSaut = { id = "rbxassetid://12222124", volume = 0.2 }, -- Short spring sound.wav
 	dash = { id = "rbxassetid://12222200", volume = 0.5 }, -- swoosh.wav
 	checkpoint = { id = "rbxassetid://12221990", volume = 0.5 }, -- electronicpingshort.wav
 	mort = { id = "rbxassetid://79348298352567", volume = 0.5 }, -- Official OOF Sound Effect

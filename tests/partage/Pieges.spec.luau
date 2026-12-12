@@ -240,6 +240,75 @@ return function()
 		end)
 	end)
 
+	describe("piège de mur : la pointe animée par chaque client, d'après l'instant de déclenchement", function()
+		local p = Pieges.piegeDepuisAttributs(attributsPiege(), DEFAUTS_PIEGE) :: any
+		local POSE = CFrame.new(10, 5, 0) * CFrame.Angles(0, math.rad(30), 0)
+
+		it(
+			"rentrée (avancement 0), la pointe est à sa pose ; sortie (1), elle a parcouru Distance dans sa direction",
+			function()
+				expect(Pieges.posePointe(POSE, p, 0)).to.equal(POSE)
+				local dehors = Pieges.posePointe(POSE, p, 1)
+				expect(proche((dehors.Position - POSE.Position).Magnitude, 6)).to.equal(true)
+				expect(proche(dehors.Position.X - POSE.Position.X, 6)).to.equal(true)
+			end
+		)
+
+		it("la pointe glisse sans tourner", function()
+			local dehors = Pieges.posePointe(POSE, p, 0.5)
+			expect(dehors.LookVector:Dot(POSE.LookVector) > 1 - 1e-6).to.equal(true)
+		end)
+
+		it("l'attribut Debut posé par le serveur est lu tel quel", function()
+			expect(Pieges.debutPiege(1234.5)).to.equal(1234.5)
+		end)
+
+		it(
+			"sans attribut Debut valide (absent, mauvais type, NaN), la pointe n'est jamais partie : elle est prête",
+			function()
+				for _, valeur in { "absent", "12", 0 / 0, math.huge } :: { any } do
+					local debut = Pieges.debutPiege(if valeur == "absent" then nil else valeur)
+					local phase, avancement = Pieges.phasePiege(1000 - debut, p)
+					expect(phase).to.equal("pret")
+					expect(avancement).to.equal(0)
+				end
+			end
+		)
+	end)
+
+	describe(
+		"contact jugé par le serveur : le centre du joueur dans la boîte de l'obstacle, marges comprises",
+		function()
+			local DEMI = Vector3.new(2, 0.5, 0.5)
+			local MARGE = Vector3.new(0.8, 2, 0.8)
+			local POSE = CFrame.new(0, 10, 0)
+
+			it("un joueur dont le centre est dans la pièce est touché", function()
+				expect(Pieges.dansBoite(POSE, DEMI, Vector3.new(1, 10, 0), MARGE)).to.equal(true)
+			end)
+
+			it("un joueur à portée de marge (son corps déborde de son centre) est touché", function()
+				expect(Pieges.dansBoite(POSE, DEMI, Vector3.new(0, 12.4, 1.2), MARGE)).to.equal(true)
+			end)
+
+			it("un joueur au-delà de la marge n'est pas touché (trop loin)", function()
+				expect(Pieges.dansBoite(POSE, DEMI, Vector3.new(0, 10, 1.4), MARGE)).to.equal(false)
+				expect(Pieges.dansBoite(POSE, DEMI, Vector3.new(0, 12.6, 0), MARGE)).to.equal(false)
+				expect(Pieges.dansBoite(POSE, DEMI, Vector3.new(2.9, 10, 0), MARGE)).to.equal(false)
+			end)
+
+			it("la boîte suit la rotation de la pièce", function()
+				local tournee = POSE * CFrame.Angles(0, math.rad(90), 0) -- le grand côté passe sur l'axe Z
+				expect(Pieges.dansBoite(tournee, DEMI, Vector3.new(0, 10, 2.5), MARGE)).to.equal(true)
+				expect(Pieges.dansBoite(tournee, DEMI, Vector3.new(2.5, 10, 0), MARGE)).to.equal(false)
+			end)
+
+			it("une position abîmée (NaN) ne touche rien", function()
+				expect(Pieges.dansBoite(POSE, DEMI, Vector3.new(0 / 0, 10, 0), MARGE)).to.equal(false)
+			end)
+		end
+	)
+
 	describe("laser : balayage régulier, calé sur l'horloge du serveur", function()
 		local DEPART, ARRIVEE = Vector3.new(0, 100, 0), Vector3.new(20, 100, 0)
 
