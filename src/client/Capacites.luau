@@ -9,6 +9,7 @@
 --   Double saut: appuyer sur saut en l'air (touche, manette ou bouton de saut tactile). Un appui NEUF est exigé : tenir
 --                la touche enfoncée ne le déclenche pas (voir « Double saut » plus bas).
 --   Dash       : touche Q (la touche marquée A sur un clavier français : KeyCode.Q), ButtonB, ou bouton tactile « DASH ».
+--                Le dash est horizontal : DASH_DUREE secondes en ligne droite à hauteur constante, sans gravité.
 --   Vol        : touche F, réservée aux testeurs (liste Reglages.TESTEURS, décidée par le serveur) : elle ne fait que
 --                demander ; le vol lui-même est dans client/Vol.luau. Double saut et dash sont coupés pendant le vol.
 --
@@ -385,9 +386,11 @@ local function lancerDash()
 	compteurDash += 1
 	local id = compteurDash
 
-	-- Une contrainte physique (LinearVelocity) fixe la vitesse sur le plan horizontal pendant DASH_DUREE secondes, avec
-	-- une force illimitée ; la verticale reste libre (la gravité continue). Elle est retirée à la fin : on ne
-	-- téléporte jamais le personnage, il se déplace par la physique et rencontre les obstacles.
+	-- Une contrainte physique (LinearVelocity, mode Vector) impose la vitesse complète pendant DASH_DUREE secondes, avec
+	-- une force illimitée : DASH_VITESSE sur le plan horizontal et 0 en vertical, donc un dash strictement horizontal,
+	-- à hauteur constante (ni gravité, ni montée ; un dash lancé en pleine chute ou en montée s'arrête net en
+	-- vertical). La chute reprend normalement à la fin. Elle est retirée à la fin : on ne téléporte jamais le
+	-- personnage, il se déplace par la physique et rencontre les obstacles (murs, plafonds).
 	retirerPoussee(s.racine) -- le dash l'emporte sur la poussée d'un piège (voir plus haut)
 	local attache = Instance.new("Attachment")
 	attache.Name = "DashAttache"
@@ -396,10 +399,8 @@ local function lancerDash()
 	vitesse.Name = "DashVitesse"
 	vitesse.Attachment0 = attache
 	vitesse.RelativeTo = Enum.ActuatorRelativeTo.World
-	vitesse.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
-	vitesse.PrimaryTangentAxis = Vector3.xAxis
-	vitesse.SecondaryTangentAxis = Vector3.zAxis
-	vitesse.PlaneVelocity = Vector2.new(direction.X * Reglages.DASH_VITESSE, direction.Z * Reglages.DASH_VITESSE)
+	vitesse.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
+	vitesse.VectorVelocity = Vector3.new(direction.X * Reglages.DASH_VITESSE, 0, direction.Z * Reglages.DASH_VITESSE)
 	vitesse.MaxForce = math.huge
 	vitesse.Parent = s.racine
 	s.dash = { id = id, attache = attache, vitesse = vitesse, direction = direction }

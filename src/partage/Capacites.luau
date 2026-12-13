@@ -138,7 +138,7 @@ end
 --- Montée maximale (studs) possible en `duree` secondes : des sauts (et doubles sauts) enchaînés sans perdre une
 --- image (chaque saut posé sur une plateforme exactement à son sommet : vitesse moyenne de montée = la moitié de
 --- la vitesse du saut), ou une pente raide gravie à la vitesse de course ; plus la hauteur d'un envol, pour
---- l'alignement de la fenêtre de mesure sur l'envol. Le dash ne monte pas (vitesse imposée sur le plan horizontal).
+--- l'alignement de la fenêtre de mesure sur l'envol. Le dash ne monte pas (il est horizontal, vitesse verticale imposée à 0).
 function Capacites.monteeMax(capacites: Debloquees?, duree: number, physique: Physique?): number
 	local p = physique or PHYSIQUE_DEFAUT
 	local d = positifOuNul(duree)
