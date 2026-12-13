@@ -920,7 +920,7 @@ return function(R, biblio)
 	local fronton = fantome(bloc(dPied, "Portique", 1.2, 4, 26, CX - 8, BASE + 17.1, CZ, Color3.fromRGB(20, 20, 30)))
 	texte(Enum.NormalId.Right, "L'ASCENSION", segments[1].couleur).Parent = fronton
 	local regles = fantome(bloc(dPied, "Regles", 12, 6, 0.4, CX + 2, BASE + 11, CZ - 14, Color3.fromRGB(20, 20, 30)))
-	texte(Enum.NormalId.Back, "Tomber ramène ici.\nAucun palier : 258 studs d'un trait.", couleurs.or_).Parent = regles
+	texte(Enum.NormalId.Back, "Tomber ramène ici.\nAucun palier : tout d'un trait.", couleurs.or_).Parent = regles
 	tableau(
 		dPied,
 		CX - 9,
@@ -1556,7 +1556,7 @@ return function(R, biblio)
 	end
 	local panneauSommet =
 		fantome(bloc(dSommet, "PanneauSommet", 12, 4, 0.4, sx, sy + 15, sz + 12, Color3.fromRGB(20, 20, 30)))
-	texte(Enum.NormalId.Back, `SOMMET · {SOMMET - BASE} studs`, couleurs.or_).Parent = panneauSommet
+	texte(Enum.NormalId.Back, "SOMMET", couleurs.or_).Parent = panneauSommet
 	local canon = fantome(bloc(dSommet, "Confettis", 14, 0.2, 14, sx, sy + 14, sz, couleurs.or_))
 	canon.Transparency = 1
 	local confettis = Instance.new("ParticleEmitter")
