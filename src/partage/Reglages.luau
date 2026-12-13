@@ -43,7 +43,8 @@ local Reglages = {
 	-- COURSE_FOV_BONUS degrés tant qu'on court (70 -> 80 par défaut).
 	COURSE_FACTEUR = 1.5,
 	COURSE_FOV_BONUS = 10,
-	-- Dash : pendant DASH_DUREE secondes, vitesse horizontale imposée de DASH_VITESSE studs/s. 70 x 0,2 = 14 studs
+	-- Dash : pendant DASH_DUREE secondes, vitesse horizontale imposée de DASH_VITESSE studs/s et vitesse verticale nulle
+	-- (trajectoire en ligne droite à hauteur constante, sans gravité ; la chute reprend à la fin). 70 x 0,2 = 14 studs
 	-- parcourus, contre 3,2 (marche) ou 4,8 (course) sans dash : un saut s'allonge de 10,8 ou 9,2 studs (visé : 8 à 12).
 	DASH_VITESSE = 70,
 	DASH_DUREE = 0.2,
