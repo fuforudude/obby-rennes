@@ -69,6 +69,7 @@ contrôle de carte doit échouer dessus). Seule la poussée du marteau est plafo
 |---|---|---|---|---|
 | `Helice` | `Vitesse` | number, degrés/s, signe = sens (positif = anti-horaire vu de dessus) | `HELICE_VITESSE` 45 | ≠ 0, \|v\| ≤ `HELICE_VITESSE_MAX` 90 |
 | | `Decalage` | number, s | 0 | fini |
+| | (taille) | rayon = demi-diagonale horizontale (`rayonHelice`) | | ≤ `HELICE_RAYON_MAX` 15 (au-delà : signalé par le serveur, risque de rappel par la surveillance) |
 | `PlateformeMobile` | `Deplacement` | Vector3, studs, de la pose à l'autre bout | obligatoire | non nul |
 | | `Periode` | number, s, un aller-retour | `PLATEFORME_PERIODE` 6 | > 0, et vitesse de pointe \|Deplacement\|·π/Periode ≤ `PLATEFORME_VITESSE_MAX` 12 |
 | | `Decalage` | number, s (instant où elle est à sa pose) | 0 | fini |
@@ -122,8 +123,17 @@ marteau:SetAttribute("Periode", 3)
 marteau:AddTag("Marteau")
 ```
 
-Tags dans `TAGS_CONNUS` (`outils/monde/verifier-contrats.luau`) : les six nouveaux y sont, avec pour lecteur
-provisoire `src/partage/ObstaclesMondes.luau` ; la tâche 3 met à la place le client et le service qui les lisent.
+Tags dans `TAGS_CONNUS` (`outils/monde/verifier-contrats.luau`) : les six nouveaux y sont, lus par
+`src/client/ObstaclesMondes.luau` (animation, transport, vent, bloc) et `src/serveur/Obstacles/<Tag>.luau`
+(vérification des attributs ; contact et poussée du marteau).
+
+Ce que fait le jeu (tâche 3) : le serveur laisse chaque pièce à sa pose de repos ; chaque client l'anime. Hélice et
+plateforme emportent le joueur par le moteur (vitesse donnée à la pièce), ou par script si
+`Reglages.TRANSPORT_SCRIPT_HELICE` / `TRANSPORT_SCRIPT_PLATEFORME` vaut `true` (repli). Le tapis reçoit sa vitesse
+(le moteur entraîne le joueur). Le vent décale le personnage local tant que son centre est dans la zone, et le client y
+ajoute des particules si la zone n'a pas de `ParticleEmitter`. Le bloc est invisible et traversable pendant
+`"absent"` (pièces et décalques enfants compris). Le marteau et ses pièces enfants sont rendus traversables : la pièce
+taguée est la zone qui frappe, et c'est la poussée du serveur qui écarte le joueur.
 
 ## Réglages nouveaux : `src/partage/Reglages.luau`
 
