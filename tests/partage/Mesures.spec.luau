@@ -72,6 +72,68 @@ return function()
 		end)
 	end)
 
+	describe("entonnoir des mondes", function()
+		it("tuto : ses checkpoints, comme avant", function()
+			expect(Mesures.etapeMonde("tuto", 0, NB)).to.equal(Mesures.etapeCheckpoint(0))
+			expect(Mesures.etapeMonde("tuto", 8, NB)).to.equal(Mesures.etapeCheckpoint(8))
+			expect(Mesures.etapeMonde("tuto", 15, NB)).to.equal(Mesures.etapeCheckpoint(15))
+		end)
+
+		it(
+			"tour : le pied (checkpoint 0) et le sommet (dernier), pas ceux du milieu (rien n'est renuméroté)",
+			function()
+				expect(Mesures.etapeMonde("tour", 0, NB)).to.equal(Mesures.etapePied(NB))
+				expect(Mesures.etapeMonde("tour", 6, NB)).to.equal(Mesures.etapeSommet(NB))
+				for numero = 1, 5 do
+					expect(Mesures.etapeMonde("tour", numero, NB)).never.to.be.ok()
+				end
+			end
+		)
+
+		it("Ciel puis Usine : leurs checkpoints 1 à 12 à la suite du sommet (19 à 42)", function()
+			expect(Mesures.etapeMonde("ciel", 1, NB)).to.equal(19)
+			expect(Mesures.etapeMonde("ciel", 12, NB)).to.equal(30)
+			expect(Mesures.etapeMonde("usine", 1, NB)).to.equal(31)
+			expect(Mesures.etapeMonde("usine", 12, NB)).to.equal(42)
+		end)
+
+		it("le départ d'un monde après la tour n'est pas une étape (c'est l'arrivée du précédent)", function()
+			expect(Mesures.etapeMonde("ciel", 0, NB)).never.to.be.ok()
+			expect(Mesures.etapeMonde("usine", 0, NB)).never.to.be.ok()
+		end)
+
+		it("hors bornes ou monde inconnu : pas d'étape", function()
+			expect(Mesures.etapeMonde("ciel", 13, NB)).never.to.be.ok()
+			expect(Mesures.etapeMonde("inconnu", 1, NB)).never.to.be.ok()
+		end)
+
+		it("retrouve le monde et le checkpoint d'une étape après le sommet (nom dans le tableau de bord)", function()
+			local monde, numero = Mesures.etapeVersMonde(19, NB)
+			expect((monde :: any).id).to.equal("ciel")
+			expect(numero).to.equal(1)
+			monde, numero = Mesures.etapeVersMonde(42, NB)
+			expect((monde :: any).id).to.equal("usine")
+			expect(numero).to.equal(12)
+			expect(Mesures.etapeVersMonde(18, NB)).never.to.be.ok()
+			expect(Mesures.etapeVersMonde(43, NB)).never.to.be.ok()
+		end)
+
+		it("un joueur revenu dans la tour, dans le Ciel ou l'Usine reprend à son étape", function()
+			local function d(champs: { [string]: any })
+				local donnees = Regles.donneesNeuves() :: any
+				donnees.tutoFini = true
+				for nom, valeur in champs do
+					donnees[nom] = valeur
+				end
+				return donnees
+			end
+			expect(Mesures.dejaAtteinte(d({ monde = "tour", etape = 3 }), NB)).to.equal(Mesures.etapePied(NB))
+			expect(Mesures.dejaAtteinte(d({ monde = "ciel", etape = 0 }), NB)).to.equal(Mesures.etapeSommet(NB))
+			expect(Mesures.dejaAtteinte(d({ monde = "ciel", etape = 4 }), NB)).to.equal(22)
+			expect(Mesures.dejaAtteinte(d({ monde = "usine", etape = 12 }), NB)).to.equal(42)
+		end)
+	end)
+
 	describe("morts regroupées", function()
 		it("rien n'est envoyé tant que le joueur meurt à la même étape", function()
 			local suivi = Mesures.nouveauSuivi()

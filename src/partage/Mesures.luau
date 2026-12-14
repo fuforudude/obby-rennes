@@ -1,7 +1,12 @@
 --!strict
 -- Les règles des mesures (src/serveur/Mesures.luau les envoie à AnalyticsService), pures et testées.
 -- Entonnoir « première partie » : 1 = arrivée en jeu, 2 à NB_ETAPES + 1 = checkpoints, puis le pied et le sommet de la
--- tour. Ne jamais renuméroter : les chiffres déjà enregistrés par Roblox changeraient de sens.
+-- tour, puis les checkpoints des mondes suivants (Ciel 1..12, Usine 1..12...) à la suite (`etapeMonde`). Ne jamais
+-- renuméroter : les chiffres déjà enregistrés par Roblox changeraient de sens (d'où l'absence des checkpoints du
+-- milieu de la tour, qui se placeraient avant le sommet). Un nouveau monde s'ajoute à la fin.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Mondes = require(ReplicatedStorage.Partage.Mondes)
 -- Morts : regroupées par étape (dernier checkpoint validé). Au plus un envoi par joueur et par étape et par session,
 -- plus un à son départ ; les morts d'une étape rejouée (« Recommencer ») ne repartent donc pas, sauf celles du départ.
 
@@ -16,6 +21,7 @@ export type Envoi = { etape: number, morts: number }
 
 -- Ce que `dejaAtteinte` lit de la sauvegarde (jamais modifiée).
 export type DonneesLues = {
+	monde: string?, -- absent : lu comme le tuto ou la tour d'après les records, comme avant les mondes
 	etape: number,
 	tutoFini: boolean,
 	meilleureHauteur: number,
@@ -36,6 +42,54 @@ end
 
 function Mesures.etapeSommet(nbEtapes: number): number
 	return Mesures.etapePied(nbEtapes) + 1
+end
+
+-- Les mondes qui suivent la tour, dans l'ordre : leurs checkpoints 1..nbEtapes se suivent après le sommet.
+local function mondesApresTour(): { Mondes.Monde }
+	local tour = Mondes.obtenir("tour") :: Mondes.Monde
+	local apres = {}
+	for _, monde in Mondes.liste() do
+		if monde.numero > tour.numero then
+			table.insert(apres, monde)
+		end
+	end
+	return apres
+end
+
+--- L'étape de l'entonnoir d'un checkpoint de ce monde, ou nil s'il n'en a pas : tuto, ses checkpoints ; tour, le pied
+--- (0) et le sommet (son dernier) seulement ; mondes suivants, leurs checkpoints 1..nbEtapes, à la suite du sommet (le
+--- départ d'un monde est l'arrivée du précédent). `nbEtapesTuto` : Reglages.NB_ETAPES.
+function Mesures.etapeMonde(idMonde: string, numero: number, nbEtapesTuto: number): number?
+	if idMonde == "tuto" then
+		return Mesures.etapeCheckpoint(numero)
+	elseif idMonde == "tour" then
+		local tour = Mondes.obtenir("tour") :: Mondes.Monde
+		return if numero == 0
+			then Mesures.etapePied(nbEtapesTuto)
+			elseif numero == tour.nbEtapes then Mesures.etapeSommet(nbEtapesTuto)
+			else nil
+	end
+	local etape = Mesures.etapeSommet(nbEtapesTuto)
+	for _, monde in mondesApresTour() do
+		if monde.id == idMonde then
+			return if numero >= 1 and numero <= monde.nbEtapes then etape + numero else nil
+		end
+		etape += monde.nbEtapes
+	end
+	return nil
+end
+
+--- Le monde et le checkpoint d'une étape de l'entonnoir d'après le sommet, ou nil (étape du tuto ou de la tour, ou
+--- au-delà du dernier monde). L'inverse d'`etapeMonde`, pour nommer l'étape dans le tableau de bord.
+function Mesures.etapeVersMonde(etape: number, nbEtapesTuto: number): (Mondes.Monde?, number?)
+	local reste = etape - Mesures.etapeSommet(nbEtapesTuto)
+	for _, monde in mondesApresTour() do
+		if reste >= 1 and reste <= monde.nbEtapes then
+			return monde, reste
+		end
+		reste -= monde.nbEtapes
+	end
+	return nil, nil
 end
 
 function Mesures.nouveauSuivi(): Suivi
@@ -62,10 +116,16 @@ end
 --- les répétées).
 --- `anciensRecordsTour` n'est pas lu : les records d'une tour remplacée (Reglages.VERSION_TOUR) ne prouvent rien sur
 --- l'actuelle, et les étapes déjà envoyées pour l'ancienne restent acquises chez Roblox.
+--- Un joueur dans un monde après la tour en est à son checkpoint (au sommet s'il est au départ) ; dans la tour, au
+--- moins au pied.
 function Mesures.dejaAtteinte(donnees: DonneesLues, nbEtapes: number): number
-	if donnees.meilleurTempsAscension > 0 then
+	local monde = Mondes.obtenir(donnees.monde)
+	local tour = Mondes.obtenir("tour") :: Mondes.Monde
+	if monde and monde.numero > tour.numero then
+		return Mesures.etapeMonde(monde.id, donnees.etape, nbEtapes) or Mesures.etapeSommet(nbEtapes)
+	elseif donnees.meilleurTempsAscension > 0 then
 		return Mesures.etapeSommet(nbEtapes)
-	elseif donnees.meilleureHauteur > 0 then
+	elseif donnees.meilleureHauteur > 0 or monde == tour then
 		return Mesures.etapePied(nbEtapes)
 	end
 	return Mesures.etapeCheckpoint(if donnees.tutoFini then nbEtapes else donnees.etape)

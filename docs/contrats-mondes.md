@@ -133,9 +133,9 @@ provisoire `src/partage/ObstaclesMondes.luau` ; la tâche 3 met à la place le c
 Les plafonds de vitesse (hélice, plateforme) gardent la surveillance anti-triche dans sa marge : un joueur emporté se
 déplace plus vite que ses capacités seules.
 
-## Sauvegarde v3 (tâche 2, pas encore écrite)
+## Sauvegarde v3 (tâche 2, écrite : `src/partage/Regles.luau`)
 
-Noms prévus des champs de `Regles.Donnees` :
+Champs de `Regles.Donnees` :
 - `monde: string` : id du monde atteint (`"tuto"` pour un joueur neuf).
 - `etape: number` : garde son nom, et devient « dernier checkpoint atteint dans `monde` » (0..nbEtapes).
 - `recordsMondes: { [string]: number }` : meilleur temps (s) par id de monde, pour les mondes au-delà de la tour. Le tuto
@@ -144,3 +144,9 @@ Noms prévus des champs de `Regles.Donnees` :
 - Migration v2 → v3 : `tutoFini` → `monde = "tour"`, `etape = 0` ; sinon `monde = "tuto"`, `etape` inchangée ;
   `recordsMondes = {}`. Aucun champ existant supprimé.
 - Classements des nouveaux mondes : OrderedDataStore `TempsMonde_<id>_v1` (par exemple `TempsMonde_ciel_v1`).
+  Panneaux facultatifs : tag `TableauTemps_<id>` (même forme que `TableauClassement` ; à ajouter à `TAGS_CONNUS` avec
+  `src/serveur/Classement.luau` pour lecteur le jour où une carte en pose).
+- Sauvegardé à l'arrivée d'un monde qui a un suivant (serveur arrêté pendant la transition) : le chargement le met au
+  checkpoint 0 du suivant (`Regles.avancerSiArrivee`). À l'arrivée du dernier monde, le joueur y reste.
+- « Passer l'étape » : étape suivante du monde en cours, dans les mondes de type `parcours` seulement (jamais dans la
+  tour), tant que l'arrivée n'est pas atteinte (`Regles.peutPasserEtape`, à confirmer).

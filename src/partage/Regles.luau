@@ -1,5 +1,11 @@
 --!strict
 -- Les règles du parcours, en fonctions pures (sans DataStore ni horloge) : c'est ce que teste tests/partage.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Mondes = require(ReplicatedStorage.Partage.Mondes)
+
+local TUTO = "tuto"
+local TOUR = "tour"
 
 export type Course = {
 	debut: number?, -- heure serveur du départ (workspace:GetServerTimeNow()), nil si pas de chrono
@@ -21,7 +27,8 @@ export type Bareme = {
 
 export type Donnees = {
 	version: number,
-	etape: number,
+	monde: string, -- identifiant du monde atteint (partage/Mondes) ; « tuto » pour un joueur neuf
+	etape: number, -- dernier checkpoint atteint dans `monde` (0..nbEtapes de ce monde)
 	tutoFini: boolean, -- le joueur a atteint l'arrivée du tuto au moins une fois : définitif, « Recommencer » ne le retire pas
 	meilleurTemps: number, -- en secondes ; 0 = aucun
 	aura: number, -- aura totale, cumulée sur toutes les parties
@@ -32,20 +39,50 @@ export type Donnees = {
 	meilleurTempsAscension: number, -- meilleur chrono du pied de l'ascension au sommet, en secondes ; 0 = aucun
 	versionTour: number, -- version de la tour à laquelle appartiennent les deux records ci-dessus
 	anciensRecordsTour: { [string]: RecordsTour }, -- records des tours précédentes, rangés sous leur version ("1"...)
+	-- Meilleur temps (s) par identifiant de monde, pour les mondes après la tour. Le tuto garde `meilleurTemps`, la tour
+	-- `meilleurTempsAscension` (voir recordMonde).
+	recordsMondes: { [string]: number },
 }
 
 export type RecordsTour = { meilleureHauteur: number, meilleurTempsAscension: number }
 
+-- Ce que le serveur sait d'un joueur au bout de l'attente qui suit l'arrivée d'un monde (voir `transitionDoitPlacer`).
+export type EtatTransition = {
+	enLigne: boolean, -- le joueur est toujours sur le serveur
+	personnageIdentique: boolean, -- c'est encore le personnage qui a franchi l'arrivée
+	vivant: boolean, -- son humanoïde existe et a de la vie
+	racinePresente: boolean, -- sa HumanoidRootPart existe (sinon le placement attendrait jusqu'à 5 s)
+}
+
 -- Version du schéma des données sauvegardées. La changer = ajouter la migration de l'ancienne version dans MIGRATIONS.
-local VERSION_DONNEES = 2
+local VERSION_DONNEES = 3
+
+-- Le tuto est-il fini d'après des données brutes ? Le champ `tutoFini` à true, ou (sauvegarde d'avant le champ) une
+-- étape à l'arrivée du tuto. NaN n'est jamais à l'arrivée ; une valeur abîmée ne vaut rien.
+local function tutoTermine(brutes: { [any]: any }, nbEtapesTuto: number): boolean
+	local etape = brutes.etape
+	return brutes.tutoFini == true or (typeof(etape) == "number" and etape >= nbEtapesTuto)
+end
 
 -- MIGRATIONS[n] fait passer des données brutes (une copie) de la version n à la version n + 1, en place. Elles
 -- s'appliquent dans l'ordre depuis la version lue ; `migrer` remet ensuite tout dans la forme actuelle.
-local MIGRATIONS: { [number]: (brutes: { [any]: any }) -> () } = {
+local MIGRATIONS: { [number]: (brutes: { [any]: any }, nbEtapesTuto: number) -> () } = {
 	-- 1 -> 2 : apparition de la version de tour. Les records de tour d'une sauvegarde v1 sont ceux de la tour 1.
 	[1] = function(brutes)
 		brutes.versionTour = 1
 		brutes.anciensRecordsTour = {}
+	end,
+	-- 2 -> 3 : les mondes à la suite (spec 2026-12-14-agrandissement-vague1). Tuto fini : pied de la tour (monde 2,
+	-- checkpoint 0), même pour celui qui rejouait le tuto après « Recommencer » ; sinon le tuto, à son étape. Aucun champ
+	-- n'est retiré (`tutoFini` reste).
+	[2] = function(brutes, nbEtapesTuto)
+		if tutoTermine(brutes, nbEtapesTuto) then
+			brutes.monde = TOUR
+			brutes.etape = 0
+		else
+			brutes.monde = TUTO
+		end
+		brutes.recordsMondes = {}
 	end,
 }
 
@@ -53,7 +90,8 @@ local Regles = {}
 
 Regles.VERSION_DONNEES = VERSION_DONNEES
 
--- Attribut posé sur le Player par src/serveur/Ascension.luau : vrai pendant une tentative d'ascension (lu par Parcours).
+-- Attribut posé sur le Player par src/serveur/Ascension.luau : vrai tant que le joueur est placé dans la tour (lu par
+-- l'interface, src/client/Interface/Transition.luau).
 Regles.ATTRIBUT_EN_ASCENSION = "EnAscension"
 
 --- Un checkpoint touché ne compte que s'il est le suivant, et qu'il existe.
@@ -61,28 +99,101 @@ function Regles.peutValider(etapeActuelle: number, etapeTouchee: number, nbEtape
 	return etapeTouchee == etapeActuelle + 1 and etapeTouchee <= nbEtapes
 end
 
---- L'ascension est-elle ouverte à ce joueur ? Exactement `tutoFini`. C'est LA règle, appelée par les deux services
---- qui se partagent la réapparition (src/serveur/Ascension.luau et la dérogation de Parcours.placer) : une seule
---- définition, donc jamais deux conditions qui divergent.
-function Regles.ascensionOuverte(donnees: Donnees): boolean
-	return donnees.tutoFini
+--- Le monde du joueur (partage/Mondes). `migrer` garantit un identifiant connu ; une valeur abîmée donne le premier.
+function Regles.monde(donnees: Donnees): Mondes.Monde
+	return Mondes.obtenir(donnees.monde) or Mondes.premier()
 end
 
---- La réapparition de ce joueur revient-elle au service d'ascension (pas à Parcours) ? Il faut qu'il soit dans une
---- tentative (`enAscension`, l'attribut du joueur) et que l'ascension lui soit ouverte (`ascensionOuverte`).
---- Même fonction pour tous : Parcours ne recopie pas la condition d'ouverture.
-function Regles.placeParAscension(enAscension: boolean, donnees: Donnees): boolean
-	return enAscension and Regles.ascensionOuverte(donnees)
+--- Le joueur est à l'arrivée de son monde et un monde suit : il y passe, au checkpoint 0. Rend le monde où il entre, ou
+--- nil (pas à l'arrivée, ou dernier monde : il reste à l'arrivée). Un monde franchi est acquis, rien ne l'y ramène.
+--- Appelée au placement qui suit la transition, à la réapparition, à « Recommencer » et à chaque chargement (`migrer`) :
+--- une sauvegarde faite pendant la transition ne perd donc jamais le passage.
+function Regles.avancerSiArrivee(donnees: Donnees): Mondes.Monde?
+	local suivant = if Mondes.estArrivee(donnees.monde, donnees.etape) then Mondes.suivant(donnees.monde) else nil
+	if suivant then
+		donnees.monde = suivant.id
+		donnees.etape = 0
+		donnees.tutoFini = true -- tout monde franchi est après le tuto
+	end
+	return suivant
 end
 
---- « Recommencer » : l'étape repart à 0, rien d'autre ne bouge (aura, tutoFini, records, capacités).
+--- « Recommencer » : retour au checkpoint 0 du monde en cours, rien d'autre ne bouge (aura, tutoFini, records,
+--- capacités). À l'arrivée d'un monde (pendant la transition), ce monde est franchi : c'est le suivant qui recommence.
 function Regles.recommencer(donnees: Donnees)
+	Regles.avancerSiArrivee(donnees)
 	donnees.etape = 0
+end
+
+--- Au bout de l'attente qui suit l'arrivée d'un monde, le serveur place-t-il le joueur au départ du suivant ? Oui
+--- seulement si tout est resté tel qu'à l'arrivée. Mort ou réapparu entre-temps, c'est sa réapparition qui le fait
+--- passer (`avancerSiArrivee` au placement) : aucun placement fantôme, aucun double placement.
+function Regles.transitionDoitPlacer(etat: EtatTransition): boolean
+	return etat.enLigne and etat.personnageIdentique and etat.vivant and etat.racinePresente
+end
+
+--- « Passer l'étape » (achat Robux) est-il possible ? Dans un monde de type parcours (tuto, Ciel, Usine...), tant que
+--- l'arrivée n'est pas atteinte : le joueur passe à l'étape suivante de son monde. Jamais dans la tour : on y monte
+--- par ses propres moyens (étages, hauteur et surveillance comptent sur une montée réelle).
+function Regles.peutPasserEtape(donnees: Donnees): boolean
+	local monde = Regles.monde(donnees)
+	return monde.type == "parcours" and donnees.etape < monde.nbEtapes
+end
+
+--- Meilleur temps du joueur dans ce monde (0 = aucun).
+function Regles.recordMonde(donnees: Donnees, idMonde: string): number
+	if idMonde == TUTO then
+		return donnees.meilleurTemps
+	elseif idMonde == TOUR then
+		return donnees.meilleurTempsAscension
+	end
+	return donnees.recordsMondes[idMonde] or 0
+end
+
+--- Enregistre le nouveau record du joueur dans ce monde (l'appelant a vérifié que c'en est un).
+function Regles.noterRecord(donnees: Donnees, idMonde: string, temps: number)
+	if idMonde == TUTO then
+		donnees.meilleurTemps = temps
+	elseif idMonde == TOUR then
+		donnees.meilleurTempsAscension = temps
+	else
+		donnees.recordsMondes[idMonde] = temps
+	end
+end
+
+--- Nom du classement (OrderedDataStore) d'un monde après la tour, versionné comme ceux de la tour.
+function Regles.nomClassementMonde(idMonde: string): string
+	return `TempsMonde_{idMonde}_v1`
+end
+
+--- Temps en dessous duquel un monde est impossible à la main : il n'entre pas au classement.
+function Regles.tempsMinClassable(
+	idMonde: string,
+	reglages: {
+		TEMPS_MIN_CLASSABLE: number,
+		ASCENSION_TEMPS_MIN_CLASSABLE: number,
+		MONDE_TEMPS_MIN_CLASSABLE: number,
+	}
+): number
+	if idMonde == TUTO then
+		return reglages.TEMPS_MIN_CLASSABLE
+	elseif idMonde == TOUR then
+		return reglages.ASCENSION_TEMPS_MIN_CLASSABLE
+	end
+	return reglages.MONDE_TEMPS_MIN_CLASSABLE
 end
 
 --- Course qui démarre au départ, chrono lancé.
 function Regles.nouvelleCourse(maintenant: number): Course
 	return { debut = maintenant, passages = 0, reprise = false, serie = 0, chutes = 0, vol = false }
+end
+
+--- Course du monde où le joueur vient d'entrer : chrono lancé maintenant. Un vol de la course précédente suit le joueur
+--- (non classable, aura figée) jusqu'à « Recommencer », comme avant les mondes.
+function Regles.courseSuivante(ancienne: Course?, maintenant: number): Course
+	local course = Regles.nouvelleCourse(maintenant)
+	course.vol = ancienne ~= nil and ancienne.vol
+	return course
 end
 
 --- Course reprise à un checkpoint sauvegardé : le chrono tourne mais le temps ne sera pas classé.
@@ -122,6 +233,7 @@ end
 function Regles.donneesNeuves(): Donnees
 	return {
 		version = VERSION_DONNEES,
+		monde = TUTO,
 		etape = 0,
 		tutoFini = false,
 		meilleurTemps = 0,
@@ -132,6 +244,7 @@ function Regles.donneesNeuves(): Donnees
 		meilleurTempsAscension = 0,
 		versionTour = 1,
 		anciensRecordsTour = {},
+		recordsMondes = {},
 	}
 end
 
@@ -160,6 +273,8 @@ end
 --- Lit `version` (absente ou abîmée : 1), applique les MIGRATIONS de cette version à l'actuelle sur une copie, puis
 --- valide chaque champ. Ne JAMAIS l'appeler sur une sauvegarde plus récente que le code (`estPlusRecente`) : elle
 --- garderait les seuls champs connus et réécrirait la version à la baisse, donc perdrait des données une fois sauvegardée.
+--- `nbEtapes` : l'arrivée du tuto (Reglages.NB_ETAPES), pour les sauvegardes d'avant `tutoFini` ; l'étape des autres
+--- mondes est bornée par leur propre nombre de checkpoints (partage/Mondes).
 function Regles.migrer(entree: any, nbEtapes: number): Donnees
 	local d = Regles.donneesNeuves()
 	if typeof(entree) ~= "table" then
@@ -167,15 +282,27 @@ function Regles.migrer(entree: any, nbEtapes: number): Donnees
 	end
 	local brutes = table.clone(entree)
 	for v = math.floor(lireVersion(brutes)), VERSION_DONNEES - 1 do
-		MIGRATIONS[v](brutes)
+		MIGRATIONS[v](brutes, nbEtapes)
 	end
+	-- Monde abîmé ou inconnu (une v3 ne l'écrit jamais) : redéduit comme la migration 2 -> 3, plutôt que de renvoyer le
+	-- joueur au tout début.
+	local monde = Mondes.obtenir(brutes.monde)
+	if monde == nil then
+		monde = if tutoTermine(brutes, nbEtapes) then Mondes.obtenir(TOUR) else Mondes.premier()
+		if (monde :: Mondes.Monde).id ~= TUTO then
+			brutes.etape = 0
+		end
+	end
+	local leMonde = monde :: Mondes.Monde
+	d.monde = leMonde.id
 	local etape = brutes.etape
 	if typeof(etape) == "number" and etape == etape then -- etape == etape écarte NaN
-		d.etape = math.clamp(math.floor(etape), 0, nbEtapes)
+		d.etape = math.clamp(math.floor(etape), 0, leMonde.nbEtapes)
 	end
 	-- Tuto fini : un joueur d'avant le champ l'a fini s'il est à l'arrivée ; un champ déjà sauvegardé à true reste
-	-- vrai même quand l'étape est repartie à 0 (« Recommencer »). Jamais d'autre valeur que true ou false.
-	d.tutoFini = brutes.tutoFini == true or d.etape >= nbEtapes
+	-- vrai même quand l'étape est repartie à 0 (« Recommencer ») ; tout monde après le tuto l'implique. Jamais d'autre
+	-- valeur que true ou false.
+	d.tutoFini = brutes.tutoFini == true or leMonde.id ~= TUTO or d.etape >= leMonde.nbEtapes
 	if typeof(brutes.meilleurTemps) == "number" and brutes.meilleurTemps > 0 then
 		d.meilleurTemps = brutes.meilleurTemps
 	end
@@ -219,6 +346,17 @@ function Regles.migrer(entree: any, nbEtapes: number): Donnees
 			end
 		end
 	end
+	-- Records des mondes : un identifiant (même d'un monde que ce code ne connaît pas) et un temps valide.
+	if typeof(brutes.recordsMondes) == "table" then
+		for id, temps in brutes.recordsMondes do
+			local valide = tempsValide(temps)
+			if typeof(id) == "string" and valide > 0 then
+				d.recordsMondes[id] = valide
+			end
+		end
+	end
+	-- Sauvegardé à l'arrivée d'un monde (pendant la transition) : le passage au suivant est acquis.
+	Regles.avancerSiArrivee(d)
 	return d
 end
 
