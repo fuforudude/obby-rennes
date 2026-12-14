@@ -62,7 +62,7 @@ Courbe de difficulté en dents de scie : chaque monde commence facile et finit d
 | Aura dans la tour | Un paiement par étage et par montée / repayer à chaque retour | Un paiement par montée ; Ciel et Usine comme le tuto | Pas d'aura gagnée en tombant exprès. |
 | Vitesse maximale du vent | 15 / 30 | 15 | Aucun rappel injuste de l'anti-triche, quelle que soit la zone. |
 | Streaming (chargement des environs seulement) | Activer / laisser désactivé | Activer, réglé dans le dépôt | La place l'avait désactivé ; la carte va encore grandir et doit tenir sur mobile. |
-| Marteau du checkpoint 12 de l'Usine | Agrandir la plateforme ou décaler le marteau / laisser | Corriger | Un checkpoint doit rester sûr. |
+| Marteaux de l'Usine | Laisser / passerelles élargies (sans chute) / adoucir le dernier | Laisser tel quel | Correction de la QA : le marteau frappe la passerelle avant l'arrivée, pas le checkpoint ; aucun checkpoint n'est menacé (déjà contrôlé) et il reste au moins 1,3 s de passage. Le coup ne tue pas, la chute oui : obstacle dangereux assumé. |
 | Équilibrage (durées estimées Ciel 8-11 min, Usine 10-14 min) | Essayer d'abord / adoucir le Ciel / raccourcir l'Usine | L'utilisateur essaie d'abord sur la place de test | Juger en jouant plutôt que sur une estimation. |
 | Mondes de la vague 1 | Ciel + Usine / Ciel + Glace / proposition de World | Ciel + Usine | Lignes aériennes et hélices, les deux demandes de départ. |
 
