@@ -66,7 +66,7 @@ function pannes.marches(): string
 	for _, d in modele:GetDescendants() do
 		if
 			d:IsA("BasePart")
-			and (d:HasTag("PiedAscension") or d:HasTag("SommetAscension") or d.Name:match("^Pas%d+_%d+$"))
+			and (d:HasTag("PiedAscension") or d.Name == "SommetAscension" or d.Name:match("^Pas%d+_%d+$"))
 		then
 			table.insert(suite, d)
 		end

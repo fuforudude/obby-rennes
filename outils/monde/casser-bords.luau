@@ -11,8 +11,8 @@
 --   maillage    -> un garde-corps solide est déformé par un SpecialMesh
 --   mobile      -> le liseré du pied déborde, mais une pièce qui s'efface (Fragile) passe dessous : elle ne soutient rien
 --   toit        -> un éclat de la verrière (toit sans requête, hors du chemin) déborde au-dessus du vide
---   exception   -> plus aucun faisceau d'étage : l'exception qui les nomme ne sert plus (carte écrite avec les deux
---                  autres : ce contrôle-là veut toutes les cartes)
+--   exception   -> plus aucun faisceau d'étage : l'exception qui les nomme ne sert plus (carte écrite avec toutes les
+--                  autres du registre : ce contrôle-là veut toutes les cartes)
 -- Par verifier-sauts.luau :
 --   mur         -> un mur solide sans requête en travers du tuto, à x = 463,5
 --   balcon      -> le balcon 8 de la spirale retiré (ou celui du rang en 3e argument ; après le 9, le dash
@@ -205,9 +205,10 @@ assert(piece, `{source} : aucune pièce {p.dossier}/{p.piece}, la panne « {pann
 p.casser(piece)
 local modeles = { modele }
 if p.tout then
-	for _, nom in { "Ascension", "Evenements", "Parcours" } do
+	-- Toutes les cartes du registre : verifier-bords ne juge les exceptions inutiles que s'il les a toutes.
+	for nom, entree in require("@lune/serde").decode("json", fs.readFile("outils/monde/monde.json")) :: any do
 		if nom ~= p.carte then
-			table.insert(modeles, roblox.deserializeModel(fs.readFile(`monde/{nom}.rbxm`))[1])
+			table.insert(modeles, roblox.deserializeModel(fs.readFile(entree.sortie))[1])
 		end
 	end
 end

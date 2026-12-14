@@ -18,6 +18,20 @@
     "sortie": "monde/Ascension.rbxm",
     "auteur": "claude",
     "controle": "outils/monde/verifier-ascension.luau",
-    "note": "L'ascension chaotique qui flotte au-dessus de Sup de Vinci : accès depuis la salle de partiel par la verrière du toit (4 sauts), pied avec ses deux tableaux de classement, 258 studs de montée en spirale en difficulté maximale, aucun palier ni checkpoint, 30 obstacles des six familles de plus en plus denses, 17 étages, sommet. Contrôle : outils/monde/verifier-ascension.luau (chemin impossible sans chacune des trois capacités, fenêtre de passage >= 1,2 s par obstacle)."
+    "note": "L'ascension chaotique qui flotte au-dessus de Sup de Vinci : accès depuis la salle de partiel par la verrière du toit (4 sauts), pied avec ses deux tableaux de classement, 258 studs de montée en spirale en difficulté maximale, aucun palier, 7 checkpoints du monde « tour » (pied, début des tranches 2 à 6 sur leur première dalle sans obstacle, sommet), 30 obstacles des six familles de plus en plus denses, 17 étages, sommet. Contrôle : outils/monde/verifier-ascension.luau (chemin impossible sans chacune des trois capacités, fenêtre de passage >= 1,2 s par obstacle)."
+  },
+  "Ciel": {
+    "generateur": "outils/monde/Ciel.luau",
+    "sortie": "monde/Ciel.rbxm",
+    "auteur": "claude",
+    "controle": "outils/monde/verifier-mondes.luau",
+    "note": "Monde 3 « Ciel » (Monde = ciel, checkpoints 0..12) : spirale montante autour d'une île flottante, en x 3000 ; lignes droites, plateformes mobiles, vents, blocs qui disparaissent, effondrables. Contrôle : outils/monde/verifier-mondes.luau."
+  },
+  "Usine": {
+    "generateur": "outils/monde/Usine.luau",
+    "sortie": "monde/Usine.rbxm",
+    "auteur": "claude",
+    "controle": "outils/monde/verifier-mondes.luau",
+    "note": "Monde 4 « Usine » (Monde = usine, checkpoints 0..12) : 12 rangées dans une halle d'usine, en x 6000 ; hélices, tapis roulants (dans le sens et à contre-sens), marteaux, lasers, effondrables, chariots. Contrôle : outils/monde/verifier-mondes.luau."
   }
 }
