@@ -55,6 +55,7 @@ Courbe de difficulté en dents de scie : chaque monde commence facile et finit d
 | Tour, monde 2 | Checkpoints ajoutés / inchangée obligatoire / facultative | Checkpoints ajoutés | Évite le mur qui bloquerait l'accès aux mondes suivants. Records actuels archivés, nouveau classement de tour. |
 | « Recommencer » | Début du monde / début du jeu / au choix | Début du monde | Lourd de tout refaire avec 1 à 2 h de jeu. |
 | Chronos et classements | Record par monde / temps total / les deux | Record par monde | On bat un record sans tout refaire. |
+| Transport sur hélice et plateforme mobile | Moteur Roblox (vitesse donnée à la pièce animée par le client) avec repli script / script dès le départ / physique serveur | Moteur Roblox, repli script si on glisse sur l'hélice | Le plus fluide, peu de code ; le repli est prévu. |
 | Mondes de la vague 1 | Ciel + Usine / Ciel + Glace / proposition de World | Ciel + Usine | Lignes aériennes et hélices, les deux demandes de départ. |
 
 ## Données sauvegardées (changement irréversible)
