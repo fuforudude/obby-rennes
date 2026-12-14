@@ -1156,4 +1156,85 @@ return function()
 			expect(Reglages.TRANSITION_ASCENSION > 0 and Reglages.TRANSITION_ASCENSION <= 5).to.equal(true)
 		end)
 	end)
+
+	describe("téléportation d'un testeur (critère 19)", function()
+		local function joueurAvance(monde: string, etape: number, tutoFini: boolean)
+			local d = Regles.donneesNeuves()
+			d.monde = monde
+			d.etape = etape
+			d.tutoFini = tutoFini
+			d.aura = 12345
+			d.meilleurTemps = 250
+			d.meilleureHauteur = 190
+			d.meilleurTempsAscension = 95
+			d.recordsMondes = { ciel = 400 }
+			d.capacites = { course = true, doubleSaut = true }
+			return d
+		end
+
+		it("le monde choisi devient le monde en cours, à l'étape 0", function()
+			local d = joueurAvance("tuto", 9, false)
+			expect(Regles.teleportTesteur(d, "ciel")).to.equal(true)
+			expect(d.monde).to.equal("ciel")
+			expect(d.etape).to.equal(0)
+		end)
+
+		it("fonctionne vers chaque monde, depuis n'importe quel monde et n'importe quelle étape", function()
+			for _, depuis in { { "tuto", 15 }, { "tour", 6 }, { "ciel", 12 }, { "usine", 3 } } do
+				for _, vers in { "tuto", "tour", "ciel", "usine" } do
+					local d = joueurAvance(depuis[1], depuis[2], true)
+					expect(Regles.teleportTesteur(d, vers)).to.equal(true)
+					expect(d.monde).to.equal(vers)
+					expect(d.etape).to.equal(0)
+				end
+			end
+		end)
+
+		it("rien d'autre ne bouge : aura, records, capacités, et tutoFini n'est jamais retiré", function()
+			local d = joueurAvance("usine", 5, true)
+			Regles.teleportTesteur(d, "tuto")
+			expect(d.tutoFini).to.equal(true)
+			expect(d.aura).to.equal(12345)
+			expect(d.meilleurTemps).to.equal(250)
+			expect(d.meilleureHauteur).to.equal(190)
+			expect(d.meilleurTempsAscension).to.equal(95)
+			expect(d.recordsMondes.ciel).to.equal(400)
+			expect(d.capacites.doubleSaut).to.equal(true)
+		end)
+
+		it("tutoFini à false reste à false (la téléportation n'invente pas un tuto fini)", function()
+			local d = joueurAvance("tuto", 4, false)
+			Regles.teleportTesteur(d, "ciel")
+			expect(d.tutoFini).to.equal(false)
+		end)
+
+		it("à l'arrivée d'un monde, le joueur va au départ du monde choisi, pas au suivant", function()
+			local d = joueurAvance("tuto", 15, false)
+			Regles.teleportTesteur(d, "tuto")
+			expect(d.monde).to.equal("tuto")
+			expect(d.etape).to.equal(0)
+		end)
+
+		it("monde inconnu ou pas une chaîne : refusé, données intactes", function()
+			for _, mauvais in { "inexistant", "", 7, true, {} } do
+				local d = joueurAvance("ciel", 7, true)
+				expect(Regles.teleportTesteur(d, mauvais)).to.equal(false)
+				expect(d.monde).to.equal("ciel")
+				expect(d.etape).to.equal(7)
+			end
+		end)
+
+		it(
+			"la course de la téléportation est neuve, chrono lancé, et marquée comme un vol (non classable)",
+			function()
+				local course = Regles.courseTeleportTesteur(500)
+				expect(course.debut).to.equal(500)
+				expect(course.passages).to.equal(0)
+				expect(course.serie).to.equal(0)
+				expect(course.vol).to.equal(true)
+				expect(Regles.estClassable(course, 9999, 0)).to.equal(false)
+				expect(Regles.auraCompte(course)).to.equal(false)
+			end
+		)
+	end)
 end

@@ -126,6 +126,20 @@ function Regles.recommencer(donnees: Donnees)
 	donnees.etape = 0
 end
 
+--- Téléportation d'un testeur (serveur/Vol, remote DemanderTeleportTesteur) : le monde choisi devient le monde en cours,
+--- au checkpoint 0. L'appelant a déjà jugé que le joueur est testeur ; rend false, données intactes, si `idMonde` n'est
+--- pas un monde connu. Rien d'autre ne bouge (aura, records, capacités) et `tutoFini` n'est jamais retiré. Pas de passage
+--- au monde suivant, même depuis une arrivée : le joueur va où il a demandé.
+function Regles.teleportTesteur(donnees: Donnees, idMonde: any): boolean
+	local monde = Mondes.obtenir(idMonde)
+	if not monde then
+		return false
+	end
+	donnees.monde = monde.id
+	donnees.etape = 0
+	return true
+end
+
 --- Au bout de l'attente qui suit l'arrivée d'un monde, le serveur place-t-il le joueur au départ du suivant ? Oui
 --- seulement si tout est resté tel qu'à l'arrivée. Mort ou réapparu entre-temps, c'est sa réapparition qui le fait
 --- passer (`avancerSiArrivee` au placement) : aucun placement fantôme, aucun double placement.
@@ -214,6 +228,14 @@ end
 function Regles.courseSuivante(ancienne: Course?, maintenant: number): Course
 	local course = Regles.nouvelleCourse(maintenant)
 	course.vol = ancienne ~= nil and ancienne.vol
+	return course
+end
+
+--- Course d'un testeur téléporté au départ d'un monde : chrono lancé, mais marquée comme un vol (non classable, aura
+--- figée) jusqu'à « Recommencer », qui la remplace par une course neuve.
+function Regles.courseTeleportTesteur(maintenant: number): Course
+	local course = Regles.nouvelleCourse(maintenant)
+	course.vol = true
 	return course
 end
 

@@ -41,6 +41,14 @@
 --   DemanderVol()                     « je veux basculer mon vol » (touche F). Aucun argument. Le serveur vérifie l'identifiant
 --                                     contre Reglages.TESTEURS, le personnage vivant et une cadence minimale (VOL_DELAI_MIN),
 --                                     puis répond par EtatVol. Hors liste : ignoré, sans réponse (serveur/Vol).
+--   DemanderTeleportTesteur(idMonde: string)  « téléporte-moi au départ de ce monde » (panneau Testeur, un bouton par monde
+--                                     de partage/Mondes). Le serveur vérifie l'identifiant du joueur contre Reglages.TESTEURS
+--                                     (jamais une valeur du client), `idMonde` (chaîne d'un monde connu), le personnage vivant
+--                                     et une cadence minimale (VOL_DELAI_MIN) ; hors liste ou refus : ignoré, sans réponse.
+--                                     Effet : le monde devient le monde en cours, étape 0, sauvegardé ; course marquée comme
+--                                     un vol (« non classé » jusqu'à « Recommencer ») ; placement au checkpoint 0. Le résultat
+--                                     se lit dans les attributs du joueur Monde / EtapeMonde / DebutMonde (serveur/Vol,
+--                                     serveur/Parcours.teleporterTesteur).
 -- (« Passer l'étape » passe par MarketplaceService : le client affiche l'achat, le serveur le traite.)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -97,6 +105,7 @@ local NOMS = {
 	"DemanderVol",
 	"EtatVol",
 	"FinMonde",
+	"DemanderTeleportTesteur",
 }
 local NOM_DOSSIER = "Remotes"
 

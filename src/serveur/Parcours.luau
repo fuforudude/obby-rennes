@@ -53,6 +53,7 @@ local checkpoints: { [string]: { [number]: BasePart } } = {} -- par identifiant 
 local absentsSignales: { [string]: boolean } = {} -- checkpoint introuvable au placement : un avertissement chacun
 local courses: { [Player]: Regles.Course } = {}
 local derniereDemande: { [Player]: number } = {}
+local teleportations: { [Player]: boolean } = {} -- téléportation de testeur en cours (le placement attend le streaming)
 -- Transition en attente (arrivée d'un monde -> départ du suivant) : le jeton de l'attente, rendu nil quand elle est
 -- annulée ou terminée. Un par joueur : une deuxième arrivée pendant l'attente ne programme pas un deuxième placement.
 local transitions: { [Player]: {} } = {}
@@ -388,6 +389,36 @@ function Parcours.courseMarquee(joueur: Player): boolean
 	return course ~= nil and (course.vol or course.suspect)
 end
 
+--- Téléporte un testeur au checkpoint 0 du monde `idMonde` (serveur/Vol l'a jugé testeur, vivant, dans la cadence : ici
+--- on ne revérifie que le monde et l'état du serveur). Le monde devient le monde en cours, étape 0, sauvegardé avec les
+--- autres données ; la course est neuve et marquée comme un vol (non classable jusqu'à « Recommencer »). Une transition
+--- d'arrivée en attente est annulée : la téléportation l'emporte, un seul placement. Pas de FinMonde. Rend false, sans
+--- rien changer, si le monde est inconnu, les données ou le personnage manquent, ou qu'une téléportation est déjà en cours.
+function Parcours.teleporterTesteur(joueur: Player, idMonde: string): boolean
+	local donnees = Donnees.obtenir(joueur)
+	if not donnees or not courses[joueur] or not joueur.Character or teleportations[joueur] then
+		return false
+	end
+	if not Regles.teleportTesteur(donnees, idMonde) then
+		return false
+	end
+	teleportations[joueur] = true
+	-- D'abord les services lâchent le joueur (Ascension ferme sa tentative : jamais classée, une neuve s'ouvre au
+	-- placement si le monde est la tour), comme pour « Recommencer ».
+	prevenir(avantRecommencer, "abandon avant la téléportation d'un testeur", joueur)
+	transitions[joueur] = nil
+	local course = Regles.courseTeleportTesteur(maintenant())
+	courses[joueur] = course
+	Mesures.checkpoint(joueur, donnees.monde, 0, course.vol)
+	local ok, erreur = pcallAvecErreur(placer, joueur, false)
+	teleportations[joueur] = nil -- jamais bloqué par une erreur du placement
+	if not ok then
+		warn(`[Parcours] placement de la téléportation de {joueur.Name} en échec : {erreur}`)
+	end
+	envoyerEtat(joueur) -- aussi quand le placement n'a pas eu lieu (mort pendant l'attente) : sa réapparition le placera
+	return true
+end
+
 --- Replace le joueur sur son dernier checkpoint du monde en cours, sans le faire passer au monde suivant. Sert à
 --- src/serveur/Ascension.luau quand le joueur tombe sous le pied de la tour.
 function Parcours.placerAuCheckpoint(joueur: Player)
@@ -511,6 +542,7 @@ function Parcours.demarrer()
 		courses[joueur] = nil
 		derniereDemande[joueur] = nil
 		transitions[joueur] = nil
+		teleportations[joueur] = nil
 	end)
 
 	-- Aucun argument attendu : ce qu'un client modifié enverrait en plus est ignoré ; la cadence est vérifiée.

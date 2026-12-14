@@ -15,6 +15,9 @@
 -- À l'arrêt (demande, mort, réapparition, départ), Capacites.sortirVol réamorce la surveillance sur la position de sortie :
 -- elle reprend immédiatement.
 --
+-- Ce service juge aussi la téléportation des testeurs (remote DemanderTeleportTesteur, panneau « Testeur ») : même liste,
+-- même cadence, règle pure partage/Vol.deciderTeleport, effet par Parcours.teleporterTesteur (course marquée comme un vol).
+--
 -- Le déplacement lui-même est fait par le client (client/Vol.luau), comme pour le dash : il est propriétaire de la physique
 -- de son personnage. Le serveur ne le simule pas ; il ne fait que lever la surveillance, et seulement pour un testeur.
 local Players = game:GetService("Players")
@@ -29,9 +32,11 @@ local RegleVol = require(ReplicatedStorage.Partage.Vol)
 
 local demanderVol: RemoteEvent
 local etatVol: RemoteEvent
+local demanderTeleportTesteur: RemoteEvent
 
 local enVol: { [Player]: boolean } = {}
 local dernieres: { [any]: number } = {} -- heure de la dernière bascule acceptée, par joueur
+local dernieresTeleportations: { [any]: number } = {} -- idem pour la téléportation (cadence à part du vol)
 local liaisons: { [Player]: { RBXScriptConnection } } = {}
 local demarre = false
 
@@ -88,6 +93,38 @@ local function surDemande(joueur: Player)
 	end
 end
 
+--- Demande de téléportation d'un testeur (panneau Testeur). Le client n'envoie qu'un identifiant de monde, vérifié par
+--- partage/Vol.deciderTeleport ; l'identifiant du joueur est son UserId, jamais une valeur du client. Tout refus est
+--- silencieux (hors liste, trop tôt, mort) ; seul un monde inconnu demandé par un testeur est noté dans la console.
+local function surDemandeTeleport(joueur: Player, idMonde: any)
+	local monde, raison = RegleVol.deciderTeleport(
+		Reglages.TESTEURS,
+		dernieresTeleportations,
+		joueur,
+		joueur.UserId,
+		os.clock(),
+		Reglages.VOL_DELAI_MIN,
+		idMonde,
+		function()
+			local personnage = joueur.Character
+			local humanoide = personnage and personnage:FindFirstChildOfClass("Humanoid")
+			return {
+				vivant = humanoide ~= nil and humanoide.Health > 0,
+				pret = Donnees.obtenir(joueur) ~= nil,
+			}
+		end
+	)
+	if not monde then
+		if raison == "monde_inconnu" then
+			warn(`[Vol] {joueur.Name} a demandé un monde inconnu pour la téléportation`)
+		end
+		return
+	end
+	if not Parcours.teleporterTesteur(joueur, monde.id) then
+		warn(`[Vol] téléportation de {joueur.Name} vers {monde.id} refusée par le parcours`)
+	end
+end
+
 local function suivre(joueur: Player)
 	if liaisons[joueur] then
 		return
@@ -133,6 +170,7 @@ function Vol.demarrer()
 	demarre = true
 	demanderVol = Remotes.obtenir("DemanderVol")
 	etatVol = Remotes.obtenir("EtatVol")
+	demanderTeleportTesteur = Remotes.obtenir("DemanderTeleportTesteur")
 	if not RegleVol.listeValide(Reglages.TESTEURS) then
 		warn("[Vol] Reglages.TESTEURS mal formée (attendu { [identifiant] = true }) : personne ne volera")
 	end
@@ -150,8 +188,10 @@ function Vol.demarrer()
 			liaisons[joueur] = nil
 		end
 		dernieres[joueur] = nil
+		dernieresTeleportations[joueur] = nil
 	end)
 	demanderVol.OnServerEvent:Connect(surDemande)
+	demanderTeleportTesteur.OnServerEvent:Connect(surDemandeTeleport)
 end
 
 return Vol
