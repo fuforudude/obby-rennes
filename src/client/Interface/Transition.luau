@@ -1,21 +1,22 @@
 --!strict
--- L'écran de transition entre la fin du tuto et l'ascension : fondu au noir (0,5 s), le grand titre « L'Ascension » au
--- centre avec une seule ligne dessous (le temps du tuto, et « Nouveau record » s'il y a lieu), puis éclaircissement.
--- Il est calé sur `Reglages.TRANSITION_ASCENSION` : le serveur replace le joueur au pied de la tour à ce moment-là, et
--- l'écran est alors noir (le message d'arrivée met un peu de temps à nous parvenir : `MARGE` garde le noir un instant de
--- plus). Si le joueur meurt pendant le fondu, le serveur ne le place qu'après sa réapparition (au checkpoint 15) :
--- l'écran reste noir jusqu'à ce que l'attribut `EnAscension` du joueur passe à vrai (il est alors au pied), au plus
--- `ATTENTE_MAX` secondes après le début pour ne jamais rester bloqué. Aucun bouton, aucun focus, rien à fermer. L'écran vit dans son propre ScreenGui, sans marges d'écran, au-dessus
--- du reste (HUD compris) : rien d'autre n'est lisible pendant ce temps. Les autres éléments de l'interface qui doivent
--- s'effacer ou attendre (annonce d'une capacité, sommet) suivent `Transition.suivre`.
+-- L'écran de transition entre deux mondes : fondu au noir (0,5 s), le grand titre au centre (le nom du monde suivant)
+-- avec une seule ligne dessous (le monde qui vient d'être fini, son temps, « Nouveau record » ou « non classé »), puis
+-- éclaircissement. Il est lancé par FinMonde.luau à la réception du remote `FinMonde` ; le serveur replace le joueur au
+-- départ du monde suivant `Reglages.TRANSITION_MONDE` s après l'envoi. Le fondu démarre assez tôt pour que l'écran soit
+-- noir à ce moment-là (le message de placement met un peu de temps à nous parvenir : `MARGE` garde le noir un instant
+-- de plus). Le noir dure tant que le joueur n'est pas arrivé dans le monde suivant (l'attribut `Monde` du joueur vaut
+-- son identifiant) : s'il meurt pendant le fondu, le serveur ne le place qu'après sa réapparition. Au plus
+-- `ATTENTE_APRES` secondes après le moment prévu, on éclaircit quand même, pour ne jamais rester bloqué. Aucun bouton,
+-- aucun focus, rien à fermer. L'écran vit dans son propre ScreenGui, sans marges d'écran, au-dessus du reste (HUD
+-- compris) : rien d'autre n'est lisible pendant ce temps. Les autres éléments de l'interface qui doivent s'effacer ou
+-- attendre (annonce d'une capacité, bandeaux) suivent `Transition.suivre`.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Regles = require(ReplicatedStorage.Partage.Regles)
+local Mondes = require(ReplicatedStorage.Partage.Mondes)
 local Reglages = require(ReplicatedStorage.Partage.Reglages)
 
 local Composants = require(script.Parent.Composants)
-local Textes = require(script.Parent.Textes)
 
 local COULEURS = Composants.COULEURS
 local creer = Composants.creer
@@ -24,7 +25,7 @@ local jouer = Composants.jouer
 local DUREE_ASSOMBRIR = 0.5
 local DUREE_ECLAIRCIR = 0.5
 local MARGE = 0.3 -- secondes de noir en plus, pour le trajet du message du serveur
-local ATTENTE_MAX = 5 -- secondes depuis le début : au-delà, on éclaircit même si le joueur n'est pas au pied
+local ATTENTE_APRES = 3.2 -- secondes au-delà du placement prévu : on éclaircit même si le joueur n'est pas arrivé
 
 local Transition = {}
 
@@ -83,7 +84,7 @@ function Transition.monter()
 		Name = "Titre",
 		LayoutOrder = 1,
 		Size = UDim2.fromScale(1, 0.5),
-		Text = Textes.transitionTitre,
+		Text = "",
 		TextColor3 = COULEURS.or_,
 		Font = Enum.Font.GothamBlack,
 		TextTransparency = 1,
@@ -126,25 +127,18 @@ local function changer(valeur: boolean)
 	end
 end
 
---- Joue la transition : `temps` est le temps du tuto déjà mis en forme (« 1:23.46 »), `record` s'il bat le record.
-function Transition.jouer(temps: string, record: boolean)
+--- Joue la transition vers le monde `cible` (son identifiant) : `nomTitre` en grand (le nom du monde suivant),
+--- `texteLigne` dessous (le monde fini, son temps). À appeler à la réception de FinMonde : le fondu démarre après le
+--- délai qui rend l'écran noir pile au placement du joueur par le serveur.
+function Transition.jouer(nomTitre: string, texteLigne: string, cible: string)
 	Transition.monter()
-	local gui, noir, texteTitre, barre, texteLigne = ecran, fond, titre, trait, ligne
-	if not (gui and noir and texteTitre and barre and texteLigne) then
+	local gui, noir, texteTitre, barre, ligneTexte = ecran, fond, titre, trait, ligne
+	if not (gui and noir and texteTitre and barre and ligneTexte) then
 		return
 	end
 	jeton += 1
 	local mien = jeton
-	texteLigne.Text = Textes.transitionLigne(temps, record)
-	gui.Enabled = true
-	if not actif then
-		changer(true)
-	end
-
-	jouer(noir, DUREE_ASSOMBRIR, { BackgroundTransparency = 0 })
-	jouer(texteTitre, DUREE_ASSOMBRIR, { TextTransparency = 0 })
-	jouer(barre, DUREE_ASSOMBRIR, { BackgroundTransparency = 0 })
-	jouer(texteLigne, DUREE_ASSOMBRIR, { TextTransparency = 0 })
+	local placement = Reglages.TRANSITION_MONDE -- secondes, depuis maintenant, avant que le serveur place le joueur
 
 	local function eclaircir()
 		if mien ~= jeton then
@@ -153,7 +147,7 @@ function Transition.jouer(temps: string, record: boolean)
 		jouer(noir, DUREE_ECLAIRCIR, { BackgroundTransparency = 1 })
 		jouer(texteTitre, DUREE_ECLAIRCIR, { TextTransparency = 1 })
 		jouer(barre, DUREE_ECLAIRCIR, { BackgroundTransparency = 1 })
-		jouer(texteLigne, DUREE_ECLAIRCIR, { TextTransparency = 1 })
+		jouer(ligneTexte, DUREE_ECLAIRCIR, { TextTransparency = 1 })
 		task.delay(DUREE_ECLAIRCIR, function()
 			if mien ~= jeton then
 				return
@@ -163,17 +157,34 @@ function Transition.jouer(temps: string, record: boolean)
 		end)
 	end
 
-	-- Le joueur est replacé au pied de la tour pendant que l'écran est noir : on éclaircit après ce délai, et une fois
-	-- au pied (attribut `EnAscension`) s'il est mort entre-temps.
-	local joueur = Players.LocalPlayer
-	local function auPied(): boolean
-		return joueur:GetAttribute(Regles.ATTRIBUT_EN_ASCENSION) == true
-	end
-	task.delay(Reglages.TRANSITION_ASCENSION + MARGE, function()
+	local function assombrir()
 		if mien ~= jeton then
 			return
 		end
-		if auPied() then
+		texteTitre.Text = nomTitre
+		ligneTexte.Text = texteLigne
+		gui.Enabled = true
+		if not actif then
+			changer(true)
+		end
+		jouer(noir, DUREE_ASSOMBRIR, { BackgroundTransparency = 0 })
+		jouer(texteTitre, DUREE_ASSOMBRIR, { TextTransparency = 0 })
+		jouer(barre, DUREE_ASSOMBRIR, { BackgroundTransparency = 0 })
+		jouer(ligneTexte, DUREE_ASSOMBRIR, { TextTransparency = 0 })
+	end
+	task.delay(math.max(0, placement - DUREE_ASSOMBRIR - MARGE), assombrir)
+
+	-- Le joueur est replacé dans le monde suivant pendant que l'écran est noir : on éclaircit après ce délai, et une
+	-- fois arrivé (attribut `Monde`) s'il est mort entre-temps.
+	local joueur = Players.LocalPlayer
+	local function arrive(): boolean
+		return joueur:GetAttribute(Mondes.ATTRIBUT_MONDE) == cible
+	end
+	task.delay(placement + MARGE, function()
+		if mien ~= jeton then
+			return
+		end
+		if arrive() then
 			eclaircir()
 			return
 		end
@@ -189,12 +200,12 @@ function Transition.jouer(temps: string, record: boolean)
 			end
 			eclaircir()
 		end
-		ecoute = joueur:GetAttributeChangedSignal(Regles.ATTRIBUT_EN_ASCENSION):Connect(function()
-			if auPied() then
+		ecoute = joueur:GetAttributeChangedSignal(Mondes.ATTRIBUT_MONDE):Connect(function()
+			if arrive() then
 				task.delay(MARGE, terminer) -- le temps que la position du personnage nous parvienne
 			end
 		end)
-		task.delay(ATTENTE_MAX - (Reglages.TRANSITION_ASCENSION + MARGE), terminer)
+		task.delay(ATTENTE_APRES, terminer)
 	end)
 end
 

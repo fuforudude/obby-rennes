@@ -28,6 +28,11 @@ local partage = setmetatable({}, {
 		return "src/partage/" .. nom .. ".luau"
 	end,
 })
+local interface = setmetatable({}, {
+	__index = function(_, nom)
+		return "src/client/Interface/" .. nom .. ".luau"
+	end,
+})
 local faux = {
 	GetService = function(_, nom)
 		if nom == "RunService" then
@@ -41,6 +46,10 @@ local faux = {
 					return false
 				end,
 			}
+		end
+		if nom == "StarterPlayer" then
+			-- Les textes de l'interface (src/client/Interface/Textes.luau, sans dépendance) se testent comme le reste.
+			return { StarterPlayerScripts = { Client = { Interface = interface } } }
 		end
 		assert(nom == "ReplicatedStorage", nom)
 		return { Partage = partage }
