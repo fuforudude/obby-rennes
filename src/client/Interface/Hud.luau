@@ -1,13 +1,16 @@
 --!strict
--- L'interface du parcours, réduite à l'essentiel. En tuto, un seul petit groupe en haut au centre : l'étape (7/15) et le
--- chrono. Pendant l'ascension, « 7/15 » devient la hauteur (« 182 m ») et le chrono est celui de l'ascension. S'y
--- ajoutent, montés ici et dans le même écran : les capacités débloquées (IconesCapacites, en bas au centre), l'annonce
--- d'un déblocage (AnnonceCapacite) et l'affichage au sommet (Sommet).
+-- L'interface du parcours, réduite à l'essentiel : un seul petit groupe en haut au centre. Dans un monde « parcours »
+-- (tuto, Ciel, Usine…), le nom du monde et l'étape (« Ciel · 4/12 ») et le chrono du monde. Dans la tour (monde de type
+-- « tour »), la hauteur (« 182 m ») et le chrono de l'ascension. Le monde, l'étape et le début du chrono viennent des
+-- attributs du joueur `Monde`, `EtapeMonde` et `DebutMonde` (partage/Mondes) ; tant que le serveur ne les pose pas
+-- (pas de `Monde`), le HUD reste celui d'avant : « 7/15 » et le chrono de EtatCourse, ou la hauteur pendant
+-- l'ascension. S'y ajoutent, montés ici et dans le même écran : les capacités débloquées (IconesCapacites, en bas au
+-- centre), l'annonce d'un déblocage (AnnonceCapacite), l'affichage au sommet (Sommet) et la fin d'un monde (FinMonde).
 -- Le petit menu en coin (icône à gauche, sous la barre de Roblox) contient « Recommencer » (avec sa confirmation),
 -- « Passer l'étape » et, sur une ligne, les deux coupures du son « Musique » et « Effets » (BoutonsSons).
 -- Plus d'aura, de nom de zone, de vanne de chute ni de ligne record à l'écran : l'aura reste comptée par le serveur
--- (liste des joueurs de Roblox). À la fin du tuto, l'écran de transition (Transition.luau) remplace l'ancien panneau
--- d'arrivée.
+-- (liste des joueurs de Roblox). À la fin d'un monde (remote FinMonde), un bandeau puis l'écran de transition
+-- (Transition.luau) vers le monde suivant.
 -- Tout ce qui s'affiche vient de l'état envoyé par le serveur ; le serveur seul décide (le bouton envoie une demande).
 -- Tailles en proportions de l'écran, bornées par des contraintes ; boutons d'au moins 44 px ; animations < 0,3 s.
 local ContextActionService = game:GetService("ContextActionService")
@@ -18,12 +21,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Affichage = require(ReplicatedStorage.Partage.Affichage)
+local Mondes = require(ReplicatedStorage.Partage.Mondes)
 local Reglages = require(ReplicatedStorage.Partage.Reglages)
 local Remotes = require(ReplicatedStorage.Partage.Remotes)
 
 local AnnonceCapacite = require(script.Parent.AnnonceCapacite)
 local BoutonsSons = require(script.Parent.BoutonsSons)
 local Composants = require(script.Parent.Composants)
+local FinMonde = require(script.Parent.FinMonde)
 local IconesCapacites = require(script.Parent.IconesCapacites)
 local Panneaux = require(script.Parent.Panneaux)
 local Sommet = require(script.Parent.Sommet)
@@ -56,8 +61,8 @@ function Hud.monter()
 	}, nil)
 	ecran = gui
 
-	-- Le groupe de course, en haut au centre : 200 à 320 px de large, 44 à 56 px de haut. L'étape à gauche, le chrono
-	-- à droite, rien d'autre.
+	-- Le groupe de course, en haut au centre : 240 à 340 px de large, 44 à 56 px de haut. L'étape à gauche (« Usine ·
+	-- 12/12 » y tient d'un trait, même à 568 x 320), le chrono à droite, rien d'autre.
 	local groupe = creer("Frame", {
 		Name = "Groupe",
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -67,7 +72,7 @@ function Hud.monter()
 		BackgroundTransparency = 0.15,
 	}, gui)
 	arrondir(groupe)
-	creer("UISizeConstraint", { MinSize = Vector2.new(200, 44), MaxSize = Vector2.new(320, 56) }, groupe)
+	creer("UISizeConstraint", { MinSize = Vector2.new(240, 44), MaxSize = Vector2.new(340, 56) }, groupe)
 	creer("UIStroke", { Color = COULEURS.or_, Thickness = 1.5, Transparency = 0.5 }, groupe)
 	creer("UIPadding", {
 		PaddingLeft = UDim.new(0, 10),
@@ -77,7 +82,7 @@ function Hud.monter()
 	}, groupe)
 	local texteEtape = libelle(groupe, {
 		Name = "Etape",
-		Size = UDim2.fromScale(0.4, 1), -- « 7/15 », ou la hauteur « 182 m » pendant l'ascension
+		Size = UDim2.fromScale(0.54, 1), -- « Ciel · 4/12 », « 7/15 », ou la hauteur « 182 m » dans la tour
 		Text = Textes.chargement,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = COULEURS.or_,
@@ -87,7 +92,7 @@ function Hud.monter()
 		Name = "Chrono",
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.fromScale(1, 0),
-		Size = UDim2.fromScale(0.58, 1),
+		Size = UDim2.fromScale(0.44, 1),
 		Text = Affichage.chrono(nil, 0, nil),
 		Font = Enum.Font.Code,
 		TextXAlignment = Enum.TextXAlignment.Right,
@@ -155,6 +160,7 @@ function Hud.monter()
 	IconesCapacites.monter(gui)
 	AnnonceCapacite.monter(gui)
 	Sommet.monter(gui)
+	FinMonde.monter(gui)
 	Vol.monter(gui) -- n'écoute que EtatVol : rien n'est créé tant que le serveur n'envoie pas `true`
 
 	gui.Parent = joueur:WaitForChild("PlayerGui")
@@ -165,31 +171,66 @@ function Hud.monter()
 	local dernierChronoAscension: number? = nil -- le chrono de l'ascension s'arrête au sommet
 	local dernierTemps: number? = nil
 
-	-- Le chrono : celui de la course, ou celui de l'ascension pendant une tentative (il garde sa dernière valeur
-	-- quand le serveur arrête la tentative au sommet).
+	-- Le monde en cours d'après l'attribut du joueur ; nil tant que le serveur ne le pose pas (repli sur l'ancien HUD).
+	local function mondeCourant(): Mondes.Monde?
+		return Mondes.obtenir(joueur:GetAttribute(Mondes.ATTRIBUT_MONDE))
+	end
+	-- Dans la tour : hauteur et chrono de l'ascension. Sans attribut `Monde`, c'est la tentative d'ascension qui le dit.
+	local function dansLaTour(): boolean
+		local monde = mondeCourant()
+		if monde then
+			return monde.type == "tour"
+		end
+		return ascension ~= nil and ascension.enAscension
+	end
+	-- Le dernier checkpoint atteint dans le monde en cours (0 si le serveur ne le dit pas).
+	local function etapeActuelle(): number
+		local attribut = joueur:GetAttribute(Mondes.ATTRIBUT_ETAPE)
+		if type(attribut) == "number" then
+			return attribut
+		end
+		local monde = mondeCourant()
+		return if etat and (monde == nil or monde == Mondes.premier()) then etat.etape else 0
+	end
+
+	-- Le chrono : celui du monde (`DebutMonde`, ou à défaut celui de EtatCourse), ou celui de l'ascension dans la tour
+	-- (il garde sa dernière valeur quand le serveur arrête la tentative au sommet). Arrêté, il garde le dernier temps.
 	local function afficherChrono()
 		local maintenant = workspace:GetServerTimeNow()
-		if ascension and ascension.enAscension then
+		if ascension and ascension.enAscension and dansLaTour() then
 			if ascension.debut then
 				dernierChronoAscension = maintenant - ascension.debut
 			end
 			texteChrono.Text = Affichage.chrono(ascension.debut, maintenant, dernierChronoAscension)
 			return
 		end
-		local debut = if etat then etat.debut else nil
+		local debut: number?
+		if dernierTemps then
+			debut = nil -- un monde fini : son temps reste affiché, même si le serveur n'a pas encore retiré `DebutMonde`
+		elseif mondeCourant() then
+			debut = Affichage.debutMonde(joueur:GetAttribute(Mondes.ATTRIBUT_DEBUT))
+		else
+			debut = if etat then etat.debut else nil
+		end
 		texteChrono.Text = Affichage.chrono(debut, maintenant, dernierTemps)
 	end
 
-	-- À gauche du groupe : l'étape « 7/15 » ; pendant l'ascension, la hauteur « 182 m ».
+	-- À gauche du groupe : « Ciel · 4/12 » dans un monde « parcours » ; dans la tour, la hauteur « 182 m » ; sans
+	-- attribut `Monde`, « 7/15 » comme avant.
 	local function afficherEtape()
-		if ascension and ascension.enAscension then
-			texteEtape.Text = Affichage.hauteur(ascension.hauteur, Composants.formaterHauteur)
+		if dansLaTour() then
+			texteEtape.Text = Affichage.hauteur(if ascension then ascension.hauteur else 0, Composants.formaterHauteur)
+			return
+		end
+		local monde = Affichage.etapeMonde(joueur:GetAttribute(Mondes.ATTRIBUT_MONDE), etapeActuelle())
+		if monde then
+			texteEtape.Text = Textes.etapeMonde(monde.nom, monde.etape)
 		elseif etat then
 			texteEtape.Text = Affichage.etape(etat.etape, Reglages.NB_ETAPES)
 		end
 	end
 
-	-- Un premier clic sur « Recommencer » demande confirmation : on ne perd pas sa progression par erreur.
+	-- Un premier clic sur « Recommencer ce monde » demande confirmation : on ne perd pas sa progression par erreur.
 	local confirmation = 0
 	local function reinitialiserConfirmation()
 		confirmation = 0
@@ -245,6 +286,22 @@ function Hud.monter()
 		afficherChrono()
 	end)
 
+	-- Le serveur change de monde ou d'étape, ou relance le chrono : le HUD suit (aucun travail à chaque image). Un
+	-- nouveau monde repart d'un chrono à zéro ; le temps gardé d'un monde fini ne reste pas affiché dans le suivant.
+	joueur:GetAttributeChangedSignal(Mondes.ATTRIBUT_MONDE):Connect(function()
+		dernierTemps = nil
+		dernierChronoAscension = nil
+		afficherEtape()
+		afficherChrono()
+	end)
+	joueur:GetAttributeChangedSignal(Mondes.ATTRIBUT_ETAPE):Connect(afficherEtape)
+	joueur:GetAttributeChangedSignal(Mondes.ATTRIBUT_DEBUT):Connect(function()
+		if Affichage.debutMonde(joueur:GetAttribute(Mondes.ATTRIBUT_DEBUT)) then
+			dernierTemps = nil -- une nouvelle course repart de zéro
+		end
+		afficherChrono()
+	end)
+
 	-- L'état de l'ascension : hauteur, début du chrono. Si le remote manquait quand même (`Composants.remote` renvoie
 	-- nil), le HUD de la course reste tel quel.
 	local remoteAscension = Composants.remote("EtatAscension")
@@ -268,15 +325,22 @@ function Hud.monter()
 		end)
 	end
 
-	-- Fin du tuto : l'écran de transition (fondu, « L'Ascension », le temps du tuto), puis le serveur replace le joueur
-	-- au pied de la tour.
-	Remotes.obtenir("Arrivee").OnClientEvent:Connect(function(temps: number, _classable: boolean, record: boolean)
-		dernierTemps = temps
-		local resume = Affichage.arrivee(temps, record)
-		fermerMenu()
-		Transition.jouer(resume.temps, resume.nouveauRecord)
-		afficherChrono()
-	end)
+	-- Fin d'un monde (tous, tuto et tour compris) : le bandeau, puis l'écran de transition (fondu, nom du monde suivant,
+	-- temps du monde fini) pendant que le serveur replace le joueur au départ du monde suivant. Le chrono garde le temps
+	-- du monde fini. Si le remote manquait quand même, le HUD reste muet à la fin d'un monde.
+	local remoteFin = Composants.remote("FinMonde")
+	if remoteFin then
+		remoteFin.OnClientEvent:Connect(function(recu: any)
+			local resume = Affichage.finMonde(recu)
+			if not resume then
+				return -- une charge abîmée du réseau n'affiche rien
+			end
+			dernierTemps = resume.secondes
+			fermerMenu()
+			FinMonde.recevoir(resume)
+			afficherChrono()
+		end)
+	end
 
 	--- Rend `true` si la demande a été prise en compte ; `false` (sans rien faire) quand Recommencer n'a pas de sens :
 	--- interface cachée, écran de transition ou état de la course pas encore reçu. Le raccourci laisse alors passer
@@ -285,7 +349,7 @@ function Hud.monter()
 		if not (ecran and ecran.Enabled) or etat == nil or Transition.enCours() then
 			return false
 		end
-		if etat.etape > 0 and confirmation == 0 then
+		if etapeActuelle() > 0 and confirmation == 0 then
 			confirmation += 1
 			local jeton = confirmation
 			boutonRecommencer.Text = Textes.recommencerConfirmer

@@ -1,9 +1,10 @@
 --!strict
 -- Un bandeau d'une seule ligne, sobre, qui apparaît 3 secondes puis s'efface : le moule de l'annonce d'un déblocage
--- (AnnonceCapacite) et de l'affichage au sommet (Sommet). Il ne bloque rien (aucun bouton, aucun focus) et ne clignote
+-- (AnnonceCapacite), de l'affichage au sommet (Sommet) et de la fin d'un monde (FinMonde). Il ne bloque rien (aucun bouton, aucun focus) et ne clignote
 -- pas. Pendant l'écran de transition (Transition.luau), rien ne s'affiche : les lignes reçues alors attendent la fin du
 -- fondu dans une petite file, une ligne déjà à l'écran s'efface et passe en tête de file ; à la fin, elles se
--- montrent l'une après l'autre (aucune n'est perdue).
+-- montrent l'une après l'autre (aucune n'est perdue). Sauf un bandeau `perissable` : sa ligne n'a de sens qu'au moment
+-- où elle arrive (« Ciel terminé ! » ne se relit pas dans le monde suivant), la transition l'abandonne.
 local Composants = require(script.Parent.Composants)
 local Transition = require(script.Parent.Transition)
 
@@ -17,6 +18,7 @@ export type Options = {
 	y: number, -- hauteur du centre du bandeau, en proportion de l'écran
 	largeur: number, -- largeur en proportion de l'écran
 	largeurMax: number, -- largeur maximale en pixels
+	perissable: boolean?, -- true : une transition abandonne la ligne au lieu de la remettre après elle
 }
 
 local Bandeau = {}
@@ -58,6 +60,7 @@ function Bandeau.creer(gui: ScreenGui, nom: string, options: Options): (string) 
 	local jeton = 0
 	local affichee: string? = nil -- le texte à l'écran, pour le remettre si la transition l'interrompt
 	local file: { string } = {} -- les lignes à montrer, dans l'ordre, à la fin de la transition
+	local perissable = options.perissable == true
 	local function apparition(visible: boolean)
 		jouer(bandeau, Composants.DUREE_FONDU, { BackgroundTransparency = if visible then 0.12 else 1 })
 		jouer(contour, Composants.DUREE_FONDU, { Transparency = if visible then 0 else 1 })
@@ -97,10 +100,10 @@ function Bandeau.creer(gui: ScreenGui, nom: string, options: Options): (string) 
 	Transition.suivre(function(commence: boolean)
 		if commence then
 			jeton += 1 -- annule l'extinction prévue
-			if affichee then
+			if affichee and not perissable then
 				table.insert(file, 1, affichee)
-				affichee = nil
 			end
+			affichee = nil
 			bandeau.Visible = false
 		else
 			suivante()
@@ -109,7 +112,9 @@ function Bandeau.creer(gui: ScreenGui, nom: string, options: Options): (string) 
 
 	return function(ligne: string)
 		if Transition.enCours() then
-			table.insert(file, ligne)
+			if not perissable then
+				table.insert(file, ligne)
+			end
 		else
 			montrer(ligne)
 		end
