@@ -135,6 +135,9 @@ local Reglages = {
 	-- l'ascension. Le client s'en sert pour caler son fondu au noir et son titre « L'Ascension » : l'écran est noir
 	-- (0,5 s de fondu) puis le joueur réapparaît au pied et l'écran s'éclaircit. Plus long = titre lu plus longtemps.
 	TRANSITION_ASCENSION = 1.5,
+	-- Fin d'un monde (remote FinMonde) : secondes avant que le joueur soit placé au départ du monde suivant ; le client
+	-- y cale son fondu et le titre du monde suivant, comme TRANSITION_ASCENSION (qu'il remplacera pour tuto -> tour).
+	TRANSITION_MONDE = 1.5,
 
 	-- Plateforme fragile du tuto (tag Fragile, src/serveur/Obstacles/Fragile.luau) : elle s'efface FRAGILE_DELAI
 	-- secondes après le premier contact, reste absente FRAGILE_ABSENCE secondes, puis revient. Pas d'attribut de carte.
@@ -196,6 +199,36 @@ local Reglages = {
 	-- la pièce — une pancarte plus lourde emporte plus loin, sans changer sa trajectoire ni son horaire. Au-delà de
 	-- ce plafond la valeur est refusée : une densité absurde ferait traverser les murs aux joueurs.
 	BALANCIER_POUSSEE_MAX = 20,
+
+	-- Obstacles des nouveaux mondes (src/partage/ObstaclesMondes.luau, contrat : docs/contrats-mondes.md). Chaque
+	-- client les anime d'après l'heure du serveur. Les valeurs *_MAX sont des bornes : une carte qui les dépasse voit
+	-- l'obstacle refusé (le contrôle de carte échoue), pas ramené en douce. Les autres ne servent que quand la pièce
+	-- ne porte pas l'attribut.
+	-- Pourquoi ces plafonds : un joueur emporté par une hélice ou une plateforme se déplace plus vite que ses
+	-- capacités ; la surveillance (SURVEILLANCE_*) a de la marge sur le plan (57,5 studs/s contre 42,4 au mieux à la
+	-- main), une douzaine de studs/s de plus y tient.
+	-- Hélice : degrés par seconde (45 = un tour en 8 s, un demi-tour en 4 s). Au bord d'une hélice de 10 studs de
+	-- rayon, 45 °/s font 7,9 studs/s, 90 °/s en font 15,7.
+	HELICE_VITESSE = 45,
+	HELICE_VITESSE_MAX = 90,
+	-- Plateforme mobile : un aller-retour en PLATEFORME_PERIODE secondes ; sa vitesse de pointe (longueur du trajet ×
+	-- π / période, au milieu du trajet) ne dépasse pas PLATEFORME_VITESSE_MAX studs/s (20 studs en 6 s : 10,5).
+	PLATEFORME_PERIODE = 6,
+	PLATEFORME_VITESSE_MAX = 12,
+	-- Tapis roulant (studs/s) : sous la marche (16), on le remonte toujours à contre-sens, même sans courir.
+	TAPIS_VITESSE = 10,
+	TAPIS_VITESSE_MAX = 14,
+	-- Vent : vitesse horizontale ajoutée au joueur dans la zone (studs/s), toujours loin sous le dash (70).
+	VENT_VITESSE = 12,
+	VENT_VITESSE_MAX = 30,
+	-- Bloc qui disparaît : un cycle de BLOC_PERIODE secondes, dont BLOC_ABSENCE disparu ; il clignote pendant les
+	-- BLOC_CLIGNOTEMENT secondes qui précèdent (au rythme de EVENEMENT_CLIGNOTEMENT). La variante qui s'effondre
+	-- sous les pieds est la plateforme Effondrable (EFFONDRABLE_DELAI = 0,5 s, EFFONDRABLE_RETOUR).
+	BLOC_PERIODE = 4,
+	BLOC_ABSENCE = 1.5,
+	BLOC_CLIGNOTEMENT = 1,
+	-- Marteau : il pousse comme les poussoirs (PIEGE_POUSSEE, PIEGE_POUSSEE_MAX, PIEGE_DUREE_POUSSEE,
+	-- PIEGE_DELAI_POUSSEE) : pas de réglage à part, même sensation.
 
 	-- Mode vol des testeurs (partage/Vol.luau, serveur/Vol.luau, client/Vol.luau). Touche F. Le serveur est seul juge :
 	-- un joueur dont l'identifiant n'est pas dans TESTEURS ne vole pas, même avec un client modifié.

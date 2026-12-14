@@ -42,6 +42,15 @@ local TAGS_CONNUS = {
 	TableauAura = "src/serveur/Classement.luau",
 	TableauHauteur = "src/serveur/Classement.luau",
 	TableauAscension = "src/serveur/Classement.luau",
+	-- Obstacles des nouveaux mondes (docs/contrats-mondes.md). Provisoire : le lecteur cité est le module du contrat,
+	-- pour que les cartes puissent les poser avant que les obstacles soient branchés ; la tâche « obstacles » remplace
+	-- chaque lecteur par le client et le service qui lisent vraiment le tag.
+	Helice = "src/partage/ObstaclesMondes.luau",
+	PlateformeMobile = "src/partage/ObstaclesMondes.luau",
+	TapisRoulant = "src/partage/ObstaclesMondes.luau",
+	Vent = "src/partage/ObstaclesMondes.luau",
+	BlocRythme = "src/partage/ObstaclesMondes.luau",
+	Marteau = "src/partage/ObstaclesMondes.luau",
 }
 
 local fichiers = {}
