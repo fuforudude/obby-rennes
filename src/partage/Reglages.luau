@@ -17,8 +17,8 @@ local Reglages = {
 	-- outils/tests/verifier-planchers.luau (lancé par tout-verifier) : une carte qui change le fait échouer avec la valeur
 	-- à mettre ici. Un monde absent de cette table n'est jamais classé.
 	MONDE_TEMPS_MIN_CLASSABLE = table.freeze({
-		ciel = 37,
-		usine = 40,
+		ciel = 36,
+		usine = 37,
 	} :: { [string]: number }),
 
 	-- Aura : la mécanique centrale. Chaque checkpoint rapporte AURA_BASE × la série (checkpoints enchaînés sans
