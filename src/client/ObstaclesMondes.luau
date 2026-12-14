@@ -26,6 +26,9 @@
 -- et le personnage posé dessus est rendu à la même image qu'elle (pas de décalage d'une image).
 -- Streaming : les objets arrivent et partent avec leur tag (GetInstanceAddedSignal / RemovedSignal) ; leurs pièces
 -- enfants peuvent arriver après eux (DescendantAdded). Toutes les connexions d'un objet sont coupées à son départ.
+-- La pose de repos de chaque pièce et l'état d'origine des blocs sont retenus à leur première arrivée (`posesRepos`,
+-- `piecesRepos`, `decalquesRepos`) : Roblox ne garantit pas qu'une pièce qui revient du streaming a perdu ce que ce
+-- client lui avait donné (pose de l'instant, bloc estompé).
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -54,6 +57,11 @@ type Suivi = {
 }
 
 local suivis: { [Instance]: Suivi } = {}
+-- shortcut: jamais vidées (quelques centaines de pièces, jamais détruites en jeu) ; à vider sur Destroying si la carte
+-- se met à en détruire.
+local posesRepos: { [BasePart]: CFrame } = {}
+local piecesRepos: { [BasePart]: { transparence: number, collision: boolean } } = {}
+local decalquesRepos: { [Decal]: number } = {}
 local transportScript: { [BasePart]: Corps } = {} -- pièces qui emportent le joueur par script (repli)
 local filtreAJour = false
 local parametresRayon = RaycastParams.new()
@@ -84,12 +92,19 @@ end
 
 -- Corps rigides --------------------------------------------------------------------------------------------------
 
+--- La pose de repos de la pièce : celle où le serveur l'a posée et la laisse, vue à sa première arrivée.
+local function poseRepos(part: BasePart): CFrame
+	local pose = posesRepos[part] or part.CFrame
+	posesRepos[part] = pose
+	return pose
+end
+
 local function nouveauCorps(racine: BasePart, connexions: { RBXScriptConnection }): Corps
-	local corps: Corps =
-		{ racine = racine, pose = racine.CFrame, courante = racine.CFrame, pieces = { [racine] = CFrame.identity } }
+	local pose = poseRepos(racine)
+	local corps: Corps = { racine = racine, pose = pose, courante = pose, pieces = { [racine] = CFrame.identity } }
 	local function ajouter(d: Instance)
 		if d:IsA("BasePart") and d.Anchored and not corps.pieces[d] then
-			local decalage = corps.pose:ToObjectSpace(d.CFrame) -- elle arrive à sa place de repos (serveur)
+			local decalage = corps.pose:ToObjectSpace(poseRepos(d))
 			corps.pieces[d] = decalage
 			d.CFrame = corps.courante * decalage
 		end
@@ -288,10 +303,14 @@ local function preparerBloc(part: BasePart, connexions: { RBXScriptConnection })
 	end
 	local function ajouter(objet: Instance)
 		if objet:IsA("BasePart") and not pieces[objet] then
-			pieces[objet] = { transparence = objet.Transparency, collision = objet.CanCollide }
+			local o = piecesRepos[objet] or { transparence = objet.Transparency, collision = objet.CanCollide }
+			piecesRepos[objet] = o
+			pieces[objet] = o
 			poser(objet)
 		elseif objet:IsA("Decal") and not decalques[objet] then
-			decalques[objet] = objet.Transparency
+			local o = decalquesRepos[objet] or objet.Transparency
+			decalquesRepos[objet] = o
+			decalques[objet] = o
 			poser(objet)
 		end
 	end

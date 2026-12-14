@@ -39,7 +39,7 @@ Courbe de difficulté en dents de scie : chaque monde commence facile et finit d
 13. Monde 3 « Ciel » : environ 12 checkpoints, des lignes droites dans les airs façon tuto, puis plateformes mobiles, vents et blocs qui disparaissent. Il commence plus facile que la fin de la tour.
 14. Monde 4 « Usine » : environ 12 checkpoints, hélices, tapis roulants, balanciers et marteaux, plus quelques obstacles déjà connus.
 15. Chaque saut de ces mondes est faisable avec les capacités du joueur (le dash est horizontal) : les contrôles de carte le vérifient.
-16. Le jeu reste fluide sur mobile avec la carte agrandie (le streaming de Roblox, déjà actif, ne charge que les environs du joueur).
+16. Le jeu reste fluide sur mobile avec la carte agrandie (le streaming de Roblox, activé dans le dépôt, ne charge que les environs du joueur).
 17. Aucun texte technique n'apparaît en jeu. Les mondes 1 et 2, la musique, les sons, le mode vol, la sauvegarde et les classements existants fonctionnent comme avant.
 
 ## Décisions
