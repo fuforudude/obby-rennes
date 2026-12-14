@@ -496,7 +496,10 @@ return function(R, biblio)
 			chaine.ajouter(p)
 			precMobile = false
 		end
-		local x, z = chaine.placer(if e < NB then 0 else sens, if e < NB then 1 else 0, 5, hb, hb)
+		-- Le checkpoint part déjà dans le sens de la rangée suivante : le virage se prend avant lui, pour que la
+		-- passerelle et la première pièce de la rangée suivante soient de part et d'autre (sinon on le saute).
+		local dzBalise = math.clamp((zSuivante - chaine.prec.z) * 0.08, -0.3, 0.3)
+		local x, z = chaine.placer(if e < NB then -sens else sens, if e < NB then dzBalise else 0, 5, hb, hb)
 		local montee = math.clamp(objectif - chaine.prec.haut, -1, 1.5)
 		chaine.ajouter(balise(e, x, chaine.prec.haut + montee, z, if e == NB then ARRIVEE else ETAPES[e + 1][1]))
 		precMobile = false
