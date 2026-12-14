@@ -95,7 +95,9 @@ return function()
 			expect(d.achats[1]).to.equal("a1")
 		end)
 		it("ramène une étape abîmée dans les bornes", function()
-			expect(Regles.migrer({ etape = 99 }, 15).etape).to.equal(15)
+			-- 99 est ramené à l'arrivée du tuto (15) : le tuto est fini, le joueur passe au pied de la tour.
+			expect(Regles.migrer({ etape = 99 }, 15).monde).to.equal("tour")
+			expect(Regles.migrer({ etape = 99 }, 15).etape).to.equal(0)
 			expect(Regles.migrer({ etape = -3 }, 15).etape).to.equal(0)
 			expect(Regles.migrer({ etape = 0 / 0 }, 15).etape).to.equal(0)
 			expect(Regles.migrer({ etape = "7" }, 15).etape).to.equal(0)
@@ -194,7 +196,8 @@ return function()
 				meilleureHauteur = 190,
 			}, 15)
 			expect(d.paliers).never.to.be.ok()
-			expect(d.etape).to.equal(15)
+			expect(d.monde).to.equal("tour")
+			expect(d.etape).to.equal(0)
 			expect(d.aura).to.equal(4200)
 			expect(d.meilleureHauteur).to.equal(190)
 		end)
@@ -252,81 +255,6 @@ return function()
 		it("un tutoFini à false ne referme pas l'ascension d'un joueur arrivé au bout", function()
 			expect(Regles.migrer({ etape = 15, tutoFini = false }, 15).tutoFini).to.equal(true)
 		end)
-
-		it(
-			"l'ascension est ouverte exactement quand tutoFini est vrai (une seule règle pour les deux services)",
-			function()
-				local fini = Regles.donneesNeuves()
-				fini.tutoFini = true
-				fini.etape = 0 -- « Recommencer » : l'étape repart à 0, l'ascension reste ouverte
-				expect(Regles.ascensionOuverte(fini)).to.equal(true)
-				local enRoute = Regles.donneesNeuves()
-				enRoute.etape = 15 -- l'étape ne décide plus de rien
-				expect(Regles.ascensionOuverte(enRoute)).to.equal(false)
-			end
-		)
-	end)
-
-	describe("« Recommencer » renvoie au tuto sans rien retirer au joueur", function()
-		local function joueurAvance()
-			local d = Regles.donneesNeuves()
-			d.etape = 15
-			d.tutoFini = true
-			d.aura = 12345
-			d.meilleurTemps = 250
-			d.meilleureHauteur = 190
-			d.meilleurTempsAscension = 95
-			d.capacites = { course = true, doubleSaut = true }
-			return d
-		end
-
-		it("remet l'étape à 0 et rien d'autre", function()
-			local d = joueurAvance()
-			Regles.recommencer(d)
-			expect(d.etape).to.equal(0)
-			expect(d.tutoFini).to.equal(true)
-			expect(d.aura).to.equal(12345)
-			expect(d.meilleurTemps).to.equal(250)
-			expect(d.meilleureHauteur).to.equal(190)
-			expect(d.meilleurTempsAscension).to.equal(95)
-			expect(d.capacites.doubleSaut).to.equal(true)
-		end)
-
-		it("l'ascension reste ouverte après « Recommencer » : on peut se retéléporter", function()
-			local d = joueurAvance()
-			Regles.recommencer(d)
-			expect(Regles.ascensionOuverte(d)).to.equal(true)
-		end)
-
-		it("un joueur qui n'a pas fini le tuto n'ouvre rien en recommençant", function()
-			local d = Regles.donneesNeuves()
-			d.etape = 7
-			Regles.recommencer(d)
-			expect(d.etape).to.equal(0)
-			expect(Regles.ascensionOuverte(d)).to.equal(false)
-		end)
-
-		it("la réapparition est celle de l'ascension seulement pendant une tentative, tuto fini", function()
-			local d = joueurAvance()
-			expect(Regles.placeParAscension(true, d)).to.equal(true)
-			-- Tentative abandonnée (attribut EnAscension à false) : Parcours replace au checkpoint 0.
-			expect(Regles.placeParAscension(false, d)).to.equal(false)
-			-- Tuto pas fini : jamais placé par l'ascension, même avec l'attribut.
-			expect(Regles.placeParAscension(true, Regles.donneesNeuves())).to.equal(false)
-		end)
-
-		it(
-			"après « Recommencer » depuis l'ascension, Parcours place au tuto (attribut retombé à false)",
-			function()
-				local d = joueurAvance()
-				local enAscension = true
-				expect(Regles.placeParAscension(enAscension, d)).to.equal(true)
-				enAscension = false -- le service d'ascension a abandonné la tentative
-				Regles.recommencer(d)
-				expect(Regles.placeParAscension(enAscension, d)).to.equal(false)
-				expect(d.etape).to.equal(0) -- le checkpoint 0 du tuto
-			end
-		)
 	end)
 
 	describe("un achat n'est jamais donné deux fois", function()
@@ -366,7 +294,9 @@ return function()
 		it("une sauvegarde v1 réelle migre sans perdre un seul champ", function()
 			local d = Regles.migrer(sauvegardeV1(), 15)
 			expect(d.version).to.equal(Regles.VERSION_DONNEES)
-			expect(d.etape).to.equal(7)
+			-- Tuto fini : la migration 2 -> 3 le met au pied de la tour (monde 2, checkpoint 0).
+			expect(d.monde).to.equal("tour")
+			expect(d.etape).to.equal(0)
 			expect(d.tutoFini).to.equal(true)
 			expect(d.meilleurTemps).to.equal(251.37)
 			expect(d.aura).to.equal(18450)
@@ -507,7 +437,8 @@ return function()
 			expect(d.meilleureHauteur).to.equal(0)
 			expect(d.meilleurTempsAscension).to.equal(0)
 			-- parcours, aura, capacités : rien ne bouge
-			expect(d.etape).to.equal(15)
+			expect(d.monde).to.equal("tour")
+			expect(d.etape).to.equal(0)
 			expect(d.tutoFini).to.equal(true)
 			expect(d.meilleurTemps).to.equal(250)
 			expect(d.aura).to.equal(9000)
@@ -598,6 +529,521 @@ return function()
 			Regles.appliquerVersionTour(d, 2)
 			expect(d.versionTour).to.equal(2)
 			expect(next(d.anciensRecordsTour)).never.to.be.ok()
+		end)
+	end)
+
+	-- Sauvegarde v3 (spec 2026-12-14-agrandissement-vague1, docs/contrats-mondes.md) : le monde atteint, l'étape dans ce
+	-- monde, les records par monde. Changement irréversible pour les joueurs : chaque cas de la migration est ici.
+	describe("sauvegarde v3 : migration v2 -> v3 (mondes à la suite)", function()
+		-- Une sauvegarde v2 telle qu'écrite par le jeu d'avant les mondes : tous les champs de Regles.Donnees v2.
+		local function sauvegardeV2(champs: { [string]: any }?): { [string]: any }
+			local brutes: { [string]: any } = {
+				version = 2,
+				etape = 9,
+				tutoFini = false,
+				meilleurTemps = 251.37,
+				aura = 18450,
+				achats = { "achat-1", "achat-2", "achat-3" },
+				capacites = { course = true, doubleSaut = true },
+				meilleureHauteur = 214,
+				meilleurTempsAscension = 96.4,
+				versionTour = 1,
+				anciensRecordsTour = { ["0"] = { meilleureHauteur = 12, meilleurTempsAscension = 300 } },
+			}
+			for cle, valeur in champs or {} do
+				brutes[cle] = valeur
+			end
+			return brutes
+		end
+
+		-- Tout ce qu'une v2 portait, hors `etape` (qui change de sens) : rien ne doit manquer après la migration.
+		local function verifierChampsV2(d: any)
+			expect(d.meilleurTemps).to.equal(251.37)
+			expect(d.aura).to.equal(18450)
+			expect(#d.achats).to.equal(3)
+			expect(d.achats[1]).to.equal("achat-1")
+			expect(d.achats[2]).to.equal("achat-2")
+			expect(d.achats[3]).to.equal("achat-3")
+			expect(d.capacites.course).to.equal(true)
+			expect(d.capacites.doubleSaut).to.equal(true)
+			expect(d.capacites.dash).never.to.be.ok()
+			expect(d.meilleureHauteur).to.equal(214)
+			expect(d.meilleurTempsAscension).to.equal(96.4)
+			expect(d.versionTour).to.equal(1)
+			expect(d.anciensRecordsTour["0"].meilleureHauteur).to.equal(12)
+			expect(d.anciensRecordsTour["0"].meilleurTempsAscension).to.equal(300)
+		end
+
+		it("la version du schéma est 3 : un ancien serveur (v2) refuse la sauvegarde au lieu de l'écraser", function()
+			expect(Regles.VERSION_DONNEES).to.equal(3)
+			expect(Regles.donneesNeuves().version).to.equal(3)
+			expect(Regles.migrer(sauvegardeV2(), 15).version).to.equal(3)
+			-- Le mécanisme existant : un serveur refuse toute sauvegarde de version plus haute que la sienne.
+			expect(Regles.estPlusRecente({ version = 4 })).to.equal(true)
+			expect(Regles.estPlusRecente({ version = 3 })).to.equal(false)
+		end)
+
+		it("un joueur neuf est dans le tuto, au départ, sans record de monde", function()
+			local d = Regles.donneesNeuves()
+			expect(d.monde).to.equal("tuto")
+			expect(d.etape).to.equal(0)
+			expect(next(d.recordsMondes)).never.to.be.ok()
+		end)
+
+		it("un joueur du tuto garde son étape (monde tuto) et tous ses champs", function()
+			local d = Regles.migrer(sauvegardeV2(), 15)
+			expect(d.monde).to.equal("tuto")
+			expect(d.etape).to.equal(9)
+			expect(d.tutoFini).to.equal(false)
+			expect(next(d.recordsMondes)).never.to.be.ok()
+			verifierChampsV2(d)
+		end)
+
+		it("un joueur du tuto au départ reste au départ du tuto", function()
+			local d = Regles.migrer(sauvegardeV2({ etape = 0 }), 15)
+			expect(d.monde).to.equal("tuto")
+			expect(d.etape).to.equal(0)
+		end)
+
+		it("un joueur au dernier checkpoint avant l'arrivée reste dans le tuto", function()
+			local d = Regles.migrer(sauvegardeV2({ etape = 14 }), 15)
+			expect(d.monde).to.equal("tuto")
+			expect(d.etape).to.equal(14)
+		end)
+
+		it("tuto fini : pied de la tour (monde tour, checkpoint 0), sans rien perdre", function()
+			local d = Regles.migrer(sauvegardeV2({ etape = 15, tutoFini = true }), 15)
+			expect(d.monde).to.equal("tour")
+			expect(d.etape).to.equal(0)
+			expect(d.tutoFini).to.equal(true)
+			verifierChampsV2(d)
+		end)
+
+		it("tuto fini puis « Recommencer » (il rejouait le tuto) : pied de la tour aussi", function()
+			local d = Regles.migrer(sauvegardeV2({ etape = 4, tutoFini = true }), 15)
+			expect(d.monde).to.equal("tour")
+			expect(d.etape).to.equal(0)
+			expect(d.tutoFini).to.equal(true)
+		end)
+
+		it("arrivée du tuto sans le champ tutoFini (sauvegarde d'avant le champ) : pied de la tour", function()
+			local brutes = sauvegardeV2({ etape = 15 })
+			brutes.tutoFini = nil
+			local d = Regles.migrer(brutes, 15)
+			expect(d.monde).to.equal("tour")
+			expect(d.etape).to.equal(0)
+			expect(d.tutoFini).to.equal(true)
+		end)
+
+		it("un tutoFini abîmé ne fait pas passer à la tour", function()
+			for _, abime in { "oui", 1, {} } do
+				local d = Regles.migrer(sauvegardeV2({ etape = 3, tutoFini = abime }), 15)
+				expect(d.monde).to.equal("tuto")
+				expect(d.etape).to.equal(3)
+				expect(d.tutoFini).to.equal(false)
+			end
+		end)
+
+		it("une étape abîmée d'un joueur du tuto revient au départ du tuto", function()
+			for _, abimee in { 0 / 0, "7", -3, {} } do
+				local d = Regles.migrer(sauvegardeV2({ etape = abimee }), 15)
+				expect(d.monde).to.equal("tuto")
+				expect(d.etape).to.equal(0)
+			end
+			expect(Regles.migrer(sauvegardeV2({ etape = 6.7 }), 15).etape).to.equal(6)
+		end)
+
+		it("une sauvegarde v1 passe aussi par 1 -> 2 -> 3", function()
+			local enRoute = Regles.migrer({ version = 1, etape = 7, aura = 10 }, 15)
+			expect(enRoute.monde).to.equal("tuto")
+			expect(enRoute.etape).to.equal(7)
+			expect(enRoute.versionTour).to.equal(1)
+			local fini = Regles.migrer({ version = 1, etape = 2, tutoFini = true, aura = 10 }, 15)
+			expect(fini.monde).to.equal("tour")
+			expect(fini.etape).to.equal(0)
+			expect(fini.aura).to.equal(10)
+		end)
+
+		it("ne modifie pas la table lue (la migration travaille sur une copie)", function()
+			local brutes = sauvegardeV2({ etape = 15, tutoFini = true })
+			Regles.migrer(brutes, 15)
+			expect(brutes.version).to.equal(2)
+			expect(brutes.etape).to.equal(15)
+			expect(brutes.monde).never.to.be.ok()
+			expect(brutes.recordsMondes).never.to.be.ok()
+		end)
+
+		it("relire une sauvegarde déjà migrée ne change rien (aller-retour par ProfileStore)", function()
+			for _, champs in { {}, { etape = 15, tutoFini = true } } do
+				local une = Regles.migrer(sauvegardeV2(champs), 15)
+				local deux = Regles.migrer(une, 15)
+				expect(deux.monde).to.equal(une.monde)
+				expect(deux.etape).to.equal(une.etape)
+				expect(deux.tutoFini).to.equal(une.tutoFini)
+				verifierChampsV2(deux)
+			end
+		end)
+
+		it("chargement complet (migration puis tour 2) : records de la tour 1 archivés, le reste intact", function()
+			local Reglages = require(ReplicatedStorage.Partage.Reglages)
+			expect(Reglages.VERSION_TOUR).to.equal(2)
+			local d = Regles.migrer(sauvegardeV2({ etape = 15, tutoFini = true }), 15)
+			Regles.appliquerVersionTour(d, Reglages.VERSION_TOUR)
+			expect(d.monde).to.equal("tour")
+			expect(d.etape).to.equal(0)
+			expect(d.versionTour).to.equal(2)
+			expect(d.meilleureHauteur).to.equal(0)
+			expect(d.meilleurTempsAscension).to.equal(0)
+			expect(d.anciensRecordsTour["1"].meilleureHauteur).to.equal(214)
+			expect(d.anciensRecordsTour["1"].meilleurTempsAscension).to.equal(96.4)
+			expect(d.anciensRecordsTour["0"].meilleureHauteur).to.equal(12)
+			expect(d.meilleurTemps).to.equal(251.37)
+			expect(d.aura).to.equal(18450)
+			expect(#d.achats).to.equal(3)
+			expect(d.capacites.doubleSaut).to.equal(true)
+		end)
+	end)
+
+	describe("sauvegarde v3 : lecture des champs des mondes", function()
+		local function v3(champs: { [string]: any }): { [string]: any }
+			local brutes: { [string]: any } = { version = 3, etape = 0, tutoFini = true, monde = "tuto", aura = 5 }
+			for cle, valeur in champs do
+				brutes[cle] = valeur
+			end
+			return brutes
+		end
+
+		it("garde le monde et l'étape d'un joueur des mondes suivants", function()
+			local d = Regles.migrer(v3({ monde = "ciel", etape = 5 }), 15)
+			expect(d.monde).to.equal("ciel")
+			expect(d.etape).to.equal(5)
+			expect(d.aura).to.equal(5)
+		end)
+
+		it("un joueur au-delà du tuto a forcément fini le tuto", function()
+			local d = Regles.migrer(v3({ monde = "usine", etape = 3, tutoFini = false }), 15)
+			expect(d.tutoFini).to.equal(true)
+		end)
+
+		it("l'étape est bornée par les checkpoints de son monde", function()
+			expect(Regles.migrer(v3({ monde = "ciel", etape = -2 }), 15).etape).to.equal(0)
+			expect(Regles.migrer(v3({ monde = "tour", etape = 2.9 }), 15).etape).to.equal(2)
+			expect(Regles.migrer(v3({ monde = "ciel", etape = 0 / 0 }), 15).etape).to.equal(0)
+		end)
+
+		it(
+			"sauvegardé à l'arrivée d'un monde (serveur arrêté pendant la transition) : départ du monde suivant",
+			function()
+				local tuto = Regles.migrer(v3({ monde = "tuto", etape = 15 }), 15)
+				expect(tuto.monde).to.equal("tour")
+				expect(tuto.etape).to.equal(0)
+				local tour = Regles.migrer(v3({ monde = "tour", etape = 6 }), 15)
+				expect(tour.monde).to.equal("ciel")
+				expect(tour.etape).to.equal(0)
+				local ciel = Regles.migrer(v3({ monde = "ciel", etape = 12 }), 15)
+				expect(ciel.monde).to.equal("usine")
+				expect(ciel.etape).to.equal(0)
+			end
+		)
+
+		it("à l'arrivée du dernier monde, le joueur y reste", function()
+			local d = Regles.migrer(v3({ monde = "usine", etape = 12 }), 15)
+			expect(d.monde).to.equal("usine")
+			expect(d.etape).to.equal(12)
+		end)
+
+		it("un monde abîmé ou inconnu est redéduit comme à la migration (tuto fini : pied de la tour)", function()
+			for _, abime in { "inconnu", 42, "", {} } do
+				local fini = Regles.migrer(v3({ monde = abime, etape = 5, tutoFini = true }), 15)
+				expect(fini.monde).to.equal("tour")
+				expect(fini.etape).to.equal(0)
+				local enRoute = Regles.migrer(v3({ monde = abime, etape = 5, tutoFini = false }), 15)
+				expect(enRoute.monde).to.equal("tuto")
+				expect(enRoute.etape).to.equal(5)
+			end
+		end)
+
+		it("garde les records des mondes et écarte ceux qui sont abîmés", function()
+			local d = Regles.migrer(
+				v3({
+					recordsMondes = {
+						ciel = 412.5,
+						usine = 0 / 0,
+						glace = 300, -- monde pas encore connu de ce code : gardé, rien ne se perd
+						autre = -4,
+						infini = math.huge,
+						texte = "300",
+						[3] = 200,
+					},
+				}),
+				15
+			)
+			expect(d.recordsMondes.ciel).to.equal(412.5)
+			expect(d.recordsMondes.glace).to.equal(300)
+			expect(d.recordsMondes.usine).never.to.be.ok()
+			expect(d.recordsMondes.autre).never.to.be.ok()
+			expect(d.recordsMondes.infini).never.to.be.ok()
+			expect(d.recordsMondes.texte).never.to.be.ok()
+			expect((d.recordsMondes :: any)[3]).never.to.be.ok()
+			expect(next(Regles.migrer(v3({ recordsMondes = "abîmé" }), 15).recordsMondes)).never.to.be.ok()
+		end)
+	end)
+
+	describe("passage au monde suivant", function()
+		local function joueur(monde: string, etape: number)
+			local d = Regles.donneesNeuves()
+			d.monde = monde
+			d.etape = etape
+			d.aura = 777
+			return d
+		end
+
+		it("à l'arrivée du tuto, le joueur passe au pied de la tour (checkpoint 0 de la tour)", function()
+			local d = joueur("tuto", 15)
+			local entre = Regles.avancerSiArrivee(d)
+			expect((entre :: any).id).to.equal("tour")
+			expect(d.monde).to.equal("tour")
+			expect(d.etape).to.equal(0)
+			expect(d.tutoFini).to.equal(true)
+			expect(d.aura).to.equal(777)
+		end)
+
+		it("au sommet de la tour, le joueur passe au départ du Ciel, puis de l'Usine", function()
+			local d = joueur("tour", 6)
+			expect((Regles.avancerSiArrivee(d) :: any).id).to.equal("ciel")
+			expect(d.etape).to.equal(0)
+			d.etape = 12
+			expect((Regles.avancerSiArrivee(d) :: any).id).to.equal("usine")
+			expect(d.monde).to.equal("usine")
+			expect(d.etape).to.equal(0)
+		end)
+
+		it("le dernier monde n'a pas de suivant : le joueur reste à l'arrivée", function()
+			local d = joueur("usine", 12)
+			expect(Regles.avancerSiArrivee(d)).never.to.be.ok()
+			expect(d.monde).to.equal("usine")
+			expect(d.etape).to.equal(12)
+		end)
+
+		it("pas à l'arrivée : rien ne bouge", function()
+			local d = joueur("ciel", 11)
+			expect(Regles.avancerSiArrivee(d)).never.to.be.ok()
+			expect(d.monde).to.equal("ciel")
+			expect(d.etape).to.equal(11)
+		end)
+
+		it("le monde d'un joueur est lu dans la liste ; abîmé, c'est le premier", function()
+			expect(Regles.monde(joueur("ciel", 0)).id).to.equal("ciel")
+			expect(Regles.monde(joueur("abîmé", 0)).id).to.equal("tuto")
+		end)
+	end)
+
+	describe("« Recommencer » ramène au checkpoint 0 du monde en cours, mondes franchis acquis", function()
+		local function joueurAvance(monde: string, etape: number)
+			local d = Regles.donneesNeuves()
+			d.monde = monde
+			d.etape = etape
+			d.tutoFini = monde ~= "tuto"
+			d.aura = 12345
+			d.meilleurTemps = 250
+			d.meilleureHauteur = 190
+			d.meilleurTempsAscension = 95
+			d.recordsMondes = { ciel = 400 }
+			d.capacites = { course = true, doubleSaut = true }
+			return d
+		end
+
+		it("dans le Ciel : départ du Ciel, et rien d'autre ne bouge", function()
+			local d = joueurAvance("ciel", 7)
+			Regles.recommencer(d)
+			expect(d.monde).to.equal("ciel")
+			expect(d.etape).to.equal(0)
+			expect(d.tutoFini).to.equal(true)
+			expect(d.aura).to.equal(12345)
+			expect(d.meilleurTemps).to.equal(250)
+			expect(d.meilleureHauteur).to.equal(190)
+			expect(d.meilleurTempsAscension).to.equal(95)
+			expect(d.recordsMondes.ciel).to.equal(400)
+			expect(d.capacites.doubleSaut).to.equal(true)
+		end)
+
+		it("dans la tour : retour au pied de la tour, pas au tuto", function()
+			local d = joueurAvance("tour", 4)
+			Regles.recommencer(d)
+			expect(d.monde).to.equal("tour")
+			expect(d.etape).to.equal(0)
+		end)
+
+		it("dans le tuto : départ du tuto", function()
+			local d = joueurAvance("tuto", 7)
+			Regles.recommencer(d)
+			expect(d.monde).to.equal("tuto")
+			expect(d.etape).to.equal(0)
+			expect(d.tutoFini).to.equal(false)
+		end)
+
+		it("à l'arrivée d'un monde (pendant la transition) : c'est le monde suivant qui recommence", function()
+			local d = joueurAvance("tuto", 15)
+			Regles.recommencer(d)
+			expect(d.monde).to.equal("tour")
+			expect(d.etape).to.equal(0)
+		end)
+
+		it("à l'arrivée du dernier monde : départ de ce monde", function()
+			local d = joueurAvance("usine", 12)
+			Regles.recommencer(d)
+			expect(d.monde).to.equal("usine")
+			expect(d.etape).to.equal(0)
+		end)
+	end)
+
+	describe("records et classements par monde", function()
+		it("le tuto garde meilleurTemps, la tour meilleurTempsAscension, les suivants recordsMondes", function()
+			local d = Regles.donneesNeuves()
+			d.meilleurTemps = 250
+			d.meilleurTempsAscension = 95
+			d.recordsMondes.ciel = 400
+			expect(Regles.recordMonde(d, "tuto")).to.equal(250)
+			expect(Regles.recordMonde(d, "tour")).to.equal(95)
+			expect(Regles.recordMonde(d, "ciel")).to.equal(400)
+			expect(Regles.recordMonde(d, "usine")).to.equal(0)
+		end)
+
+		it("noter un record ne touche que le monde concerné", function()
+			local d = Regles.donneesNeuves()
+			Regles.noterRecord(d, "ciel", 380)
+			expect(d.recordsMondes.ciel).to.equal(380)
+			expect(d.meilleurTemps).to.equal(0)
+			expect(d.meilleurTempsAscension).to.equal(0)
+			Regles.noterRecord(d, "tuto", 200)
+			Regles.noterRecord(d, "tour", 90)
+			expect(d.meilleurTemps).to.equal(200)
+			expect(d.meilleurTempsAscension).to.equal(90)
+			expect(d.recordsMondes.tuto).never.to.be.ok()
+			expect(d.recordsMondes.tour).never.to.be.ok()
+			expect(d.recordsMondes.ciel).to.equal(380)
+		end)
+
+		it("les classements des nouveaux mondes sont versionnés : TempsMonde_<id>_v1", function()
+			expect(Regles.nomClassementMonde("ciel")).to.equal("TempsMonde_ciel_v1")
+			expect(Regles.nomClassementMonde("usine")).to.equal("TempsMonde_usine_v1")
+		end)
+
+		it("temps minimal classable : celui du tuto, celui de la tour, celui des nouveaux mondes", function()
+			local reglages =
+				{ TEMPS_MIN_CLASSABLE = 45, ASCENSION_TEMPS_MIN_CLASSABLE = 15, MONDE_TEMPS_MIN_CLASSABLE = 60 }
+			expect(Regles.tempsMinClassable("tuto", reglages)).to.equal(45)
+			expect(Regles.tempsMinClassable("tour", reglages)).to.equal(15)
+			expect(Regles.tempsMinClassable("ciel", reglages)).to.equal(60)
+			expect(Regles.tempsMinClassable("usine", reglages)).to.equal(60)
+		end)
+
+		it(
+			"record classable d'un monde : du checkpoint 0 au dernier, sans « Passer l'étape » ni vol ni reprise",
+			function()
+				local course = Regles.nouvelleCourse(0)
+				expect(Regles.estClassable(course, 120, 60)).to.equal(true)
+				course.passages = 1
+				expect(Regles.estClassable(course, 120, 60)).to.equal(false)
+				local volee = Regles.nouvelleCourse(0)
+				volee.vol = true
+				expect(Regles.estClassable(volee, 120, 60)).to.equal(false)
+				expect(Regles.estClassable(Regles.courseReprise(0), 120, 60)).to.equal(false)
+			end
+		)
+	end)
+
+	describe("« Passer l'étape » par monde (règle à confirmer : pas dans la tour)", function()
+		local function joueur(monde: string, etape: number)
+			local d = Regles.donneesNeuves()
+			d.monde = monde
+			d.etape = etape
+			return d
+		end
+
+		it("passe à l'étape suivante du monde en cours (tuto, Ciel, Usine)", function()
+			expect(Regles.peutPasserEtape(joueur("tuto", 0))).to.equal(true)
+			expect(Regles.peutPasserEtape(joueur("tuto", 14))).to.equal(true)
+			expect(Regles.peutPasserEtape(joueur("ciel", 11))).to.equal(true)
+			expect(Regles.peutPasserEtape(joueur("usine", 3))).to.equal(true)
+		end)
+
+		it("rien à passer à l'arrivée d'un monde", function()
+			expect(Regles.peutPasserEtape(joueur("tuto", 15))).to.equal(false)
+			expect(Regles.peutPasserEtape(joueur("ciel", 12))).to.equal(false)
+			expect(Regles.peutPasserEtape(joueur("usine", 12))).to.equal(false)
+		end)
+
+		it("jamais dans la tour : on y monte par ses propres moyens", function()
+			for etape = 0, 6 do
+				expect(Regles.peutPasserEtape(joueur("tour", etape))).to.equal(false)
+			end
+		end)
+	end)
+
+	describe("course du monde suivant", function()
+		it("un monde nouveau a son propre chrono, parti au moment où on y entre", function()
+			local ancienne = Regles.nouvelleCourse(10)
+			ancienne.passages = 2
+			ancienne.chutes = 4
+			ancienne.serie = 3
+			local course = Regles.courseSuivante(ancienne, 500)
+			expect(course.debut).to.equal(500)
+			expect(course.passages).to.equal(0)
+			expect(course.chutes).to.equal(0)
+			expect(course.serie).to.equal(0)
+			expect(course.reprise).to.equal(false)
+			expect(course.vol).to.equal(false)
+		end)
+
+		it("un vol suit le joueur jusqu'à « Recommencer », même dans le monde suivant", function()
+			local ancienne = Regles.nouvelleCourse(10)
+			ancienne.vol = true
+			expect(Regles.courseSuivante(ancienne, 500).vol).to.equal(true)
+			expect(Regles.courseSuivante(nil, 500).vol).to.equal(false)
+		end)
+	end)
+
+	describe("transition vers le monde suivant", function()
+		-- Un joueur en pleine forme au bout de l'attente : tout est réuni pour le placer.
+		local function etat(modif: { [string]: boolean }?): Regles.EtatTransition
+			local e: { [string]: boolean } = {
+				enLigne = true,
+				personnageIdentique = true,
+				vivant = true,
+				racinePresente = true,
+			}
+			for cle, valeur in modif or {} do
+				e[cle] = valeur
+			end
+			return e :: any
+		end
+
+		it("place le joueur au départ du monde suivant quand rien n'a changé pendant l'attente", function()
+			expect(Regles.transitionDoitPlacer(etat())).to.equal(true)
+		end)
+
+		it("ne place pas un joueur parti pendant l'attente", function()
+			expect(Regles.transitionDoitPlacer(etat({ enLigne = false }))).to.equal(false)
+		end)
+
+		it("ne place pas un personnage remplacé (sa réapparition l'a déjà fait passer)", function()
+			expect(Regles.transitionDoitPlacer(etat({ personnageIdentique = false }))).to.equal(false)
+		end)
+
+		it("ne place pas un joueur mort pendant le fondu : sa réapparition le fera passer", function()
+			expect(Regles.transitionDoitPlacer(etat({ vivant = false }))).to.equal(false)
+		end)
+
+		it("ne place pas un personnage sans racine (le placement attendrait la racine)", function()
+			expect(Regles.transitionDoitPlacer(etat({ racinePresente = false }))).to.equal(false)
+		end)
+
+		it("le délai de transition entre mondes est un réglage positif et court", function()
+			local Reglages = require(ReplicatedStorage.Partage.Reglages)
+			expect(type(Reglages.TRANSITION_MONDE)).to.equal("number")
+			expect(Reglages.TRANSITION_MONDE > 0 and Reglages.TRANSITION_MONDE <= 5).to.equal(true)
+			expect(Reglages.TRANSITION_ASCENSION > 0 and Reglages.TRANSITION_ASCENSION <= 5).to.equal(true)
 		end)
 	end)
 end

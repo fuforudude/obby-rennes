@@ -10,6 +10,10 @@ local Reglages = {
 
 	-- Un parcours plus rapide que ça est impossible à la main : il n'entre pas au classement (anti-triche).
 	TEMPS_MIN_CLASSABLE = 45,
+	-- Même règle pour chaque monde après la tour (Ciel, Usine...), du checkpoint 0 au dernier : une douzaine de
+	-- checkpoints visés en 8 à 12 minutes (spec 2026-12-14-agrandissement-vague1). À recalibrer quand les cartes existent :
+	-- c'est un plancher anti-triche, pas un objectif.
+	MONDE_TEMPS_MIN_CLASSABLE = 45,
 
 	-- Aura : la mécanique centrale. Chaque checkpoint rapporte AURA_BASE × la série (checkpoints enchaînés sans
 	-- tomber), plafonnée à AURA_SERIE_MAX. Une chute remet la série à zéro et coûte AURA_PERTE_CHUTE (jamais sous 0).
@@ -263,7 +267,8 @@ local Reglages = {
 	-- Ne fait que monter (jamais redescendre). Au moment de la publier, arrêter tous les serveurs (Creator Hub,
 	-- « Shut down all servers ») : un ancien serveur laisse intacts les records d'une tour plus récente, mais les
 	-- deux tours ne doivent pas tourner en même temps.
-	VERSION_TOUR = 1,
+	-- 2 : la tour a des checkpoints (vague 1 des mondes) ; les records de la tour 1 sont archivés.
+	VERSION_TOUR = 2,
 
 	-- Contrôles de carte (outils/monde/verifier-sauts.luau et verifier-ascension.luau), le jeu ne les lit pas.
 	-- « Modèle prudent » du saut : il juge si un saut est jouable sans rage, volontairement sous la physique réelle
