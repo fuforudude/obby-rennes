@@ -81,3 +81,10 @@ Ordre : d'abord les contrats (Gameplay, seul), puis Gameplay, World et UI en par
 5. **UI** : HUD par monde (« Ciel · 4/12 », chrono), bandeau de fin de monde, titre du monde dans la transition, « Recommencer » (début du monde).
 
 Puis relecture du code et vérification en jeu dans Studio, et publication sur la place de test.
+
+## Ajout : téléportation des testeurs (2026-12-14)
+Demande de l'utilisateur pendant la vague 1. Pour tester vite chaque monde.
+- 18. Un testeur (liste `Reglages.TESTEURS`, comme le vol) voit un petit panneau « Testeur » avec un bouton par monde (Tuto, L'Ascension, Ciel, Usine) ; un autre joueur ne le voit pas, et le serveur refuse sa demande même avec un client modifié.
+- 19. Un clic place le testeur au checkpoint 0 du monde choisi, qui devient son monde en cours (sauvegardé). La course est « non classé », comme avec le vol, jusqu'à « Recommencer ».
+- Contrat : remote client → serveur `DemanderTeleportTesteur(idMonde: string)`, validé côté serveur (testeur, monde connu, personnage vivant, cadence minimale).
+- Décisions : menu testeur (pas de touches) ; départ du monde, non classé.
