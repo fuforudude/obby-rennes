@@ -14,7 +14,7 @@ return function()
 		tapisVitesse = 10,
 		tapisVitesseMax = 14,
 		ventVitesse = 12,
-		ventVitesseMax = 30,
+		ventVitesseMax = 15,
 		blocPeriode = 4,
 		blocAbsence = 1.5,
 		blocClignotement = 1,
@@ -185,7 +185,8 @@ return function()
 		it("refuse une vitesse nulle, négative ou au-dessus de la borne", function()
 			expect(O.tapisDepuisAttributs({ Direction = Vector3.xAxis, Vitesse = 15 }, D)).never.to.be.ok()
 			expect(O.tapisDepuisAttributs({ Direction = Vector3.xAxis, Vitesse = 0 }, D)).never.to.be.ok()
-			expect(O.ventDepuisAttributs({ Direction = Vector3.xAxis, Vitesse = 31 }, D)).never.to.be.ok()
+			expect(O.ventDepuisAttributs({ Direction = Vector3.xAxis, Vitesse = 15 }, D)).to.be.ok()
+			expect(O.ventDepuisAttributs({ Direction = Vector3.xAxis, Vitesse = 15.01 }, D)).never.to.be.ok()
 			expect(O.ventDepuisAttributs({ Direction = Vector3.xAxis, Vitesse = -5 }, D)).never.to.be.ok()
 		end)
 	end)
@@ -443,8 +444,13 @@ return function()
 			expect(verdictH(Reglages.TAPIS_VITESSE_MAX * W)).never.to.be.ok()
 		end)
 
-		it("le vent par défaut ne fait pas ramener le joueur, même traversé toute la fenêtre", function()
-			expect(verdictH(Reglages.VENT_VITESSE * W)).never.to.be.ok()
+		it("le vent le plus fort permis (15 studs/s, décision du 2026-12-14) ne fait pas ramener le joueur", function()
+			expect(Reglages.VENT_VITESSE_MAX).to.equal(15)
+			expect(Reglages.VENT_VITESSE <= Reglages.VENT_VITESSE_MAX).to.equal(true)
+			expect(verdictH(Reglages.VENT_VITESSE_MAX * W)).never.to.be.ok()
+			local d = O.defauts()
+			expect(O.ventDepuisAttributs({ Direction = Vector3.xAxis, Vitesse = 15 }, d)).to.be.ok()
+			expect(O.ventDepuisAttributs({ Direction = Vector3.xAxis, Vitesse = 15.5 }, d)).never.to.be.ok()
 		end)
 
 		it("le contrôle n'est pas creux : un transport deux fois plus rapide ferait ramener le joueur", function()

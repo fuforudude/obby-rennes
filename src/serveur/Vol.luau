@@ -6,7 +6,7 @@
 --
 -- Ce que fait l'accord d'un vol (dans cet ordre) :
 --   1. Parcours.marquerVol (le vol est refusé s'il rend false) : la course du joueur n'est plus classable et son aura est figée (Regles.estClassable,
---      Regles.auraCompte), et serveur/Ascension y lit la même marque (Parcours.aVole) pour la tentative d'ascension.
+--      Regles.auraCompte), et serveur/Ascension y lit la même marque (Parcours.courseMarquee) pour la tentative d'ascension.
 --      Ça dure jusqu'à « Recommencer » (la course est alors remplacée par une neuve). Le vol valide en revanche les
 --      checkpoints et sauvegarde l'étape : c'est voulu.
 --   2. Capacites.entrerVol : la surveillance des déplacements cesse de juger ce joueur, sa fenêtre se réamorce à chaque

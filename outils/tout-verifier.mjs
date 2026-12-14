@@ -133,6 +133,8 @@ etape("Génération de la carte, carte commitée = carte générée", () => {
 
 reussir("Contrôle des contrats (tags, checkpoints 0..nbEtapes de chaque monde)", ...lune("outils/monde/verifier-contrats.luau"));
 reussir("Contrôle des bords (ce qui paraît solide porte le joueur)", ...lune("outils/monde/verifier-bords.luau"));
+// Planchers anti-triche des temps de monde (Reglages.MONDE_TEMPS_MIN_CLASSABLE) calés sur les checkpoints des cartes.
+reussir("Planchers de temps des mondes (calés sur les cartes)", ...lune("outils/tests/verifier-planchers.luau"));
 // Registre des cartes (outils/monde/monde.json, lu aussi par generer.luau et verifier-contrats.luau) : chaque carte
 // nomme son contrôle de carte (« controle »), lancé ici sans argument (il lit ses cartes par défaut). Une carte sans
 // contrôle, ou dont le contrôle n'existe pas, est refusée : ajouter une carte, c'est aussi la contrôler.

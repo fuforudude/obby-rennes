@@ -74,17 +74,18 @@ export type EtatSommet = { recordSommet: boolean? }
 
 --- Le sommet vient-il d'être atteint ? Vrai seulement au passage « sommet pas atteint » -> « atteint » entre l'état
 --- `avant` (nil : première réception) et `apres` : ni sur un état répété, ni sur un premier message déjà au sommet.
---- Les sons et l'affichage du sommet (client/Interface/Sommet) s'appuient sur cette seule détection.
+--- L'affichage du sommet (client/Interface/Sommet) s'appuie sur cette détection ; le son, lui, part de FinMonde.
 function Sons.sommetAtteint(avant: EtatSommet?, apres: EtatSommet): boolean
 	return avant ~= nil and avant.recordSommet == nil and apres.recordSommet ~= nil
 end
 
---- L'effet à jouer quand l'état de l'ascension passe de `avant` à `apres`, ou nil (voir `sommetAtteint`).
-function Sons.sommet(avant: EtatSommet?, apres: EtatSommet): string?
-	if not Sons.sommetAtteint(avant, apres) then
+--- L'effet à jouer à la fin d'un monde (charge du remote FinMonde, partage/Remotes ; tuto et sommet de la tour
+--- compris : c'est le seul son d'arrivée), ou nil pour une charge abîmée.
+function Sons.finMonde(fin: any): string?
+	if typeof(fin) ~= "table" or typeof(fin.monde) ~= "string" or typeof(fin.record) ~= "boolean" then
 		return nil
 	end
-	return Sons.arrivee(apres.recordSommet == true)
+	return Sons.arrivee(fin.record)
 end
 
 return Sons

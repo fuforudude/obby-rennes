@@ -96,37 +96,26 @@ return function()
 		end)
 	end)
 
+	describe("fin d'un monde (remote FinMonde, tuto et tour compris)", function()
+		it("le son de record si le temps est battu, sinon celui d'arrivée", function()
+			expect(Sons.finMonde({ monde = "ciel", temps = 400, classable = true, record = true })).to.equal("record")
+			expect(Sons.finMonde({ monde = "tuto", temps = 90, classable = true, record = false })).to.equal("arrivee")
+			expect(Sons.finMonde({ monde = "tour", temps = 90, classable = false, record = false })).to.equal("arrivee")
+		end)
+
+		it("une charge abîmée ne joue rien", function()
+			expect(Sons.finMonde(nil)).never.to.be.ok()
+			expect(Sons.finMonde("fin")).never.to.be.ok()
+			expect(Sons.finMonde({ monde = "ciel" })).never.to.be.ok()
+		end)
+	end)
+
 	describe("sommet de la tour", function()
 		local EN_COURS = { recordSommet = nil }
 		local ARRIVE = { recordSommet = false }
 		local RECORD = { recordSommet = true }
 
-		it("au sommet, le son de record si le temps est battu, sinon celui d'arrivée", function()
-			expect(Sons.sommet(EN_COURS, RECORD)).to.equal("record")
-			expect(Sons.sommet(EN_COURS, ARRIVE)).to.equal("arrivee")
-		end)
-
-		it("une seule fois par montée : les états répétés ne rejouent rien", function()
-			expect(Sons.sommet(RECORD, RECORD)).never.to.be.ok()
-			expect(Sons.sommet(ARRIVE, ARRIVE)).never.to.be.ok()
-		end)
-
-		it("rien pendant la montée, ni en repartant du pied", function()
-			expect(Sons.sommet(EN_COURS, EN_COURS)).never.to.be.ok()
-			expect(Sons.sommet(RECORD, EN_COURS)).never.to.be.ok()
-		end)
-
-		it("la montée suivante joue de nouveau", function()
-			expect(Sons.sommet(RECORD, EN_COURS)).never.to.be.ok()
-			expect(Sons.sommet(EN_COURS, ARRIVE)).to.equal("arrivee")
-		end)
-
-		it("un premier message reçu déjà au sommet (file, rappel) ne joue rien", function()
-			expect(Sons.sommet(nil, RECORD)).never.to.be.ok()
-			expect(Sons.sommet(nil, ARRIVE)).never.to.be.ok()
-			expect(Sons.sommet(nil, EN_COURS)).never.to.be.ok()
-		end)
-
+		-- Le son du sommet est celui de la fin du monde (FinMonde) : plus de son à part, qui le doublerait.
 		it("sommetAtteint : la détection partagée avec l'affichage du sommet", function()
 			expect(Sons.sommetAtteint(EN_COURS, RECORD)).to.equal(true)
 			expect(Sons.sommetAtteint(EN_COURS, ARRIVE)).to.equal(true)

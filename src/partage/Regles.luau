@@ -14,6 +14,7 @@ export type Course = {
 	serie: number, -- checkpoints enchaînés depuis la dernière chute (multiplicateur d'aura)
 	chutes: number, -- chutes pendant cette course
 	vol: boolean, -- le joueur a volé (mode testeur, serveur/Vol) pendant cette course : ni classement, ni aura, jusqu'à « Recommencer »
+	suspect: boolean, -- la surveillance (serveur/Capacites) a vu un déplacement impossible pendant cette course : pas classée
 }
 
 -- Barème de l'aura (les valeurs du jeu sont dans Reglages ; les tests passent les leurs).
@@ -166,13 +167,14 @@ function Regles.nomClassementMonde(idMonde: string): string
 	return `TempsMonde_{idMonde}_v1`
 end
 
---- Temps en dessous duquel un monde est impossible à la main : il n'entre pas au classement.
+--- Temps en dessous duquel un monde est impossible à la main : il n'entre pas au classement. Un monde après la tour
+--- sans plancher dans `MONDE_TEMPS_MIN_CLASSABLE` n'est jamais classé (outils/tests/verifier-planchers.luau l'exige).
 function Regles.tempsMinClassable(
 	idMonde: string,
 	reglages: {
 		TEMPS_MIN_CLASSABLE: number,
 		ASCENSION_TEMPS_MIN_CLASSABLE: number,
-		MONDE_TEMPS_MIN_CLASSABLE: number,
+		MONDE_TEMPS_MIN_CLASSABLE: { [string]: number },
 	}
 ): number
 	if idMonde == TUTO then
@@ -180,16 +182,35 @@ function Regles.tempsMinClassable(
 	elseif idMonde == TOUR then
 		return reglages.ASCENSION_TEMPS_MIN_CLASSABLE
 	end
-	return reglages.MONDE_TEMPS_MIN_CLASSABLE
+	return reglages.MONDE_TEMPS_MIN_CLASSABLE[idMonde] or math.huge
+end
+
+-- Un checkpoint vu d'en haut : centre (x, z) et taille de sa dalle sur le plan.
+export type CheckpointPlan = { x: number, z: number, tailleX: number, tailleZ: number }
+
+--- Temps (s) en dessous duquel personne ne relie ces checkpoints, dans l'ordre, sans alerte de la surveillance : la
+--- longueur du chemin le plus court sur le plan (de bord de dalle à bord de dalle, moins 4 studs pour la largeur du
+--- personnage) à `vitesse` studs/s (Capacites.vitessePlafond, avec une marge). Sert à caler MONDE_TEMPS_MIN_CLASSABLE.
+function Regles.plancherMonde(checkpoints: { CheckpointPlan }, vitesse: number): number
+	local longueur = 0
+	for i = 1, #checkpoints - 1 do
+		local a, b = checkpoints[i], checkpoints[i + 1]
+		local rayonA = math.sqrt(a.tailleX ^ 2 + a.tailleZ ^ 2) / 2
+		local rayonB = math.sqrt(b.tailleX ^ 2 + b.tailleZ ^ 2) / 2
+		local ecart = math.sqrt((b.x - a.x) ^ 2 + (b.z - a.z) ^ 2) - rayonA - rayonB - 4
+		longueur += math.max(0, ecart)
+	end
+	return longueur / vitesse
 end
 
 --- Course qui démarre au départ, chrono lancé.
 function Regles.nouvelleCourse(maintenant: number): Course
-	return { debut = maintenant, passages = 0, reprise = false, serie = 0, chutes = 0, vol = false }
+	return { debut = maintenant, passages = 0, reprise = false, serie = 0, chutes = 0, vol = false, suspect = false }
 end
 
 --- Course du monde où le joueur vient d'entrer : chrono lancé maintenant. Un vol de la course précédente suit le joueur
---- (non classable, aura figée) jusqu'à « Recommencer », comme avant les mondes.
+--- (non classable, aura figée) jusqu'à « Recommencer », comme avant les mondes ; pas une alerte de la surveillance, qui
+--- ne vaut que pour la course où elle est tombée.
 function Regles.courseSuivante(ancienne: Course?, maintenant: number): Course
 	local course = Regles.nouvelleCourse(maintenant)
 	course.vol = ancienne ~= nil and ancienne.vol
@@ -198,12 +219,18 @@ end
 
 --- Course reprise à un checkpoint sauvegardé : le chrono tourne mais le temps ne sera pas classé.
 function Regles.courseReprise(maintenant: number): Course
-	return { debut = maintenant, passages = 0, reprise = true, serie = 0, chutes = 0, vol = false }
+	return { debut = maintenant, passages = 0, reprise = true, serie = 0, chutes = 0, vol = false, suspect = false }
 end
 
---- La course entre-t-elle au classement ? D'une traite, sans passage payant, sans vol, et pas plus rapide que possible.
+--- La course entre-t-elle au classement ? D'une traite, sans passage payant, sans vol, sans alerte de la surveillance,
+--- et pas plus rapide que possible.
 function Regles.estClassable(course: Course, duree: number, tempsMin: number): boolean
-	return course.debut ~= nil and course.passages == 0 and not course.reprise and not course.vol and duree >= tempsMin
+	return course.debut ~= nil
+		and course.passages == 0
+		and not course.reprise
+		and not course.vol
+		and not course.suspect
+		and duree >= tempsMin
 end
 
 --- L'aura de cette course compte-t-elle ? Non dès que le joueur a volé : ni gain ni perte. Le classement de l'aura reçoit
@@ -262,11 +289,19 @@ local function lireVersion(brutes: { [any]: any }): number
 	return if typeof(version) == "number" and version >= 1 and version < math.huge then version else 1
 end
 
---- La sauvegarde vient-elle d'un code plus récent que celui-ci (`version` > VERSION_DONNEES) ? Arrive pendant un
---- déploiement, quand un ancien serveur charge un joueur déjà passé par un nouveau. `migrer` ne sait pas lire ces
---- données sans jeter les champs qu'il ne connaît pas : src/serveur/Donnees.luau ne les touche pas et renvoie le joueur.
+--- La sauvegarde vient-elle d'un code plus récent que celui-ci ? Arrive pendant un déploiement, quand un ancien serveur
+--- charge un joueur déjà passé par un nouveau. `migrer` ne sait pas lire ces données sans jeter les champs qu'il ne
+--- connaît pas : src/serveur/Donnees.luau ne les touche pas et renvoie le joueur. Plus récente : `version` >
+--- VERSION_DONNEES, ou version actuelle avec un `monde` (chaîne) que ce code ne connaît pas (monde ajouté par un
+--- serveur plus récent qui aurait oublié de monter la version, voir src/partage/Mondes.luau) : le redéduire renverrait
+--- le joueur en arrière, et la sauvegarde suivante écraserait sa progression.
 function Regles.estPlusRecente(entree: any): boolean
-	return typeof(entree) == "table" and lireVersion(entree) > VERSION_DONNEES
+	if typeof(entree) ~= "table" then
+		return false
+	end
+	local version = lireVersion(entree)
+	return version > VERSION_DONNEES
+		or (version == VERSION_DONNEES and type(entree.monde) == "string" and Mondes.obtenir(entree.monde) == nil)
 end
 
 --- Remet des données lues (peut-être anciennes ou abîmées) dans la forme actuelle, sans rien perdre d'utile.
@@ -284,8 +319,8 @@ function Regles.migrer(entree: any, nbEtapes: number): Donnees
 	for v = math.floor(lireVersion(brutes)), VERSION_DONNEES - 1 do
 		MIGRATIONS[v](brutes, nbEtapes)
 	end
-	-- Monde abîmé ou inconnu (une v3 ne l'écrit jamais) : redéduit comme la migration 2 -> 3, plutôt que de renvoyer le
-	-- joueur au tout début.
+	-- Monde abîmé (pas une chaîne ; une v3 ne l'écrit jamais) : redéduit comme la migration 2 -> 3, plutôt que de renvoyer
+	-- le joueur au tout début. Un nom inconnu, lui, vient d'un serveur plus récent (`estPlusRecente`) et n'arrive pas ici.
 	local monde = Mondes.obtenir(brutes.monde)
 	if monde == nil then
 		monde = if tutoTermine(brutes, nbEtapes) then Mondes.obtenir(TOUR) else Mondes.premier()
@@ -408,6 +443,28 @@ function Regles.formaterAura(aura: number): string
 	local chiffres = tostring(math.max(0, math.floor(aura)))
 	local resultat = chiffres:reverse():gsub("(%d%d%d)", "%1 "):reverse()
 	return (resultat:gsub("^ ", ""))
+end
+
+export type DecisionAchat = "accorde" | "plusTard"
+
+--- Achat « Passer l'étape » (ProcessReceipt, src/serveur/Boutique.luau) : « accorde » seulement quand l'étape est
+--- donnée ET sauvegardée. `passer()` donne l'étape et rend false s'il n'y en a pas à passer (tour, arrivée, données ou
+--- course pas prêtes) : l'achat n'est alors ni mémorisé ni accordé, Roblox le représentera (à la connexion suivante),
+--- jamais perdu. Un achat déjà traité (même identifiant) n'est jamais redonné, seulement sauvegardé s'il ne l'était pas.
+function Regles.traiterAchat(
+	donnees: Donnees,
+	idAchat: string,
+	max: number,
+	passer: () -> boolean,
+	sauvegarder: () -> boolean
+): DecisionAchat
+	if not Regles.achatDejaTraite(donnees.achats, idAchat) then
+		if not passer() then
+			return "plusTard"
+		end
+		Regles.memoriserAchat(donnees.achats, idAchat, max)
+	end
+	return if sauvegarder() then "accorde" else "plusTard"
 end
 
 function Regles.achatDejaTraite(achats: { string }, idAchat: string): boolean

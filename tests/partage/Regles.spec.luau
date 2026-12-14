@@ -752,16 +752,34 @@ return function()
 			expect(d.etape).to.equal(12)
 		end)
 
-		it("un monde abîmé ou inconnu est redéduit comme à la migration (tuto fini : pied de la tour)", function()
-			for _, abime in { "inconnu", 42, "", {} } do
-				local fini = Regles.migrer(v3({ monde = abime, etape = 5, tutoFini = true }), 15)
-				expect(fini.monde).to.equal("tour")
-				expect(fini.etape).to.equal(0)
-				local enRoute = Regles.migrer(v3({ monde = abime, etape = 5, tutoFini = false }), 15)
-				expect(enRoute.monde).to.equal("tuto")
-				expect(enRoute.etape).to.equal(5)
+		it(
+			"une v3 dont le monde est un nom inconnu vient d'un serveur plus récent : jamais migrée ni réécrite",
+			function()
+				-- Un monde ajouté par un serveur plus récent : le redéduire renverrait le joueur au pied de la tour et la
+				-- sauvegarde suivante écraserait sa progression. Donnees.luau ne touche pas une sauvegarde plus récente.
+				for _, nom in { "glace", "inconnu", "" } do
+					expect(Regles.estPlusRecente(v3({ monde = nom, etape = 5 }))).to.equal(true)
+				end
+				for _, connu in { "tuto", "tour", "ciel", "usine" } do
+					expect(Regles.estPlusRecente(v3({ monde = connu, etape = 0 }))).to.equal(false)
+				end
 			end
-		end)
+		)
+
+		it(
+			"un monde abîmé (pas une chaîne) est redéduit comme à la migration (tuto fini : pied de la tour)",
+			function()
+				expect(Regles.estPlusRecente(v3({ monde = 42 }))).to.equal(false)
+				for _, abime in { 42, {}, true } :: { any } do
+					local fini = Regles.migrer(v3({ monde = abime, etape = 5, tutoFini = true }), 15)
+					expect(fini.monde).to.equal("tour")
+					expect(fini.etape).to.equal(0)
+					local enRoute = Regles.migrer(v3({ monde = abime, etape = 5, tutoFini = false }), 15)
+					expect(enRoute.monde).to.equal("tuto")
+					expect(enRoute.etape).to.equal(5)
+				end
+			end
+		)
 
 		it("garde les records des mondes et écarte ceux qui sont abîmés", function()
 			local d = Regles.migrer(
@@ -930,12 +948,59 @@ return function()
 		end)
 
 		it("temps minimal classable : celui du tuto, celui de la tour, celui des nouveaux mondes", function()
-			local reglages =
-				{ TEMPS_MIN_CLASSABLE = 45, ASCENSION_TEMPS_MIN_CLASSABLE = 15, MONDE_TEMPS_MIN_CLASSABLE = 60 }
+			local reglages = {
+				TEMPS_MIN_CLASSABLE = 45,
+				ASCENSION_TEMPS_MIN_CLASSABLE = 15,
+				MONDE_TEMPS_MIN_CLASSABLE = { ciel = 39, usine = 42 },
+			}
 			expect(Regles.tempsMinClassable("tuto", reglages)).to.equal(45)
 			expect(Regles.tempsMinClassable("tour", reglages)).to.equal(15)
-			expect(Regles.tempsMinClassable("ciel", reglages)).to.equal(60)
-			expect(Regles.tempsMinClassable("usine", reglages)).to.equal(60)
+			expect(Regles.tempsMinClassable("ciel", reglages)).to.equal(39)
+			expect(Regles.tempsMinClassable("usine", reglages)).to.equal(42)
+		end)
+
+		it("un monde sans plancher n'est jamais classé (outils/tests/verifier-planchers.luau l'exige)", function()
+			local reglages =
+				{ TEMPS_MIN_CLASSABLE = 45, ASCENSION_TEMPS_MIN_CLASSABLE = 15, MONDE_TEMPS_MIN_CLASSABLE = {} }
+			expect(Regles.tempsMinClassable("glace", reglages)).to.equal(math.huge)
+		end)
+
+		it("le plancher d'un monde : la longueur au plus court entre ses checkpoints, à la vitesse plafond", function()
+			-- 3 checkpoints alignés tous les 100 studs, dalles de 10 × 10 (rayon 7,07) : 100 - 2 × 7,07 - 4 (largeur du
+			-- personnage) = 81,86 studs par écart, à 60 studs/s.
+			local cp = function(x: number)
+				return { x = x, z = 0, tailleX = 10, tailleZ = 10 }
+			end
+			local t = Regles.plancherMonde({ cp(0), cp(100), cp(200) }, 60)
+			expect(math.abs(t - 2 * (100 - 2 * math.sqrt(50) - 4) / 60) < 1e-6).to.equal(true)
+			-- Deux dalles qui se touchent : aucun écart négatif.
+			expect(Regles.plancherMonde({ cp(0), cp(5) }, 60)).to.equal(0)
+		end)
+
+		it(
+			"chaque monde après la tour a son plancher (calé sur sa carte par outils/tests/verifier-planchers)",
+			function()
+				local Reglages = require(ReplicatedStorage.Partage.Reglages)
+				for _, id in { "ciel", "usine" } do
+					local plancher = Reglages.MONDE_TEMPS_MIN_CLASSABLE[id]
+					expect(type(plancher)).to.equal("number")
+					expect(plancher > 20).to.equal(true)
+				end
+			end
+		)
+
+		it("une alerte de la surveillance rend la course non classable, dans tous les mondes", function()
+			local course = Regles.nouvelleCourse(0)
+			expect(course.suspect).to.equal(false)
+			course.suspect = true
+			expect(Regles.estClassable(course, 600, 60)).to.equal(false)
+			expect(Regles.courseReprise(0).suspect).to.equal(false)
+		end)
+
+		it("une alerte ne suit pas le joueur dans le monde suivant (une course neuve, un chrono neuf)", function()
+			local ancienne = Regles.nouvelleCourse(0)
+			ancienne.suspect = true
+			expect(Regles.courseSuivante(ancienne, 500).suspect).to.equal(false)
 		end)
 
 		it(
@@ -1001,6 +1066,51 @@ return function()
 			ancienne.vol = true
 			expect(Regles.courseSuivante(ancienne, 500).vol).to.equal(true)
 			expect(Regles.courseSuivante(nil, 500).vol).to.equal(false)
+		end)
+	end)
+
+	describe("achat « Passer l'étape » (ProcessReceipt)", function()
+		local function essai(passe: boolean, sauve: boolean, deja: { string }?)
+			local d = Regles.donneesNeuves()
+			d.achats = deja or {}
+			local appels = { passer = 0, sauver = 0 }
+			local decision = Regles.traiterAchat(d, "achat-1", 100, function()
+				appels.passer += 1
+				return passe
+			end, function()
+				appels.sauver += 1
+				return sauve
+			end)
+			return decision, d, appels
+		end
+
+		it("étape donnée et sauvegardée : achat accordé et mémorisé", function()
+			local decision, d = essai(true, true)
+			expect(decision).to.equal("accorde")
+			expect(Regles.achatDejaTraite(d.achats, "achat-1")).to.equal(true)
+		end)
+
+		it(
+			"aucune étape à passer (tour, arrivée, pas chargé) : pas accordé, pas mémorisé, rien de sauvé",
+			function()
+				local decision, d, appels = essai(false, true)
+				expect(decision).to.equal("plusTard")
+				expect(Regles.achatDejaTraite(d.achats, "achat-1")).to.equal(false)
+				expect(appels.sauver).to.equal(0)
+			end
+		)
+
+		it("sauvegarde ratée : pas accordé (Roblox redemandera)", function()
+			local decision = essai(true, false)
+			expect(decision).to.equal("plusTard")
+		end)
+
+		it("achat déjà traité : accordé sans redonner l'étape", function()
+			local decision, _, appels = essai(true, true, { "achat-1" })
+			expect(decision).to.equal("accorde")
+			expect(appels.passer).to.equal(0)
+			-- Déjà donné mais pas encore sauvegardé (sauvegarde ratée au premier essai) : on attend qu'elle passe.
+			expect((essai(true, false, { "achat-1" }))).to.equal("plusTard")
 		end)
 	end)
 

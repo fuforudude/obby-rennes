@@ -16,6 +16,11 @@
 -- à « Recommencer » ou au chargement suivant (`Regles.migrer`). Un monde franchi n'est jamais perdu. Dernier monde : pas
 -- de suivant, le joueur reste à l'arrivée.
 --
+-- Anti-triche des classements : une alerte de la surveillance (`Capacites.surAlerte`) marque la course en cours
+-- (`Course.suspect`), dans tous les mondes : elle n'est plus classable jusqu'à la course suivante (« Recommencer », monde
+-- suivant, retour en jeu). Mourir ne l'efface pas : la course survit à la réapparition. Le temps doit aussi dépasser le
+-- plancher du monde (`Regles.tempsMinClassable`).
+--
 -- Attributs du joueur tenus à jour à chaque envoi d'état : `Monde`, `EtapeMonde`, `DebutMonde` (partage/Mondes).
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -35,6 +40,9 @@ local Remotes = require(ReplicatedStorage.Partage.Remotes)
 local pcallAvecErreur: (...any) -> (boolean, any) = pcall :: any
 
 local TUTO = "tuto"
+-- Placement loin du joueur (transition entre mondes, retour en jeu) : on attend au plus ce délai (s) que le client ait
+-- chargé les environs de la destination (streaming), pour qu'il n'arrive pas au-dessus du vide.
+local DELAI_STREAMING = 3
 
 local etatCourse: RemoteEvent
 local arrivee: RemoteEvent
@@ -144,9 +152,15 @@ local function placer(joueur: Player, passer: boolean)
 	if not racine then
 		return
 	end
+	local position = cp.Position + Vector3.new(0, cp.Size.Y / 2 + 3, 0)
+	-- Le client charge les environs de la destination avant d'y être posé (le monde suivant est loin, hors de son
+	-- streaming). Un échec ou le délai dépassé n'empêchent pas le placement.
+	pcall(joueur.RequestStreamAroundAsync, joueur, position, DELAI_STREAMING)
+	if joueur.Character ~= personnage or racine.Parent ~= personnage then
+		return -- mort ou parti pendant l'attente : sa réapparition le placera
+	end
 	-- Monde et EtapeMonde posés dans la même image que la téléportation (l'interface change de monde avec elle).
 	envoyerEtat(joueur)
-	local position = cp.Position + Vector3.new(0, cp.Size.Y / 2 + 3, 0)
 	personnage:PivotTo(CFrame.lookAt(position, position + Vector3.xAxis))
 	-- Sans ça, un joueur replacé en pleine chute (renvoi au checkpoint dans la tour) arrive avec sa vitesse de chute.
 	if racine:IsA("BasePart") then
@@ -350,7 +364,7 @@ function Parcours.apresFinMonde(fonction: (Player, Remotes.FinMonde) -> ())
 end
 
 --- Ajoute une condition pour qu'une arrivée soit classable : `fonction(joueur, idMonde)` rend false pour la refuser
---- (Ascension : une alerte de la surveillance dans la tour). Une erreur vaut un refus.
+--- (Ascension : sa tentative). Une erreur vaut un refus.
 function Parcours.conditionClassable(fonction: (Player, string) -> boolean)
 	table.insert(conditionsClassable, fonction)
 end
@@ -367,11 +381,11 @@ function Parcours.marquerVol(joueur: Player): boolean
 	return true
 end
 
---- Le joueur a-t-il volé depuis son dernier « Recommencer » ? Lu par serveur/Ascension pour que la tentative en cours
---- soit non classable, par le même chemin que les alertes de la surveillance.
-function Parcours.aVole(joueur: Player): boolean
+--- La course en cours est-elle marquée par la surveillance : vol (depuis le dernier « Recommencer ») ou alerte d'un
+--- déplacement impossible (depuis le début de la course) ? Lu par serveur/Ascension (aura des étages, état affiché).
+function Parcours.courseMarquee(joueur: Player): boolean
 	local course = courses[joueur]
-	return course ~= nil and course.vol
+	return course ~= nil and (course.vol or course.suspect)
 end
 
 --- Replace le joueur sur son dernier checkpoint du monde en cours, sans le faire passer au monde suivant. Sert à
@@ -465,6 +479,13 @@ function Parcours.demarrer()
 	-- Un déblocage change l'état de la course (`capacites`) : on le renvoie, sans attendre le prochain checkpoint.
 	Capacites.surDeblocage(function(joueur)
 		envoyerEtat(joueur)
+	end)
+	-- Alerte de la surveillance : la course en cours n'est plus classable, tout de suite et jusqu'à la suivante.
+	Capacites.surAlerte(function(joueur)
+		local course = courses[joueur]
+		if course then
+			course.suspect = true
+		end
 	end)
 
 	local function suivre(joueur: Player)

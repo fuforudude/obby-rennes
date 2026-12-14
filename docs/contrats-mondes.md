@@ -76,7 +76,7 @@ contrôle de carte doit échouer dessus). Seule la poussée du marteau est plafo
 | `TapisRoulant` | `Direction` | Vector3, ramenée à l'horizontale et à l'unité | obligatoire | composante horizontale non nulle |
 | | `Vitesse` | number, studs/s | `TAPIS_VITESSE` 10 | > 0, ≤ `TAPIS_VITESSE_MAX` 14 |
 | `Vent` | `Direction` | Vector3, ramenée à l'horizontale et à l'unité | obligatoire | composante horizontale non nulle |
-| | `Vitesse` | number, studs/s ajoutés au joueur dans la zone | `VENT_VITESSE` 12 | > 0, ≤ `VENT_VITESSE_MAX` 30 |
+| | `Vitesse` | number, studs/s ajoutés au joueur dans la zone | `VENT_VITESSE` 12 | > 0, ≤ `VENT_VITESSE_MAX` 15 (décision du 2026-12-14) |
 | `BlocRythme` | `Periode` | number, s, un cycle | `BLOC_PERIODE` 4 | > 0 |
 | | `DureeAbsence` | number, s disparu | `BLOC_ABSENCE` 1,5 | > 0, et absence + clignotement < période |
 | | `Decalage` | number, s (instant où il disparaît) | 0 | fini |
