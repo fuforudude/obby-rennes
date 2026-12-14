@@ -23,7 +23,9 @@
 -- déjà en cours (streaming, arrivée du joueur) se cale sur l'heure serveur de `Debut`. Le serveur, lui, juge le
 -- contact sur son propre `Debut`.
 -- Streaming : les objets arrivent et partent avec leur tag (GetInstanceAddedSignal / RemovedSignal) ; la pointe d'un
--- piège peut arriver après son Model, elle est cherchée tant qu'elle manque (dans le Model seulement).
+-- piège peut arriver après son Model, elle est cherchée tant qu'elle manque (dans le Model seulement). Sa pose rentrée
+-- est retenue à sa première arrivée (`posesRepos`) : Roblox ne garantit pas qu'une pièce qui revient du streaming a
+-- perdu la pose que ce client lui avait donnée (pointe sortie).
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -57,6 +59,9 @@ type Piege = {
 }
 
 local lasers: { [Instance]: Laser } = {}
+-- shortcut: jamais vidée (quelques dizaines de pointes, jamais détruites en jeu) ; à vider sur Destroying si la carte
+-- se met à en détruire.
+local posesRepos: { [BasePart]: CFrame } = {}
 local pieges: { [Instance]: Piege } = {}
 local demarre = false
 
@@ -110,10 +115,12 @@ local function pointeDe(piege: Piege): BasePart?
 		piege.pointe = nil
 		return nil
 	end
-	-- Une pointe qui arrive est à sa pose rentrée : le serveur ne la déplace jamais.
+	-- Le serveur ne la déplace jamais : sa première pose vue est la pose rentrée.
+	local pose = posesRepos[trouvee] or trouvee.CFrame
+	posesRepos[trouvee] = pose
 	piege.pointe = trouvee
-	piege.pose = trouvee.CFrame
-	piege.avancement = 0
+	piege.pose = pose
+	piege.avancement = -1 -- hors de [0, 1] : la prochaine image la repose, même si elle revient sortie
 	return trouvee
 end
 

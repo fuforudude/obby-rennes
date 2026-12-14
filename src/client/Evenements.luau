@@ -13,7 +13,9 @@
 -- Streaming (StreamingEnabled) : les pièces d'un objet et son `Preavis` peuvent arriver après le signal du tag, ou
 -- partir. La liste des pièces et le préavis sont donc tenus à jour par DescendantAdded / DescendantRemoving de chaque
 -- objet (jamais de GetDescendants par image) ; une pièce arrivée hors de sa fenêtre est rangée aussitôt. Toutes les
--- connexions d'un objet sont coupées quand il quitte le tag, est détruit ou sort du monde.
+-- connexions d'un objet sont coupées quand il quitte le tag, est détruit ou sort du monde. Le pivot posé, la place de
+-- chaque pièce et du préavis sont retenus à leur première arrivée (`pivotsRepos`, `posesRepos`) : Roblox ne garantit
+-- pas qu'une pièce qui revient du streaming a perdu la place que ce client lui avait donnée (rangée, en plein trajet).
 --
 -- Contact : si le personnage local touche une pièce de l'objet pendant le danger, le client le signale au serveur
 -- (RemoteEvent ToucheParEvenement) qui vérifie et tue le joueur. Pourquoi pas `humanoide.Health = 0` ou
@@ -51,6 +53,10 @@ type Evenement = {
 }
 
 local evenements: { Evenement } = {}
+-- shortcut: jamais vidées (quelques centaines de pièces, jamais détruites en jeu) ; à vider sur Destroying si la carte
+-- se met à en détruire.
+local pivotsRepos: { [Instance]: CFrame } = {}
+local posesRepos: { [Instance]: CFrame } = {}
 local parObjet: { [Instance]: Evenement } = {}
 local demarre = false
 
@@ -61,6 +67,13 @@ local humanoide: Humanoid? = nil
 local dernierSignalement = -math.huge
 
 local toucheParEvenement: RemoteEvent? = nil
+
+--- La valeur retenue pour `objet` à sa première arrivée, ou `actuelle` (retenue) si c'est la première.
+local function retenir(memoire: { [Instance]: CFrame }, objet: Instance, actuelle: CFrame): CFrame
+	local repos = memoire[objet] or actuelle
+	memoire[objet] = repos
+	return repos
+end
 
 --- La pièce (ou un de ses descendants) est-elle le préavis ?
 local function estDansPreavis(descendant: Instance, preavis: BasePart?): boolean
@@ -83,18 +96,16 @@ local function ajouterPiece(evenement: Evenement, partie: BasePart)
 	if evenement.pieces[partie] or estDansPreavis(partie, evenement.preavis) then
 		return
 	end
-	local decalage = evenement.posee:ToObjectSpace(partie.CFrame)
+	local decalage = evenement.posee:ToObjectSpace(retenir(posesRepos, partie, partie.CFrame))
 	evenement.pieces[partie] = { decalage = decalage, demi = partie.Size / 2 }
-	if evenement.poseCourante ~= evenement.posee then
-		partie.CFrame = evenement.poseCourante * decalage
-	end
+	partie.CFrame = evenement.poseCourante * decalage
 end
 
 --- Le préavis est là : on retient sa place de la carte et on le range tout de suite (la prochaine image le remet
 --- dans son état du moment).
 local function definirPreavis(evenement: Evenement, preavis: BasePart)
 	evenement.preavis = preavis
-	evenement.preavisPose = preavis.CFrame
+	evenement.preavisPose = retenir(posesRepos, preavis, preavis.CFrame)
 	for partie in evenement.pieces do
 		if estDansPreavis(partie, preavis) then
 			evenement.pieces[partie] = nil
@@ -134,12 +145,12 @@ end
 local function initialiser(evenement: Evenement)
 	local objet = evenement.objet
 	evenement.pret = true
-	evenement.posee = objet:GetPivot()
+	evenement.posee = retenir(pivotsRepos, objet, objet:GetPivot())
 	evenement.poseCourante = evenement.posee
 	local candidat = objet:FindFirstChild("Preavis")
 	if candidat and candidat:IsA("BasePart") then
 		evenement.preavis = candidat
-		evenement.preavisPose = candidat.CFrame
+		evenement.preavisPose = retenir(posesRepos, candidat, candidat.CFrame)
 	elseif candidat then
 		warn(`[Evenements] {objet:GetFullName()}.Preavis n'est pas une BasePart : ignoré`)
 	end
