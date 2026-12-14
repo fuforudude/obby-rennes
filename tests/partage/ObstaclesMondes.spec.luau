@@ -305,4 +305,155 @@ return function()
 			expect(sans("Decalage", "midi")).never.to.be.ok()
 		end)
 	end)
+
+	describe("marteau : contact jugé par le serveur (critère 11)", function()
+		local attributs = {
+			Pivot = Vector3.new(0, 20, 0),
+			Axe = Vector3.xAxis,
+			Amplitude = 60,
+			Periode = 4,
+			Decalage = T0,
+		}
+		local pose = CFrame.new(0, 10, 0) -- la tête, une boîte de 2 × 2 × 2 sous le pivot
+		local demi = Vector3.new(1, 1, 1)
+		local marge = Vector3.new(0.8, 2, 0.8)
+		local function poussee(t: number, point: Vector3, a: any?): Vector3?
+			local p = O.marteauDepuisAttributs(a or attributs, D) :: any
+			return O.pousseeMarteau(O.poseMarteau(pose, t, p), demi, t, p, point, marge)
+		end
+
+		it("le joueur touché est poussé à la vitesse des poussoirs, dans le sens où passe le marteau", function()
+			local v = poussee(T0, Vector3.new(0, 10, 0)) :: Vector3
+			expect(v).to.be.ok()
+			expect(procheV(v, Vector3.new(0, 0, -60))).to.equal(true)
+		end)
+
+		it("au bout de sa course, il pousse dans le sens où il repart", function()
+			local p = O.marteauDepuisAttributs(attributs, D) :: any
+			local tete = O.poseMarteau(pose, T0 + 1, p).Position
+			local v = poussee(T0 + 1, tete) :: Vector3
+			expect(v).to.be.ok()
+			expect(v.Z > 0 and proche(v.Y, 0) and proche(v.Magnitude, 60)).to.equal(true)
+		end)
+
+		it("refus : un joueur hors de la tête (à côté) n'est pas poussé", function()
+			expect(poussee(T0, Vector3.new(0, 10, 5))).never.to.be.ok()
+			expect(poussee(T0, Vector3.new(5, 10, 0))).never.to.be.ok()
+		end)
+
+		it("refus : là où était le marteau au repos, mais il est ailleurs à cet instant", function()
+			expect(poussee(T0 + 1, Vector3.new(0, 10, 0))).never.to.be.ok()
+		end)
+
+		it("refus : une position abîmée (NaN) ne touche rien", function()
+			expect(poussee(T0, Vector3.new(0 / 0, 10, 0))).never.to.be.ok()
+		end)
+
+		it("une poussée trop forte demandée par la carte est ramenée au plafond (pousse sans tuer)", function()
+			local fort = table.clone(attributs)
+			fort.Poussee = 500
+			local v = poussee(T0, Vector3.new(0, 10, 0), fort) :: Vector3
+			expect(proche(v.Magnitude, 65)).to.equal(true)
+		end)
+	end)
+
+	describe("bloc qui disparaît : apparence (critère 10)", function()
+		local p = O.blocDepuisAttributs({ Decalage = T0 }, D) :: any
+		local FREQUENCE = 4
+
+		it("absent : invisible et traversable", function()
+			local solide, estompe = O.apparenceBloc(T0 + 0.5, p, FREQUENCE)
+			expect(solide).to.equal(false)
+			expect(estompe).to.equal(1)
+		end)
+
+		it("présent : solide et normal", function()
+			local solide, estompe = O.apparenceBloc(T0 + 2, p, FREQUENCE)
+			expect(solide).to.equal(true)
+			expect(estompe).to.equal(0)
+		end)
+
+		it("clignote en restant solide pendant la seconde qui précède sa disparition", function()
+			local allume, eteint = 0, 0
+			for i = 0, 99 do
+				local solide, estompe = O.apparenceBloc(T0 + 3 + i / 100, p, FREQUENCE)
+				expect(solide).to.equal(true)
+				if estompe == 0 then
+					allume += 1
+				else
+					expect(estompe).to.equal(O.ESTOMPE_CLIGNOTEMENT)
+					eteint += 1
+				end
+			end
+			expect(allume > 20 and eteint > 20).to.equal(true)
+		end)
+	end)
+
+	describe("transport par script, repli de l'hélice et de la plateforme (critères 7 et 8)", function()
+		it("la plateforme emporte le joueur de son déplacement exact", function()
+			local avant, apres = CFrame.new(0, 50, 0), CFrame.new(0, 50, 1.5)
+			local joueur = CFrame.new(2, 53, -1)
+			expect(procheV(O.emporter(avant, apres, joueur).Position, Vector3.new(2, 53, 0.5))).to.equal(true)
+		end)
+
+		it("l'hélice fait tourner le joueur avec elle autour de son centre, sans glisser", function()
+			local p = O.heliceDepuisAttributs({ Vitesse = 90 }, D) :: any
+			local pose = CFrame.new(10, 5, 0)
+			local joueur = CFrame.new(14, 8, 0) -- au bord, en +X
+			local apres = O.emporter(O.poseHelice(pose, 0, p), O.poseHelice(pose, 1, p), joueur)
+			expect(procheV(apres.Position, Vector3.new(10, 8, -4))).to.equal(true)
+			-- Son regard tourne aussi d'un quart de tour : il garde sa place par rapport à l'hélice.
+			expect(procheV(apres.LookVector, (CFrame.Angles(0, math.pi / 2, 0) * joueur).LookVector)).to.equal(true)
+		end)
+
+		it("une pièce immobile ne déplace pas le joueur", function()
+			local pose = CFrame.new(3, 4, 5) * CFrame.Angles(0, 1, 0)
+			local joueur = CFrame.new(1, 2, 3)
+			expect(procheV(O.emporter(pose, pose, joueur).Position, joueur.Position)).to.equal(true)
+		end)
+	end)
+
+	describe("transport et surveillance anti-triche (bornes maximales du jeu)", function()
+		-- Ces mondes viennent après la tour, qui exige les trois capacités : le joueur les a toutes. Le pire cas
+		-- d'une fenêtre de surveillance : son meilleur déplacement à la main, plus tout le transport de la fenêtre.
+		local Capacites = require(ReplicatedStorage.Partage.Capacites)
+		local Reglages = require(ReplicatedStorage.Partage.Reglages)
+		local TOUTES = { course = true, doubleSaut = true, dash = true }
+		local W = Reglages.SURVEILLANCE_FENETRE
+		local mainH = Capacites.distanceMax(TOUTES, W)
+		local mainV = Capacites.monteeMax(TOUTES, W)
+		local function verdictH(transport: number): string?
+			return Capacites.evaluerDeplacement(TOUTES, mainH + transport, 0, W)
+		end
+
+		it("la plateforme la plus rapide permise ne fait pas ramener le joueur (à plat ou en montée)", function()
+			expect(verdictH(Reglages.PLATEFORME_VITESSE_MAX * W)).never.to.be.ok()
+			local v = Capacites.evaluerDeplacement(TOUTES, 0, mainV + Reglages.PLATEFORME_VITESSE_MAX * W, W)
+			expect(v).never.to.be.ok()
+		end)
+
+		it("l'hélice la plus rapide et la plus grande permises ne font pas ramener le joueur", function()
+			-- Sur une fenêtre, l'hélice emporte au plus d'un diamètre (et au plus de vitesse au bord × fenêtre).
+			local rayon = Reglages.HELICE_RAYON_MAX
+			local bord = math.rad(Reglages.HELICE_VITESSE_MAX) * rayon
+			expect(verdictH(math.min(bord * W, 2 * rayon))).never.to.be.ok()
+		end)
+
+		it("le tapis le plus rapide permis ne fait pas ramener le joueur", function()
+			expect(verdictH(Reglages.TAPIS_VITESSE_MAX * W)).never.to.be.ok()
+		end)
+
+		it("le vent par défaut ne fait pas ramener le joueur, même traversé toute la fenêtre", function()
+			expect(verdictH(Reglages.VENT_VITESSE * W)).never.to.be.ok()
+		end)
+
+		it("le contrôle n'est pas creux : un transport deux fois plus rapide ferait ramener le joueur", function()
+			expect(verdictH(2 * Reglages.PLATEFORME_VITESSE_MAX * W)).to.equal("horizontal")
+		end)
+
+		it("le rayon d'une hélice se lit sur sa taille (demi-diagonale horizontale)", function()
+			expect(proche(O.rayonHelice(Vector3.new(6, 1, 8)), 5)).to.equal(true)
+			expect(proche(O.rayonHelice(Vector3.new(20, 40, 0)), 10)).to.equal(true)
+		end)
+	end)
 end

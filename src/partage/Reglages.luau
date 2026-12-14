@@ -211,10 +211,22 @@ local Reglages = {
 	-- rayon, 45 °/s font 7,9 studs/s, 90 °/s en font 15,7.
 	HELICE_VITESSE = 45,
 	HELICE_VITESSE_MAX = 90,
+	-- Rayon maximal d'une hélice (studs, demi-diagonale horizontale : ObstaclesMondes.rayonHelice). Sur une fenêtre de
+	-- surveillance, une hélice emporte le joueur au plus d'un diamètre : 30 studs, sous la marge de la surveillance
+	-- (37,8 studs sur la fenêtre de 2,5 s), avec de quoi absorber l'élan gardé en sautant du bord. Une hélice plus
+	-- grande est signalée par le serveur (warn) ; testé dans tests/partage/ObstaclesMondes.spec.luau.
+	HELICE_RAYON_MAX = 15,
 	-- Plateforme mobile : un aller-retour en PLATEFORME_PERIODE secondes ; sa vitesse de pointe (longueur du trajet ×
 	-- π / période, au milieu du trajet) ne dépasse pas PLATEFORME_VITESSE_MAX studs/s (20 studs en 6 s : 10,5).
 	PLATEFORME_PERIODE = 6,
 	PLATEFORME_VITESSE_MAX = 12,
+	-- Transport du joueur sur l'hélice et la plateforme mobile (src/client/ObstaclesMondes.luau). false (par défaut) :
+	-- le moteur Roblox l'emporte, chaque client donnant à la pièce qu'il anime sa vitesse (AssemblyLinearVelocity /
+	-- AssemblyAngularVelocity). true : repli par script, le client décale à chaque image son personnage du
+	-- déplacement exact de la pièce sous ses pieds (et la pièce n'a plus de vitesse). À passer à true si, en jeu, le
+	-- joueur glisse sur l'hélice (ou sur la plateforme) ; aucun autre changement de code n'est nécessaire.
+	TRANSPORT_SCRIPT_HELICE = false,
+	TRANSPORT_SCRIPT_PLATEFORME = false,
 	-- Tapis roulant (studs/s) : sous la marche (16), on le remonte toujours à contre-sens, même sans courir.
 	TAPIS_VITESSE = 10,
 	TAPIS_VITESSE_MAX = 14,

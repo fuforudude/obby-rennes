@@ -29,6 +29,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Horaires = require(ReplicatedStorage.Partage.Horaires)
+local Pieges = require(ReplicatedStorage.Partage.Pieges)
 local Reglages = require(ReplicatedStorage.Partage.Reglages)
 
 export type ParametresHelice = {
@@ -123,6 +124,9 @@ ObstaclesMondes.TAG_VENT = "Vent"
 ObstaclesMondes.TAG_BLOC = "BlocRythme"
 ObstaclesMondes.TAG_MARTEAU = "Marteau"
 
+-- Bloc qui clignote : part de la transparence perdue pendant les temps « éteints » (0 rien, 1 invisible).
+ObstaclesMondes.ESTOMPE_CLIGNOTEMENT = 0.6
+
 --- Les défauts et bornes du jeu (Reglages). C'est LA table que passent le service, le client et les contrôles.
 function ObstaclesMondes.defauts(): Defauts
 	return {
@@ -169,6 +173,19 @@ end
 --- Sa vitesse angulaire (rad/s, autour de la verticale), constante : de quoi emporter le joueur posé dessus.
 function ObstaclesMondes.vitesseAngulaireHelice(p: ParametresHelice): Vector3
 	return Vector3.new(0, math.rad(p.vitesse), 0)
+end
+
+--- Le rayon de l'hélice (studs) : la demi-diagonale horizontale de sa taille, la distance de son centre au point le
+--- plus éloigné qui tourne. Borné par Reglages.HELICE_RAYON_MAX pour rester sous la surveillance anti-triche.
+function ObstaclesMondes.rayonHelice(taille: Vector3): number
+	return Vector3.new(taille.X, 0, taille.Z).Magnitude / 2
+end
+
+--- Transport par script (repli, voir Reglages.TRANSPORT_SCRIPT_*) : où mettre le joueur posé sur une pièce qui vient
+--- de passer de `ancienne` à `nouvelle`. Il suit le déplacement rigide de la pièce (translation et rotation autour de
+--- son centre) : il garde sa place et son orientation par rapport à elle.
+function ObstaclesMondes.emporter(ancienne: CFrame, nouvelle: CFrame, joueur: CFrame): CFrame
+	return nouvelle * ancienne:ToObjectSpace(joueur)
 end
 
 -- Plateforme mobile ----------------------------------------------------------------------------------------------
@@ -259,6 +276,19 @@ function ObstaclesMondes.etatBloc(t: number, p: ParametresBloc): (EtatBloc, numb
 	return "present", 0
 end
 
+--- Ce que montre le bloc à l'instant t : solide ou non, et à quel point il est estompé (0 normal, 1 invisible,
+--- ESTOMPE_CLIGNOTEMENT pendant les temps « éteints » du clignotement, au rythme de Horaires.preavisAllume). Il reste
+--- solide pendant qu'il clignote : seul « absent » se traverse.
+function ObstaclesMondes.apparenceBloc(t: number, p: ParametresBloc, frequence: number): (boolean, number)
+	local etat, progression = ObstaclesMondes.etatBloc(t, p)
+	if etat == "absent" then
+		return false, 1
+	elseif etat == "clignote" and not Horaires.preavisAllume(progression, p.clignotement, frequence) then
+		return true, ObstaclesMondes.ESTOMPE_CLIGNOTEMENT
+	end
+	return true, 0
+end
+
 -- Marteau --------------------------------------------------------------------------------------------------------
 
 function ObstaclesMondes.marteauDepuisAttributs(attributs: { [string]: any }, d: Defauts): ParametresMarteau?
@@ -314,6 +344,28 @@ function ObstaclesMondes.directionPoussee(t: number, p: ParametresMarteau, point
 	end
 	local vitesse = (p.axe * vitesseAngle):Cross(point - p.pivot)
 	return horizontale(vitesse)
+end
+
+--- Le jugement du serveur : le joueur dont le centre est en `point` est-il touché par le marteau, qui est en
+--- `courante` (sa pose à l'instant t, `poseMarteau`) avec la demi-taille `demi` ? La boîte est agrandie de `marge`
+--- (le corps déborde de son centre, mêmes marges que les pointes). Rend la vitesse horizontale à imposer au joueur
+--- (mécanisme des poussoirs, `p.poussee` dans le sens du passage), ou nil s'il n'est pas touché.
+function ObstaclesMondes.pousseeMarteau(
+	courante: CFrame,
+	demi: Vector3,
+	t: number,
+	p: ParametresMarteau,
+	point: Vector3,
+	marge: Vector3
+): Vector3?
+	if not Pieges.dansBoite(courante, demi, point, marge) then
+		return nil
+	end
+	local direction = ObstaclesMondes.directionPoussee(t, p, point)
+	if direction == nil then
+		return nil
+	end
+	return Pieges.vitesseApresPoussee(Vector3.zero, direction, p.poussee)
 end
 
 return table.freeze(ObstaclesMondes)
