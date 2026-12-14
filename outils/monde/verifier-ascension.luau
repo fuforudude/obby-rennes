@@ -274,10 +274,10 @@ local FAMILLES: { [string]: Famille } = {
 -- Les tags de la tour qui ne sont pas des pièges, et qui sont contrôlés ailleurs dans ce fichier.
 local TAGS_STRUCTURE = {
 	PiedAscension = true,
-	SommetAscension = true,
 	EtageAscension = true,
 	TableauHauteur = true,
 	TableauAscension = true,
+	Checkpoint = true, -- checkpoints de la tour (Monde = "tour") : numéros dans verifier-contrats, place plus bas
 }
 local obstacles: { [string]: { any } } = {}
 for famille in FAMILLES do
@@ -285,6 +285,13 @@ for famille in FAMILLES do
 end
 local tagsPoses: { [string]: string } = {} -- tag -> première instance qui le porte
 local pied, sommet
+-- L'arrivée de la tour : son dernier checkpoint (docs/contrats-mondes.md ; plus de tag « SommetAscension »).
+local MONDE_TOUR = Physique.charger("Mondes").obtenir("tour")
+local function estSommet(d): boolean
+	return d:HasTag("Checkpoint")
+		and d:GetAttribute("Monde") == "tour"
+		and d:GetAttribute("Numero") == MONDE_TOUR.nbEtapes
+end
 local depart -- la dalle marquée DepartAcces (sortie de la salle de partiel)
 local tableaux = {}
 local hauteurs: { Plateforme } = {} -- les pièces qui portent l'attribut « HauteurRelative »
@@ -353,13 +360,13 @@ for _, d in modele:GetDescendants() do
 			end
 			pied = boite
 		end
-		if d:HasTag("SommetAscension") then
+		if estSommet(d) then
 			if sommet then
-				defaut("plusieurs pièces taguées SommetAscension")
+				defaut("plusieurs checkpoints d'arrivée de la tour")
 			end
 			sommet = boite
 		end
-	elseif d:HasTag("PiedAscension") or d:HasTag("SommetAscension") then
+	elseif d:HasTag("PiedAscension") or estSommet(d) then
 		defaut(`{boite.nom} : taguée plateforme de jeu mais pas marchable (collision, requête, transparence)`)
 	end
 	if d:HasTag("EtageAscension") then
@@ -469,7 +476,7 @@ for _, tag in { "TableauHauteur", "TableauAscension" } do
 	end
 end
 assert(pied, "aucune pièce taguée PiedAscension")
-assert(sommet, "aucune pièce taguée SommetAscension")
+assert(sommet, "aucun checkpoint d'arrivée de la tour (Checkpoint, Monde « tour », Numero nbEtapes)")
 assert(depart, "aucune dalle avec l'attribut DepartAcces (le départ de l'accès depuis le checkpoint 15)")
 
 ---------------------------------------------------------------------------------------------------------------
@@ -1465,6 +1472,37 @@ for _, p in menacees do
 	)
 	if garantie < FENETRE_MIN then
 		defaut(string.format("%s : fenêtre de passage garantie %.2f s < %.1f s", p.nom, garantie, FENETRE_MIN))
+	end
+end
+
+-- Checkpoints de la tour (spec 2026-12-14-agrandissement-vague1, critère 2 ; docs/contrats-mondes.md) : 0 sur le
+-- pied, nbEtapes sur le sommet, k (1..nbEtapes - 1) sur une dalle de la tranche k + 1. On y réapparaît : jamais sur
+-- une dalle qui bouge, s'effondre ou qu'un obstacle menace (une réapparition sous un laser tuerait en boucle).
+-- Les numéros (0..nbEtapes, sans trou ni doublon) sont contrôlés par verifier-contrats.luau.
+print("\n-- Checkpoints de la tour --")
+for _, boite in plateformes do
+	local d = boite.part
+	if not d:HasTag("Checkpoint") then
+		continue
+	end
+	local n, nom = d:GetAttribute("Numero"), d:GetFullName()
+	if d:GetAttribute("Monde") ~= "tour" then
+		defaut(`{nom} : checkpoint de la tour sans attribut Monde = "tour"`)
+	elseif parPlateforme[boite] then
+		defaut(`{nom} : checkpoint {tostring(n)} sur une dalle menacée par un obstacle`)
+	elseif d:HasTag("Mobile") or d:HasTag("Effondrable") then
+		defaut(`{nom} : checkpoint {tostring(n)} sur une dalle qui bouge ou s'effondre`)
+	elseif n == 0 and not d:HasTag("PiedAscension") then
+		defaut(`{nom} : le checkpoint 0 de la tour doit être le pied`)
+	elseif
+		typeof(n) == "number"
+		and n > 0
+		and n < MONDE_TOUR.nbEtapes
+		and d.Name:match("^Pas(%d+)_") ~= tostring(n + 1)
+	then
+		defaut(`{nom} : le checkpoint {n} de la tour doit être dans la tranche {n + 1}`)
+	else
+		print(string.format("checkpoint %s : %s (haut %.0f)", tostring(n), d.Name, boite.haut))
 	end
 end
 

@@ -27,9 +27,16 @@
 -- redescendant à m/2 (vitesse de chute sqrt(v0² − g m)) et donne T = 2 (v0 + sqrt(v0² − g m)) / g. Un contrôle
 -- calé sur 0,9250 s laisserait passer des portes que le joueur franchit vraiment.
 --
--- Portée horizontale = vitesse au sol × T, plus le gain d'un dash (un seul par envol : `extensionDash`). Le temps
--- de vol ne descend jamais sous v0/g = 0,27 s, toujours plus que DASH_DUREE (0,2 s) : le dash tient entier dans
--- n'importe quel saut.
+-- Portée horizontale = vitesse au sol × T, plus le gain d'un dash (un seul par envol : `extensionDash`).
+--
+-- Le dash est **horizontal** (`src/client/Capacites.luau`) : pendant DASH_DUREE (D = 0,2 s), vitesse verticale nulle
+-- et pas de gravité, puis la chute repart de zéro. Il ne remplace donc pas 0,2 s de marche dans un vol de même durée
+-- (ancien modèle, avec gravité) : il **allonge le vol**. D'au moins D (lancé au sommet), et davantage lancé en
+-- descente, parce qu'il remet la vitesse de chute à zéro. Saut simple, se poser `m` plus haut : le meilleur instant
+-- est en redescendant, quand la vitesse de chute vaut g·sqrt((H − m)/g) (H = hauteur du saut), et le vol dure
+-- T = v0/g + 2·sqrt((H − m)/g) + D (0,854 s à plat au lieu de 0,542). Avec le double saut, deux ordres possibles
+-- (double puis dash, dash puis double), chacun optimisé de la même façon (dérivée nulle) : on garde le meilleur.
+-- Portée = v·(T − D) + DASH_VITESSE·D = v·T + extensionDash(v).
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 
@@ -77,6 +84,39 @@ end
 -- Les réglages du jeu, déjà chargés ici : les contrôles y lisent NB_ETAPES et les CONTROLE_* du modèle prudent.
 Physique.Reglages = Reglages
 
+-- Un module pur de src/partage (Mondes, ObstaclesMondes, Pieges, Horaires…), chargé pour Lune : un faux `game` dont
+-- chaque chemin d'instance retient son dernier nom, et un `require` qui charge le module de ce nom (une fois).
+-- Vector3 et CFrame sont ceux de @lune/roblox.
+local charges: { [string]: any } = { Reglages = Reglages }
+function Physique.charger(nom: string): any
+	if charges[nom] == nil then
+		local roblox = require("@lune/roblox")
+		local function chemin(n: string): any
+			return setmetatable({ nom = n }, {
+				__index = function(_, cle)
+					return chemin(cle)
+				end,
+			})
+		end
+		charges[nom] = luau.load(fs.readFile(`src/partage/{nom}.luau`), {
+			debugName = nom,
+			environment = {
+				game = {
+					GetService = function(_, service)
+						return chemin(service)
+					end,
+				},
+				require = function(m)
+					return Physique.charger(m.nom)
+				end,
+				Vector3 = roblox.Vector3,
+				CFrame = roblox.CFrame,
+			},
+		})()
+	end
+	return charges[nom]
+end
+
 -- Le joueur ne part pas du bord exact et ne se pose pas sur le bord exact : son corps déborde un peu des deux
 -- côtés. On lui offre ces studs en plus avant de déclarer un vide infranchissable, pour que la preuve tienne même
 -- quand il décolle au dernier pixel.
@@ -96,15 +136,32 @@ function Physique.monteeMax(caps: number): number
 end
 
 --- Durée de vol (s) d'un envol qui part d'une plateforme et se pose `montee` studs plus haut (négatif : plus bas),
---- au mieux de ce que `caps` permet. math.huge serait faux : on rend -1 quand la montée est hors de portée.
+--- au mieux de ce que `caps` permet, palier horizontal du dash compris. math.huge serait faux : on rend -1 quand la
+--- montée est hors de portée.
 function Physique.tempsVol(montee: number, caps: number): number
 	if montee > Physique.monteeMax(caps) then
 		return -1
 	end
-	if a(caps, "doubleSaut") then
-		return 2 * (V0 + math.sqrt(V0 * V0 - G * montee)) / G
+	local m, H, ta, D = montee, HAUTEUR_SIMPLE, V0 / G, Reglages.DASH_DUREE
+	if not a(caps, "dash") then
+		if a(caps, "doubleSaut") then
+			return 2 * (V0 + math.sqrt(V0 * V0 - G * m)) / G
+		end
+		return (V0 + math.sqrt(V0 * V0 - 2 * G * m)) / G
 	end
-	return (V0 + math.sqrt(V0 * V0 - 2 * G * montee)) / G
+	if not a(caps, "doubleSaut") then
+		return ta + 2 * math.sqrt((H - m) / G) + D
+	end
+	-- Double puis dash : second saut u1 après le sommet (à la hauteur y2), puis dash au meilleur instant du second arc.
+	local u1 = math.sqrt(2 * (2 * H - m) / (3 * G))
+	local y2 = H - G * u1 * u1 / 2
+	local doublePuisDash = ta + u1 + ta + 2 * math.sqrt(math.max(0, y2 + H - m) / G) + D
+	-- Dash puis double : dash u2 après le sommet (à y1), chute libre w, puis le second saut, qui se pose en m.
+	local u2 = math.sqrt(math.max(0, 2 * (V0 * V0 - G * m)) / (3 * G * G))
+	local y1 = H - G * u2 * u2 / 2
+	local w = math.sqrt(math.max(0, V0 * V0 + 2 * G * (y1 - m))) / (math.sqrt(2) * G)
+	local dashPuisDouble = ta + u2 + D + 2 * w + V0 / G
+	return math.max(doublePuisDash, dashPuisDouble)
 end
 
 --- Vitesse horizontale soutenue (studs/s) : marche, ou course si elle est débloquée.

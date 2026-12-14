@@ -1,0 +1,757 @@
+-- Usage : lune run outils/monde/verifier-mondes.luau [carte.rbxm ...] (défaut : les cartes du registre
+-- outils/monde/monde.json dont le contrôle est ce fichier ; après lune run outils/monde/generer.luau).
+--
+-- Contrôle des mondes « parcours » qui suivent la tour (Ciel, Usine… : spec 2026-12-14-agrandissement-vague1,
+-- critères 13 à 16 ; contrats dans docs/contrats-mondes.md). Le joueur y arrive avec les trois capacités.
+-- - La racine porte l'attribut « Monde », l'identifiant d'un monde de src/partage/Mondes.luau de type « parcours ».
+-- - Le chemin : les pièces nommées « Pas<rang> » (rangs 1..N sans trou), dans l'ordre où on les franchit. Le premier
+--   est le checkpoint 0, le dernier le checkpoint nbEtapes ; les checkpoints (tag Checkpoint, Numero, Monde) sont
+--   tous sur le chemin, dans l'ordre, et ne bougent pas, ne disparaissent pas et ne sont menacés par rien.
+-- - Chaque saut du chemin (Pas<i> -> Pas<i+1>) tient dans le modèle prudent de la tour (CONTROLE_ASCENSION_* de
+--   src/partage/Reglages.luau, trois capacités) au moins FENETRE_MIN secondes d'affilée par cycle, sur une
+--   simulation de 120 s. Les obstacles qui bougent y sont à leur pose de l'instant, calculée par les fonctions pures
+--   de src/partage/ObstaclesMondes.luau (hélice, plateforme mobile, bloc qui disparaît, absent = pas de saut) : on
+--   juge donc la pose réelle, pas l'union de la course. Un saut qui traverse un vent, ou qui part d'un tapis
+--   roulant, doit passer avec et sans la dérive (vitesse × durée du vol) : le joueur ne sait pas d'avance combien
+--   il en subira.
+-- - Un saut entre deux pièces fixes n'est barré par aucun solide (arcs rejoués, couloirs.luau).
+-- - Chaque obstacle a des attributs que le jeu accepte (les mêmes fonctions de lecture : un attribut refusé ici
+--   serait refusé en jeu) et ses propres règles : marteau et laser laissent au moins FENETRE_MIN secondes de
+--   passage libre par cycle sur chaque pièce du chemin qu'ils menacent, le marteau ne rentre pas dans la pièce qu'il
+--   survole ; un bloc qui disparaît reste au moins PRESENCE_MIN secondes ; un tapis remonté à contre-sens laisse le
+--   joueur avancer ; un vent sur le chemin se remonte à la marche ; deux pièces qui s'effondrent ne se suivent pas.
+-- - Pas de plafond bas (CONTROLE_HAUTEUR_LIBRE) au-dessus du chemin, et une zone mortelle sous tout le chemin
+--   (une chute ramène vite au checkpoint).
+-- Code de sortie 1 au moindre défaut.
+local fs = require("@lune/fs")
+local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+local serde = require("@lune/serde")
+
+local Vector3, CFrame = roblox.Vector3, roblox.CFrame
+
+local Physique = require("./physique")
+local Formes = require("./formes")
+local Couloirs = require("./couloirs")
+local Reglages = Physique.Reglages
+local Mondes = Physique.charger("Mondes")
+local OM = Physique.charger("ObstaclesMondes")
+local Pieges = Physique.charger("Pieges")
+local D = OM.defauts()
+
+local FENETRE_MIN = 1.2 -- s : comme la tour (verifier-ascension.luau)
+local PRESENCE_MIN = 2 -- s : un bloc qui disparaît porte le joueur au moins ce temps par cycle
+local DUREE, PAS = 120, 0.05 -- simulation
+local COULOIR_MIN = 0.1 -- part d'arcs libres exigée entre deux pièces fixes (comme verifier-sauts.luau)
+local HAUTEUR_CORPS = 5
+local MARGE_CORPS = 0.8 -- le corps déborde de son centre (Reglages.EVENEMENT_MARGE_HORIZONTALE)
+local TOUTES = Physique.TOUTES
+
+local MONTEE_MAX = Reglages.CONTROLE_MONTEE_DOUBLE
+local VIDE_PLAT = math.min(
+	Reglages.CONTROLE_ASCENSION_VIDE_MAX,
+	Reglages.CONTROLE_VIDE * Reglages.COURSE_FACTEUR + Reglages.CONTROLE_DASH_VIDE
+)
+local function videTenable(montee: number): number
+	local v = VIDE_PLAT * (1 - Reglages.CONTROLE_ASCENSION_PERTE * math.max(0, montee) / MONTEE_MAX)
+	if montee < 0 then
+		v += math.min(Reglages.CONTROLE_ASCENSION_BONUS_DESCENTE, -montee / Reglages.CONTROLE_DESCENTE_PAS)
+	end
+	return v
+end
+
+local fichiers = {}
+for _, a in process.args do
+	table.insert(fichiers, a)
+end
+if #fichiers == 0 then
+	for _, entree in serde.decode("json", fs.readFile("outils/monde/monde.json")) :: any do
+		if entree.controle == "outils/monde/verifier-mondes.luau" then
+			table.insert(fichiers, entree.sortie)
+		end
+	end
+	table.sort(fichiers)
+end
+
+local defauts = 0
+local function defaut(message: string)
+	defauts += 1
+	print("  DÉFAUT : " .. message)
+end
+
+---------------------------------------------------------------------------------------------------------------
+-- Géométrie : l'emprise au sol d'une pièce tournée autour de la verticale est un quadrilatère convexe.
+type Forme = { coins: { Vector3 }, haut: number, bas: number }
+
+local function forme(cf, taille): Forme
+	local coins = {}
+	for _, c in { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } } do
+		local p = cf * Vector3.new(c[1] * taille.X / 2, 0, c[2] * taille.Z / 2)
+		table.insert(coins, Vector3.new(p.X, 0, p.Z))
+	end
+	return { coins = coins, haut = cf.Position.Y + taille.Y / 2, bas = cf.Position.Y - taille.Y / 2 }
+end
+
+local function decaler(f: Forme, d: Vector3): Forme
+	local coins = {}
+	for _, c in f.coins do
+		table.insert(coins, c + Vector3.new(d.X, 0, d.Z))
+	end
+	return { coins = coins, haut = f.haut, bas = f.bas }
+end
+
+local function centre(f: Forme): Vector3
+	local s = Vector3.new(0, 0, 0)
+	for _, c in f.coins do
+		s += c
+	end
+	return s / #f.coins
+end
+
+local function projeter(coins, axe): (number, number)
+	local mn, mx = math.huge, -math.huge
+	for _, c in coins do
+		local v = c.X * axe.X + c.Z * axe.Z
+		mn, mx = math.min(mn, v), math.max(mx, v)
+	end
+	return mn, mx
+end
+
+local function seCroisent(a: Forme, b: Forme): boolean
+	for _, f in { a, b } do
+		for i = 1, #f.coins do
+			local p, q = f.coins[i], f.coins[i % #f.coins + 1]
+			local axe = Vector3.new(-(q.Z - p.Z), 0, q.X - p.X)
+			local a1, a2 = projeter(a.coins, axe)
+			local b1, b2 = projeter(b.coins, axe)
+			if a2 < b1 or b2 < a1 then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+local function distanceSegment(p: Vector3, a: Vector3, b: Vector3): number
+	local ab = b - a
+	local l2 = ab.X * ab.X + ab.Z * ab.Z
+	local t = if l2 > 0 then math.clamp(((p.X - a.X) * ab.X + (p.Z - a.Z) * ab.Z) / l2, 0, 1) else 0
+	local dx, dz = p.X - (a.X + ab.X * t), p.Z - (a.Z + ab.Z * t)
+	return math.sqrt(dx * dx + dz * dz)
+end
+
+--- Vide horizontal entre deux emprises (0 si elles se chevauchent).
+local function vide(a: Forme, b: Forme): number
+	if seCroisent(a, b) then
+		return 0
+	end
+	local d = math.huge
+	for _, f in { { a, b }, { b, a } } do
+		local x, y = f[1], f[2]
+		for _, p in x.coins do
+			for i = 1, #y.coins do
+				d = math.min(d, distanceSegment(p, y.coins[i], y.coins[i % #y.coins + 1]))
+			end
+		end
+	end
+	return d
+end
+
+local function sautTient(a: Forme, b: Forme): boolean
+	local montee = b.haut - a.haut
+	return montee <= MONTEE_MAX and vide(a, b) <= videTenable(montee)
+end
+
+-- La plus courte des plus longues fenêtres (s) sur toutes les tranches [t0, t0 + tranche] de la simulation.
+local function fenetreGarantie(possible: { boolean }, tranche: number): number
+	local libres, debut = {}, nil
+	for i, ok in possible do
+		local t = (i - 1) * PAS
+		if ok and not debut then
+			debut = t
+		elseif not ok and debut then
+			table.insert(libres, { debut, t })
+			debut = nil
+		end
+	end
+	if debut then
+		table.insert(libres, { debut, DUREE })
+	end
+	local garantie = math.huge
+	local t0 = 0
+	while t0 + tranche <= DUREE do
+		local meilleure = 0
+		for _, f in libres do
+			meilleure = math.max(meilleure, math.min(f[2], t0 + tranche) - math.max(f[1], t0))
+		end
+		garantie = math.min(garantie, meilleure)
+		t0 += 0.25
+	end
+	return garantie
+end
+
+local function aabbSeCroisent(mn1, mx1, mn2, mx2): boolean
+	return mn1.X <= mx2.X and mx1.X >= mn2.X and mn1.Y <= mx2.Y and mx1.Y >= mn2.Y and mn1.Z <= mx2.Z and mx1.Z >= mn2.Z
+end
+
+local function aabb(cf, taille): (Vector3, Vector3)
+	local r, u, l = cf.XVector, cf.YVector, cf.ZVector
+	local e = Vector3.new(
+		math.abs(r.X) * taille.X / 2 + math.abs(u.X) * taille.Y / 2 + math.abs(l.X) * taille.Z / 2,
+		math.abs(r.Y) * taille.X / 2 + math.abs(u.Y) * taille.Y / 2 + math.abs(l.Y) * taille.Z / 2,
+		math.abs(r.Z) * taille.X / 2 + math.abs(u.Z) * taille.Y / 2 + math.abs(l.Z) * taille.Z / 2
+	)
+	return cf.Position - e, cf.Position + e
+end
+
+---------------------------------------------------------------------------------------------------------------
+-- Une pièce du chemin : sa forme et sa présence à l'instant t (pose de ObstaclesMondes), et sa période.
+type Piece = {
+	part: any,
+	nom: string,
+	rang: number,
+	mobile: boolean,
+	periode: number,
+	a: (number) -> (Forme, boolean),
+}
+
+local function lirePiece(d, rang: number): Piece?
+	local nom = d:GetFullName()
+	local attributs = d:GetAttributes()
+	local pose, taille = d.CFrame, d.Size
+	if math.abs(pose.YVector.Y) < 0.999 then
+		defaut(`{nom} : pièce du chemin penchée (on ne pose les pieds que sur de l'horizontal)`)
+	end
+	local fixe = forme(pose, taille)
+	local piece: Piece = {
+		part = d,
+		nom = nom,
+		rang = rang,
+		mobile = false,
+		periode = 0,
+		a = function()
+			return fixe, true
+		end,
+	}
+	if d:HasTag(OM.TAG_HELICE) then
+		local p = OM.heliceDepuisAttributs(attributs, D)
+		if not p then
+			defaut(`{nom} : hélice aux attributs refusés par le jeu (Vitesse {tostring(attributs.Vitesse)})`)
+			return nil
+		end
+		if math.min(taille.X, taille.Z) < 4 then
+			defaut(`{nom} : hélice de moins de 4 studs de large, on n'y tient pas`)
+		end
+		piece.mobile, piece.periode = true, 180 / math.abs(p.vitesse) -- symétrique : même emprise tous les demi-tours
+		piece.a = function(t)
+			return forme(OM.poseHelice(pose, t, p), taille), true
+		end
+	elseif d:HasTag(OM.TAG_PLATEFORME) then
+		local p = OM.plateformeDepuisAttributs(attributs, D)
+		if not p then
+			defaut(`{nom} : plateforme mobile aux attributs refusés par le jeu (Deplacement, Periode)`)
+			return nil
+		end
+		piece.mobile, piece.periode = true, p.periode
+		piece.a = function(t)
+			return forme(OM.posePlateforme(pose, t, p), taille), true
+		end
+	elseif d:HasTag(OM.TAG_BLOC) then
+		local p = OM.blocDepuisAttributs(attributs, D)
+		if not p then
+			defaut(`{nom} : bloc qui disparaît aux attributs refusés par le jeu (Periode, DureeAbsence)`)
+			return nil
+		end
+		if p.periode - p.absence < PRESENCE_MIN then
+			defaut(
+				string.format(
+					"%s : bloc présent %.1f s par cycle (%.1f s au moins attendues)",
+					nom,
+					p.periode - p.absence,
+					PRESENCE_MIN
+				)
+			)
+		end
+		piece.mobile, piece.periode = true, p.periode
+		piece.a = function(t)
+			return fixe, (OM.etatBloc(t, p)) ~= "absent"
+		end
+	elseif d:HasTag("Effondrable") then
+		local p = Pieges.effondrableDepuisAttributs(attributs, Pieges.defautsEffondrable())
+		if not p or p.delaiRetour < FENETRE_MIN or p.delaiRetour > 8 then
+			defaut(
+				`{nom} : Effondrable, DelaiRetour {tostring(attributs.DelaiRetour)} (de {FENETRE_MIN} à 8 s attendues)`
+			)
+		end
+	end
+	return piece
+end
+
+---------------------------------------------------------------------------------------------------------------
+local function verifierCarte(fichier: string)
+	local racine = roblox.deserializeModel(fs.readFile(fichier))[1]
+	local idMonde = racine:GetAttribute("Monde")
+	local monde = Mondes.obtenir(idMonde)
+	print(`\n== {fichier} : monde {tostring(idMonde)} ==`)
+	if not monde or monde.type ~= "parcours" then
+		defaut(`{fichier} : la racine doit porter l'attribut Monde d'un monde « parcours » de Mondes.luau`)
+		return
+	end
+
+	local parRang: { [number]: any } = {}
+	local fixes = {} -- solides qui ne bougent pas (couloirs, plafonds)
+	local mortels = {}
+	local vents, tapis, marteaux, lasers = {}, {}, {}, {}
+	local nbParts = 0
+	for _, d in racine:GetDescendants() do
+		if not d:IsA("BasePart") then
+			continue
+		end
+		nbParts += 1
+		if not d.Anchored then
+			defaut(`{d:GetFullName()} : pièce non ancrée`)
+		end
+		local rang = d.Name:match("^Pas(%d+)$")
+		if rang then
+			local n = tonumber(rang) :: number
+			if parRang[n] then
+				defaut(`deux pièces Pas{rang} : {parRang[n]:GetFullName()} et {d:GetFullName()}`)
+			end
+			parRang[n] = d
+		end
+		if d:HasTag("Mortel") then
+			table.insert(mortels, d)
+		end
+		if d:HasTag(OM.TAG_VENT) then
+			local p = OM.ventDepuisAttributs(d:GetAttributes(), D)
+			if not p then
+				defaut(`{d:GetFullName()} : vent aux attributs refusés par le jeu (Direction, Vitesse)`)
+			elseif d.CanCollide then
+				defaut(`{d:GetFullName()} : un vent se traverse, il ne doit pas avoir de collision`)
+			else
+				local mn, mx = aabb(d.CFrame, d.Size)
+				table.insert(vents, { part = d, p = p, f = forme(d.CFrame, d.Size), mn = mn, mx = mx })
+			end
+		end
+		if d:HasTag(OM.TAG_TAPIS) then
+			local p = OM.tapisDepuisAttributs(d:GetAttributes(), D)
+			if not p then
+				defaut(`{d:GetFullName()} : tapis roulant aux attributs refusés par le jeu (Direction, Vitesse)`)
+			else
+				tapis[d:GetFullName()] = p
+			end
+		end
+		if d:HasTag(OM.TAG_MARTEAU) then
+			local p = OM.marteauDepuisAttributs(d:GetAttributes(), D)
+			if not p then
+				defaut(`{d:GetFullName()} : marteau aux attributs refusés par le jeu (Pivot, Axe, Amplitude, Periode)`)
+			else
+				table.insert(marteaux, { part = d, p = p })
+			end
+		end
+		if d:HasTag("Laser") then
+			local p = Pieges.laserDepuisAttributs(d:GetAttributes())
+			if not p then
+				defaut(`{d:GetFullName()} : laser aux attributs refusés par le jeu (Depart, Arrivee, Periode)`)
+			else
+				table.insert(lasers, { part = d, p = p })
+			end
+		end
+		local bouge = d:HasTag(OM.TAG_HELICE)
+			or d:HasTag(OM.TAG_PLATEFORME)
+			or d:HasTag(OM.TAG_BLOC)
+			or d:HasTag(OM.TAG_MARTEAU)
+			or d:HasTag("Effondrable")
+			or d:HasTag("Laser")
+		local ancetre = d.Parent
+		while ancetre and ancetre ~= racine do
+			if ancetre:IsA("BasePart") then
+				bouge = true -- pièce portée par un obstacle : elle le suit
+			end
+			ancetre = ancetre.Parent
+		end
+		if d.CanCollide and not bouge and not d:HasTag("Mortel") then
+			table.insert(fixes, d)
+		end
+	end
+	print(`{nbParts} pièces`)
+
+	-- Le chemin.
+	local chemin: { Piece } = {}
+	local n = 0
+	for rang in parRang do
+		n = math.max(n, rang)
+	end
+	for rang = 1, n do
+		local d = parRang[rang]
+		if not d then
+			defaut(`pièce Pas{rang} absente (rangs 1..{n} sans trou)`)
+			return
+		end
+		if not (d.CanCollide and d.CanQuery) or d:HasTag("Mortel") or d.Transparency >= 1 then
+			defaut(
+				`{d:GetFullName()} : pièce du chemin qui ne porte pas (collision, requête, transparence ou mortelle)`
+			)
+		end
+		local piece = lirePiece(d, rang)
+		if not piece then
+			return
+		end
+		table.insert(chemin, piece)
+	end
+	if #chemin < 2 then
+		defaut("chemin vide (aucune pièce Pas<rang>)")
+		return
+	end
+
+	-- Checkpoints : sur le chemin, dans l'ordre, fixes.
+	local dernier = -1
+	local rangDe: { [number]: number } = {}
+	for _, piece in chemin do
+		local d = piece.part
+		if d:HasTag("Checkpoint") then
+			local numero = d:GetAttribute("Numero")
+			if d:GetAttribute("Monde") ~= idMonde then
+				defaut(`{piece.nom} : checkpoint sans attribut Monde = « {idMonde} »`)
+			end
+			if typeof(numero) ~= "number" or numero ~= dernier + 1 then
+				defaut(`{piece.nom} : checkpoint {tostring(numero)} après le {dernier} (ordre du chemin)`)
+			end
+			if piece.mobile or d:HasTag("Effondrable") then
+				defaut(`{piece.nom} : checkpoint sur une pièce qui bouge, disparaît ou s'effondre`)
+			end
+			dernier = if typeof(numero) == "number" then numero else dernier
+			rangDe[dernier] = piece.rang
+		end
+	end
+	if not chemin[1].part:HasTag("Checkpoint") or chemin[1].part:GetAttribute("Numero") ~= 0 then
+		defaut(`le chemin commence par {chemin[1].nom}, pas par le checkpoint 0`)
+	end
+	local fin = chemin[#chemin].part
+	if not fin:HasTag("Checkpoint") or fin:GetAttribute("Numero") ~= monde.nbEtapes then
+		defaut(`le chemin finit par {chemin[#chemin].nom}, pas par le checkpoint {monde.nbEtapes} (l'arrivée)`)
+	end
+	for _, d in racine:GetDescendants() do
+		if d:HasTag("Checkpoint") and not d.Name:match("^Pas%d+$") then
+			defaut(`{d:GetFullName()} : checkpoint hors du chemin`)
+		end
+	end
+
+	-- Dérive d'un saut a -> b : vents traversés, tapis de départ.
+	local barrages = {}
+	for _, d in fixes do
+		table.insert(barrages, Formes.lire(d))
+	end
+	local function derive(a: Forme, b: Forme, depart: Piece): Vector3?
+		local montee = b.haut - a.haut
+		local duree = Physique.tempsVol(montee, TOUTES)
+		if duree < 0 then
+			return nil
+		end
+		local total = Vector3.new(0, 0, 0)
+		local ca, cb = centre(a), centre(b)
+		for _, v in vents do
+			local y1, y2 = math.min(a.haut, b.haut), math.max(a.haut, b.haut) + Physique.HAUTEUR_DOUBLE
+			local horsBoite = math.max(ca.X, cb.X) < v.mn.X
+				or math.min(ca.X, cb.X) > v.mx.X
+				or math.max(ca.Z, cb.Z) < v.mn.Z
+				or math.min(ca.Z, cb.Z) > v.mx.Z
+			if not horsBoite and v.mx.Y >= y1 and v.mn.Y <= y2 then
+				-- La part du vol passée dans le vent : celle du trajet (de centre à centre) au-dessus de sa zone.
+				local dedans = 0
+				for k = 0, 20 do
+					local p = ca:Lerp(cb, k / 20)
+					local point = { coins = { p, p, p, p }, haut = 0, bas = 0 }
+					if seCroisent(point, v.f) then
+						dedans += 1
+					end
+				end
+				total += v.p.direction * v.p.vitesse * duree * dedans / 21
+			end
+		end
+		-- Un tapis ne pousse plus en l'air : il ne laisse que son élan, que le dash efface (il impose sa vitesse,
+		-- src/client/Capacites.luau). On le compte sur la durée d'un saut simple en courant.
+		local t = tapis[depart.nom]
+		local dureeSimple = Physique.tempsVol(montee, Physique.CAPACITES.course)
+		if t and dureeSimple > 0 then
+			total += t.direction * t.vitesse * dureeSimple
+		end
+		return if total.Magnitude > 0 then total else nil
+	end
+	local function sautAvecDerive(a: Forme, b: Forme, depart: Piece): boolean
+		if not sautTient(a, b) then
+			return false
+		end
+		local d = derive(a, b, depart)
+		-- Le joueur vise en amont : il doit atteindre `b` décalée de la dérive, vers lui.
+		return d == nil or sautTient(a, decaler(b, -d))
+	end
+
+	-- Les sauts.
+	local plusSerre, nomSerre = math.huge, ""
+	for i = 1, #chemin - 1 do
+		local pa, pb = chemin[i], chemin[i + 1]
+		local intitule = `saut {pa.part.Name} -> {pb.part.Name}`
+		if pa.part:HasTag("Effondrable") and pb.part:HasTag("Effondrable") then
+			defaut(`{pa.nom} et {pb.nom} : deux pièces qui s'effondrent de suite`)
+		end
+		if not pa.mobile and not pb.mobile then
+			local fa, fb = pa.a(0), pb.a(0)
+			if not sautAvecDerive(fa, fb, pa) then
+				defaut(
+					string.format(
+						"%s impossible : vide %.2f, montée %+.1f (tenable %.2f)%s",
+						intitule,
+						vide(fa, fb),
+						fb.haut - fa.haut,
+						videTenable(fb.haut - fa.haut),
+						if derive(fa, fb, pa) then ", avec la dérive d'un vent ou d'un tapis" else ""
+					)
+				)
+				continue
+			end
+			local ra = { x1 = 0, x2 = 0, z1 = 0, z2 = 0, haut = fa.haut }
+			local rb = { x1 = 0, x2 = 0, z1 = 0, z2 = 0, haut = fb.haut }
+			for _, r in { { ra, fa }, { rb, fb } } do
+				local mnx, mxx = projeter(r[2].coins, Vector3.new(1, 0, 0))
+				local mnz, mxz = projeter(r[2].coins, Vector3.new(0, 0, 1))
+				r[1].x1, r[1].x2, r[1].z1, r[1].z2 = mnx, mxx, mnz, mxz
+			end
+			local part = Couloirs.partLibre(ra, rb, TOUTES, barrages, COULOIR_MIN)
+			if part < COULOIR_MIN then
+				defaut(string.format("%s barré : %.0f %% d'arcs libres seulement", intitule, part * 100))
+			elseif part < plusSerre then
+				plusSerre, nomSerre = part, intitule
+			end
+		else
+			local tranche = math.max(pa.periode, pb.periode) + 2
+			local possible = {}
+			for k = 0, math.floor(DUREE / PAS) do
+				local t = k * PAS
+				local fa, la = pa.a(t)
+				local fb, lb = pb.a(t)
+				possible[k + 1] = la and lb and sautAvecDerive(fa, fb, pa)
+			end
+			local garantie = fenetreGarantie(possible, tranche)
+			print(string.format("%s : possible %.2f s d'affilée au moins par cycle", intitule, garantie))
+			if garantie < FENETRE_MIN then
+				defaut(
+					string.format("%s : possible %.2f s par cycle (%.1f s au moins)", intitule, garantie, FENETRE_MIN)
+				)
+			end
+		end
+	end
+	if plusSerre < math.huge then
+		print(string.format("couloirs : le plus serré garde %.0f %% d'arcs libres (%s)", plusSerre * 100, nomSerre))
+	end
+
+	-- Obstacles qui menacent une pièce du chemin : marteaux et lasers, fenêtre de passage libre.
+	type Menace = { nom: string, periode: number, a: (number) -> (Vector3, Vector3) }
+	local menaces: { [Piece]: { Menace } } = {}
+	local function corps(piece: Piece): (Vector3, Vector3)
+		local f = piece.a(0)
+		local mnx, mxx = projeter(f.coins, Vector3.new(1, 0, 0))
+		local mnz, mxz = projeter(f.coins, Vector3.new(0, 0, 1))
+		return Vector3.new(mnx - MARGE_CORPS, f.haut, mnz - MARGE_CORPS),
+			Vector3.new(mxx + MARGE_CORPS, f.haut + HAUTEUR_CORPS, mxz + MARGE_CORPS)
+	end
+	local function menacer(m: Menace)
+		local touchees = 0
+		for _, piece in chemin do
+			local mn, mx = corps(piece)
+			for k = 0, math.floor(m.periode / PAS) do
+				local a1, a2 = m.a(k * PAS)
+				if aabbSeCroisent(a1, a2, mn, mx) then
+					menaces[piece] = menaces[piece] or {}
+					table.insert(menaces[piece], m)
+					touchees += 1
+					break
+				end
+			end
+		end
+		if touchees == 0 then
+			defaut(`{m.nom} : ne menace aucune pièce du chemin (obstacle inutile, ou mal placé)`)
+		end
+	end
+	for _, mt in marteaux do
+		local d, p = mt.part, mt.p
+		local pose, taille = d.CFrame, d.Size
+		local nom = d:GetFullName()
+		menacer({
+			nom = nom,
+			periode = p.periode,
+			a = function(t)
+				return aabb(OM.poseMarteau(pose, t, p), taille)
+			end,
+		})
+		-- Il balaie le passage, sans entrer dans la pièce qu'il survole.
+		for _, piece in chemin do
+			local f = piece.a(0)
+			local mnx, mxx = projeter(f.coins, Vector3.new(1, 0, 0))
+			local mnz, mxz = projeter(f.coins, Vector3.new(0, 0, 1))
+			local mn, mx = Vector3.new(mnx, f.bas, mnz), Vector3.new(mxx, f.haut - 0.2, mxz)
+			for k = 0, math.floor(p.periode / PAS) do
+				local a1, a2 = aabb(OM.poseMarteau(pose, k * PAS, p), taille)
+				if aabbSeCroisent(a1, a2, mn, mx) then
+					defaut(`{nom} : sa tête rentre dans {piece.nom}`)
+					break
+				end
+			end
+		end
+	end
+	for _, lz in lasers do
+		local d, p = lz.part, lz.p
+		local taille, rotation = d.Size, d.CFrame.Rotation
+		if d.CanCollide or d.CanTouch or d.CanQuery then
+			defaut(`{d:GetFullName()} : un laser n'est ni solide, ni touchable (CanTouch), ni interrogeable (CanQuery)`)
+		end
+		menacer({
+			nom = d:GetFullName(),
+			periode = p.periode,
+			a = function(t)
+				return aabb(CFrame.new(Pieges.positionLaser(t, p)) * rotation, taille)
+			end,
+		})
+	end
+	for piece, liste in menaces do
+		if piece.part:HasTag("Checkpoint") then
+			defaut(`{piece.nom} : checkpoint menacé par {liste[1].nom} (on y réapparaît)`)
+		end
+		local mn, mx = corps(piece)
+		local pmax = 0
+		for _, m in liste do
+			pmax = math.max(pmax, m.periode)
+		end
+		local possible = {}
+		for k = 0, math.floor(DUREE / PAS) do
+			local libre = true
+			for _, m in liste do
+				local a1, a2 = m.a(k * PAS)
+				if aabbSeCroisent(a1, a2, mn, mx) then
+					libre = false
+					break
+				end
+			end
+			possible[k + 1] = libre
+		end
+		local garantie = fenetreGarantie(possible, pmax + 2)
+		print(
+			string.format(
+				"%s : %d obstacle(s), passage libre %.2f s au moins par cycle",
+				piece.part.Name,
+				#liste,
+				garantie
+			)
+		)
+		if garantie < FENETRE_MIN then
+			defaut(
+				string.format("%s : passage libre %.2f s par cycle (%.1f s au moins)", piece.nom, garantie, FENETRE_MIN)
+			)
+		end
+	end
+
+	-- Tapis à contre-sens et vents sur le chemin : le joueur avance encore à la marche.
+	local marche = Physique.vitesseSol(0)
+	for i, piece in chemin do
+		local t = tapis[piece.nom]
+		local suivante = chemin[i + 1]
+		if t and suivante then
+			local sens = centre(suivante.a(0)) - centre(piece.a(0))
+			sens = Vector3.new(sens.X, 0, sens.Z).Unit
+			local contre = -t.direction:Dot(sens) * t.vitesse
+			if contre > marche - 4 then
+				defaut(
+					string.format(
+						"%s : tapis à contre-sens à %.1f studs/s, on n'avance plus à la marche",
+						piece.nom,
+						contre
+					)
+				)
+			end
+		end
+	end
+	for _, v in vents do
+		if v.p.vitesse > 0.75 * marche then
+			for _, piece in chemin do
+				local f = piece.a(0)
+				if seCroisent(f, v.f) and v.mn.Y <= f.haut + HAUTEUR_CORPS and v.mx.Y >= f.haut then
+					defaut(
+						string.format(
+							"%s : vent de %.0f studs/s sur %s, on ne le remonte plus à la marche",
+							v.part:GetFullName(),
+							v.p.vitesse,
+							piece.nom
+						)
+					)
+					break
+				end
+			end
+		end
+	end
+
+	-- Plafonds bas et zone mortelle.
+	local hauteurLibre = Reglages.CONTROLE_HAUTEUR_LIBRE
+	for _, piece in chemin do
+		local f = piece.a(0)
+		for _, s in fixes do
+			if s == piece.part then
+				continue
+			end
+			local fs_ = forme(s.CFrame, s.Size)
+			local _, sy = aabb(s.CFrame, s.Size)
+			local dessous = s.CFrame.Position.Y - (sy.Y - s.CFrame.Position.Y)
+			if dessous > f.haut + 0.01 and dessous < f.haut + hauteurLibre and vide(f, fs_) == 0 then
+				local recouvre = false
+				-- Chevauchement d'au moins un demi-stud (un bord qui affleure ne gêne pas).
+				for _, c in fs_.coins do
+					recouvre = recouvre or vide({ coins = { c, c, c, c }, haut = 0, bas = 0 }, f) == 0
+				end
+				if recouvre or seCroisent(decaler(fs_, Vector3.new(0.5, 0, 0)), f) then
+					defaut(
+						string.format(
+							"plafond bas : %s à %.1f au-dessus de %s",
+							s:GetFullName(),
+							dessous - f.haut,
+							piece.nom
+						)
+					)
+				end
+			end
+		end
+	end
+	local plusBas = math.huge
+	for _, piece in chemin do
+		plusBas = math.min(plusBas, piece.a(0).haut)
+	end
+	for _, piece in chemin do
+		local c = centre(piece.a(0))
+		local dessous = false
+		for _, m in mortels do
+			local mn, mx = aabb(m.CFrame, m.Size)
+			if c.X >= mn.X and c.X <= mx.X and c.Z >= mn.Z and c.Z <= mx.Z and mx.Y < plusBas - 5 then
+				dessous = true
+			end
+		end
+		if not dessous then
+			defaut(`{piece.nom} : aucune zone mortelle dessous (une chute doit ramener vite au checkpoint)`)
+		end
+	end
+
+	-- Durée : de quoi tenir 8 à 12 minutes (repère, pas un défaut).
+	print(
+		string.format(
+			"%d pièces de chemin, %d checkpoints, %d obstacles mobiles ou mortels",
+			#chemin,
+			dernier + 1,
+			#marteaux + #lasers + #vents
+		)
+	)
+end
+
+for _, fichier in fichiers do
+	verifierCarte(fichier)
+end
+print(`\ndéfauts : {defauts}`)
+if defauts > 0 then
+	process.exit(1)
+end

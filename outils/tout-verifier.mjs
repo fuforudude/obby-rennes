@@ -131,7 +131,7 @@ etape("Génération de la carte, carte commitée = carte générée", () => {
   process.stdout.write(`(octets différents pour ${changes.join(", ")}, empreinte identique : accepté) `);
 });
 
-reussir("Contrôle des contrats (tags, checkpoints 0..NB_ETAPES)", ...lune("outils/monde/verifier-contrats.luau"));
+reussir("Contrôle des contrats (tags, checkpoints 0..nbEtapes de chaque monde)", ...lune("outils/monde/verifier-contrats.luau"));
 reussir("Contrôle des bords (ce qui paraît solide porte le joueur)", ...lune("outils/monde/verifier-bords.luau"));
 // Registre des cartes (outils/monde/monde.json, lu aussi par generer.luau et verifier-contrats.luau) : chaque carte
 // nomme son contrôle de carte (« controle »), lancé ici sans argument (il lit ses cartes par défaut). Une carte sans
@@ -204,6 +204,11 @@ const cassees = [
   ["casser-ascension", "passager", "verifier-ascension", ["PoutreDeTriche, elle ou son passager"]],
   ["casser-ascension", "laser-habillage", "verifier-ascension", ["traverse la dalle Ascension.Chemin."]],
   ["casser-ascension", "laser-touche", "verifier-ascension", ["ni touchable (CanTouch)"]],
+  ["casser-mondes", "ecart", "verifier-mondes", ["saut Pas009 -> Pas010 impossible"]],
+  ["casser-mondes", "checkpoint-fragile", "verifier-mondes", ["checkpoint sur une pièce qui bouge"], "seul"],
+  ["casser-mondes", "marteau", "verifier-mondes", ["passage libre 0.55 s par cycle"], "seul"],
+  ["casser-mondes", "sans-vide", "verifier-mondes", ["aucune zone mortelle dessous"]],
+  ["casser-mondes", "sans-checkpoint-5", "verifier-contrats", ["monde ciel : aucun checkpoint de Numero 5"], "seul"],
   // Contrôle null : c'est la fabrique elle-même (la génération trafiquée) qui doit échouer avec le message.
   ["casser-ascension", "famille-inconnue", null, ["famille d'obstacle inconnue « Ascenseur »"]],
 ];
