@@ -56,6 +56,11 @@ Courbe de difficulté en dents de scie : chaque monde commence facile et finit d
 | « Recommencer » | Début du monde / début du jeu / au choix | Début du monde | Lourd de tout refaire avec 1 à 2 h de jeu. |
 | Chronos et classements | Record par monde / temps total / les deux | Record par monde | On bat un record sans tout refaire. |
 | Transport sur hélice et plateforme mobile | Moteur Roblox (vitesse donnée à la pièce animée par le client) avec repli script / script dès le départ / physique serveur | Moteur Roblox, repli script si on glisse sur l'hélice | Le plus fluide, peu de code ; le repli est prévu. |
+| Durée de la transition entre mondes | 1,5 s / 3,5 s | 1,5 s | Passage vif ; le temps et le statut restent lisibles sur l'écran noir (le bandeau de 3 s n'est donc visible qu'environ 0,7 s). |
+| Chute dans la tour | Remonter à pied / renvoi dès qu'on tombe sous le checkpoint | Remonter à pied ; renvoi seulement sous le pied ou à la mort | Aucun renvoi à tort. |
+| « Passer l'étape » | Tuto, Ciel, Usine (pas la tour) / tuto seulement | Partout sauf la tour ; bouton caché dans la tour et à l'arrivée d'un monde | Aucun achat perdu. |
+| Aura dans la tour | Un paiement par étage et par montée / repayer à chaque retour | Un paiement par montée ; Ciel et Usine comme le tuto | Pas d'aura gagnée en tombant exprès. |
+| Vitesse maximale du vent | 15 / 30 | 15 | Aucun rappel injuste de l'anti-triche, quelle que soit la zone. |
 | Mondes de la vague 1 | Ciel + Usine / Ciel + Glace / proposition de World | Ciel + Usine | Lignes aériennes et hélices, les deux demandes de départ. |
 
 ## Données sauvegardées (changement irréversible)
