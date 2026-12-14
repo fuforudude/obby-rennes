@@ -22,6 +22,10 @@
 --   bouts        bouts des barres tournantes portés à 3 studs -> « dépasse de la barre »
 --   tag-sans-simulateur  tag « Fragile » (un piège du tuto, connu du jeu) posé sur une dalle du chemin
 --                -> « tag « Fragile » sans simulateur » (aucune famille du registre FAMILLES ne le contrôle)
+--   checkpoint-sautable  une copie sans tag de la dalle du checkpoint 3, glissée 0,2 stud sous elle : on passe du
+--                checkpoint 2 au 4 sans toucher le 3 -> « checkpoint 3 (Pas4_2) sautable »
+--   checkpoint-tranche   le checkpoint 2 déplacé sur une dalle libre de la tranche 2 -> « doit être dans la tranche 3 »
+--   checkpoint-menace    le checkpoint 2 déplacé sur la dalle que balaie un laser -> « sur une dalle menacée »
 --   famille-inconnue     le générateur outils/monde/Ascension.luau, avec une famille « Ascenseur » glissée dans
 --                la première tranche de `segments` : c'est **la génération** qui doit échouer (« famille d'obstacle
 --                inconnue « Ascenseur » ») ; cette fabrique sort alors en erreur et n'écrit rien.
@@ -42,7 +46,7 @@ local source = process.args[3] or "monde/Ascension.rbxm"
 assert(
 	panne,
 	"panne attendue : marches, lasers, pieges, repos, poussee, balanciers, mobiles, effondrables, tournants, bouts, mur, mur-acces, frole-mortel, passager, laser-habillage, laser-touche, "
-		.. "tag-sans-simulateur ou famille-inconnue"
+		.. "tag-sans-simulateur, checkpoint-sautable, checkpoint-tranche, checkpoint-menace ou famille-inconnue"
 )
 
 local modele = roblox.deserializeModel(fs.readFile(source))[1]
@@ -269,6 +273,74 @@ pannes["tag-sans-simulateur"] = function(): string
 		end
 	end
 	error(`aucune dalle « Pas<tranche>_<rang> » dans {source}`)
+end
+
+local function checkpointTour(n: number)
+	for _, d in tagues("Checkpoint") do
+		if d:GetAttribute("Numero") == n then
+			return d
+		end
+	end
+	error(`checkpoint {n} de la tour introuvable dans {source}`)
+end
+
+-- Déplace le checkpoint `n` (tag et attributs) sur la dalle `vers`.
+local function deplacerCheckpoint(n: number, vers): string
+	local cp = checkpointTour(n)
+	for _, nom in { "Numero", "Monde" } do
+		vers:SetAttribute(nom, cp:GetAttribute(nom))
+		cp:SetAttribute(nom, nil)
+	end
+	cp:RemoveTag("Checkpoint")
+	vers:AddTag("Checkpoint")
+	return `checkpoint {n} déplacé de {cp.Name} sur {vers.Name}`
+end
+
+pannes["checkpoint-sautable"] = function(): string
+	local cp = checkpointTour(3)
+	local copie = cp:Clone()
+	for _, tag in copie:GetTags() do
+		copie:RemoveTag(tag)
+	end
+	for nom in copie:GetAttributes() do
+		copie:SetAttribute(nom, nil)
+	end
+	copie:ClearAllChildren()
+	copie.Name = "Raccourci"
+	copie.CFrame = CFrame.new(0, -0.2, 0) * cp.CFrame
+	copie.Parent = cp.Parent
+	return `Raccourci, copie sans tag de {cp.Name} (checkpoint 3), 0,2 stud sous elle`
+end
+
+pannes["checkpoint-tranche"] = function(): string
+	for _, d in modele:GetDescendants() do
+		local tranche = d.Name:match("^Pas(%d+)_%d+$")
+		if tranche == "2" and d:IsA("BasePart") and #d:GetTags() == 0 then
+			return deplacerCheckpoint(2, d)
+		end
+	end
+	error("aucune dalle libre dans la tranche 2")
+end
+
+pannes["checkpoint-menace"] = function(): string
+	for _, l in tagues("Laser") do
+		local milieu = (l:GetAttribute("Depart") + l:GetAttribute("Arrivee")) / 2
+		for _, d in modele:GetDescendants() do
+			if d:IsA("BasePart") and d.Name:match("^Pas%d+_%d+$") and not d:HasTag("Checkpoint") then
+				local local_ = d.CFrame:PointToObjectSpace(milieu)
+				local dessus = local_.Y - d.Size.Y / 2
+				if
+					math.abs(local_.X) < d.Size.X / 2
+					and math.abs(local_.Z) < d.Size.Z / 2
+					and dessus > 0
+					and dessus < 5
+				then
+					return deplacerCheckpoint(2, d) .. ` (balayée par {l.Name})`
+				end
+			end
+		end
+	end
+	error("aucune dalle balayée par un laser")
 end
 
 -- Une famille que le registre `poseurs` ne connaît pas : avant le registre, la chaîne de `if` ne posait rien, en

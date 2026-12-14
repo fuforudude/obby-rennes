@@ -466,7 +466,9 @@ return function(R, biblio)
 		end
 		-- Le checkpoint suivant (le dernier : l'arrivée).
 		local numero = e
-		local dx, dz = cap(e)
+		-- Cap de l'étape suivante : le virage vers la spirale (après l'étape 2) se prend avant le checkpoint, pas sur
+		-- lui (sinon on saute de la pièce d'avant à celle d'après sans le toucher).
+		local dx, dz = cap(e + 1)
 		local hb = if numero == NB then 9 else 6
 		local montee = math.clamp(objectif - chaine.prec.haut, -1, 2)
 		local x, z = chaine.placer(dx, dz, videTenable(montee) * (if precMobile then 0.5 else 0.5), hb, hb)

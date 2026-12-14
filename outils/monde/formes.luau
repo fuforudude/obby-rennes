@@ -68,4 +68,44 @@ function Formes.distance(p, x: number, y: number, z: number): number
 	return ext
 end
 
+-- Boîte orientée (centre, axes, demi-dimensions) et test de recouvrement par axes séparateurs, à `tolerance` près
+-- (0,02 par défaut : deux pièces qui se touchent ne se croisent pas).
+function Formes.obb(cf, taille)
+	return {
+		c = cf.Position,
+		axes = { cf.XVector, cf.YVector, cf.ZVector },
+		h = { taille.X / 2, taille.Y / 2, taille.Z / 2 },
+	}
+end
+
+function Formes.obbSeCroisent(a, b, tolerance: number?): boolean
+	local e = tolerance or 0.02
+	local d = b.c - a.c
+	local function separe(axe): boolean
+		if axe.Magnitude < 1e-6 then
+			return false
+		end
+		axe = axe.Unit
+		local ra, rb = 0, 0
+		for i = 1, 3 do
+			ra += a.h[i] * math.abs(a.axes[i]:Dot(axe))
+			rb += b.h[i] * math.abs(b.axes[i]:Dot(axe))
+		end
+		return math.abs(d:Dot(axe)) > ra + rb - e
+	end
+	for i = 1, 3 do
+		if separe(a.axes[i]) or separe(b.axes[i]) then
+			return false
+		end
+	end
+	for i = 1, 3 do
+		for j = 1, 3 do
+			if separe(a.axes[i]:Cross(b.axes[j])) then
+				return false
+			end
+		end
+	end
+	return true
+end
+
 return Formes

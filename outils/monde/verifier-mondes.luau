@@ -14,7 +14,11 @@
 --   juge donc la pose réelle, pas l'union de la course. Un saut qui traverse un vent, ou qui part d'un tapis
 --   roulant, doit passer avec et sans la dérive (vitesse × durée du vol) : le joueur ne sait pas d'avance combien
 --   il en subira.
--- - Un saut entre deux pièces fixes n'est barré par aucun solide (arcs rejoués, couloirs.luau).
+-- - Un saut entre deux pièces fixes n'est barré par aucun solide (arcs rejoués, couloirs.luau) ; un saut vers ou
+--   depuis une pièce qui bouge non plus, rejoué une fois par seconde à la pose de l'instant si un solide est à portée.
+-- - Aucun checkpoint ne se saute : sans sa pièce, le suivant est hors d'atteinte (graphe des sauts tenables).
+-- - Hélice d'au plus HELICE_RAYON_MAX de rayon ; aucun tapis sous un vent ; la course d'une hélice ou d'une
+--   plateforme mobile ne traverse aucun solide fixe.
 -- - Chaque obstacle a des attributs que le jeu accepte (les mêmes fonctions de lecture : un attribut refusé ici
 --   serait refusé en jeu) et ses propres règles : marteau et laser laissent au moins FENETRE_MIN secondes de
 --   passage libre par cycle sur chaque pièce du chemin qu'ils menacent, le marteau ne rentre pas dans la pièce qu'il
@@ -302,6 +306,8 @@ local function verifierCarte(fichier: string)
 	local fixes = {} -- solides qui ne bougent pas (couloirs, plafonds)
 	local mortels = {}
 	local vents, tapis, marteaux, lasers = {}, {}, {}, {}
+	local listeTapis = {} -- { part, f, haut }
+	local mouvants = {} -- hélices et plateformes mobiles : { part, periode, pose(t) -> CFrame }
 	local nbParts = 0
 	for _, d in racine:GetDescendants() do
 		if not d:IsA("BasePart") then
@@ -339,6 +345,45 @@ local function verifierCarte(fichier: string)
 				defaut(`{d:GetFullName()} : tapis roulant aux attributs refusés par le jeu (Direction, Vitesse)`)
 			else
 				tapis[d:GetFullName()] = p
+				local _, mx = aabb(d.CFrame, d.Size)
+				table.insert(listeTapis, { part = d, f = forme(d.CFrame, d.Size), haut = mx.Y })
+			end
+		end
+		if d:HasTag(OM.TAG_HELICE) then
+			local rayon = OM.rayonHelice(d.Size)
+			if rayon > Reglages.HELICE_RAYON_MAX then
+				defaut(
+					string.format(
+						"%s : hélice de %.1f studs de rayon (%d au plus, HELICE_RAYON_MAX : au-delà, la surveillance "
+							.. "ramène le joueur emporté)",
+						d:GetFullName(),
+						rayon,
+						Reglages.HELICE_RAYON_MAX
+					)
+				)
+			end
+			local p = OM.heliceDepuisAttributs(d:GetAttributes(), D)
+			if p then
+				local pose = d.CFrame
+				table.insert(mouvants, {
+					part = d,
+					periode = 180 / math.abs(p.vitesse), -- même boîte tous les demi-tours
+					pose = function(t)
+						return OM.poseHelice(pose, t, p)
+					end,
+				})
+			end
+		elseif d:HasTag(OM.TAG_PLATEFORME) then
+			local p = OM.plateformeDepuisAttributs(d:GetAttributes(), D)
+			if p then
+				local pose = d.CFrame
+				table.insert(mouvants, {
+					part = d,
+					periode = p.periode,
+					pose = function(t)
+						return OM.posePlateforme(pose, t, p)
+					end,
+				})
 			end
 		end
 		if d:HasTag(OM.TAG_MARTEAU) then
@@ -375,6 +420,50 @@ local function verifierCarte(fichier: string)
 		end
 	end
 	print(`{nbParts} pièces`)
+
+	-- Un tapis sous un vent : deux poussées qui s'ajoutent, que ni le jeu ni ce contrôle ne savent régler ensemble.
+	for _, t in listeTapis do
+		for _, v in vents do
+			if seCroisent(t.f, v.f) and v.mn.Y <= t.haut + HAUTEUR_CORPS and v.mx.Y >= t.haut then
+				defaut(
+					`{t.part:GetFullName()} : tapis roulant sous le vent {v.part:GetFullName()} (ils se chevauchent)`
+				)
+			end
+		end
+	end
+
+	-- La course d'une hélice ou d'une plateforme mobile ne traverse aucun solide fixe (elle y emporterait le joueur,
+	-- ou le moteur la bloquerait) : sa boîte à chaque instant d'un cycle, contre les solides à portée.
+	for _, m in mouvants do
+		local taille = m.part.Size
+		local poses = {}
+		local mn, mx = aabb(m.pose(0), taille)
+		for k = 0, math.floor(m.periode / PAS) do
+			local cf = m.pose(k * PAS)
+			local a1, a2 = aabb(cf, taille)
+			mn, mx = mn:Min(a1), mx:Max(a2)
+			table.insert(poses, cf)
+		end
+		for _, s in fixes do
+			local s1, s2 = aabb(s.CFrame, s.Size)
+			if aabbSeCroisent(mn, mx, s1, s2) then
+				local o = Formes.obb(s.CFrame, s.Size)
+				for k, cf in poses do
+					if Formes.obbSeCroisent(Formes.obb(cf, taille), o, 0.05) then
+						defaut(
+							string.format(
+								"%s : sa course traverse le solide fixe %s (à %.2f s)",
+								m.part:GetFullName(),
+								s:GetFullName(),
+								(k - 1) * PAS
+							)
+						)
+						break
+					end
+				end
+			end
+		end
+	end
 
 	-- Le chemin.
 	local chemin: { Piece } = {}
@@ -487,6 +576,13 @@ local function verifierCarte(fichier: string)
 		return d == nil or sautTient(a, decaler(b, -d))
 	end
 
+	-- L'emprise d'une forme en boîte alignée sur les axes (ce que prend couloirs.luau).
+	local function rect(f: Forme)
+		local mnx, mxx = projeter(f.coins, Vector3.new(1, 0, 0))
+		local mnz, mxz = projeter(f.coins, Vector3.new(0, 0, 1))
+		return { x1 = mnx, x2 = mxx, z1 = mnz, z2 = mxz, haut = f.haut }
+	end
+
 	-- Les sauts.
 	local plusSerre, nomSerre = math.huge, ""
 	for i = 1, #chemin - 1 do
@@ -510,14 +606,7 @@ local function verifierCarte(fichier: string)
 				)
 				continue
 			end
-			local ra = { x1 = 0, x2 = 0, z1 = 0, z2 = 0, haut = fa.haut }
-			local rb = { x1 = 0, x2 = 0, z1 = 0, z2 = 0, haut = fb.haut }
-			for _, r in { { ra, fa }, { rb, fb } } do
-				local mnx, mxx = projeter(r[2].coins, Vector3.new(1, 0, 0))
-				local mnz, mxz = projeter(r[2].coins, Vector3.new(0, 0, 1))
-				r[1].x1, r[1].x2, r[1].z1, r[1].z2 = mnx, mxx, mnz, mxz
-			end
-			local part = Couloirs.partLibre(ra, rb, TOUTES, barrages, COULOIR_MIN)
+			local part = Couloirs.partLibre(rect(fa), rect(fb), TOUTES, barrages, COULOIR_MIN)
 			if part < COULOIR_MIN then
 				defaut(string.format("%s barré : %.0f %% d'arcs libres seulement", intitule, part * 100))
 			elseif part < plusSerre then
@@ -532,8 +621,54 @@ local function verifierCarte(fichier: string)
 				local fb, lb = pb.a(t)
 				possible[k + 1] = la and lb and sautAvecDerive(fa, fb, pa)
 			end
+			-- Couloir : aux instants où le saut tient, aucun solide fixe ne doit le barrer. Rejoué une fois par
+			-- seconde au plus (c'est cher), et seulement si un solide est à portée des courses des deux pièces.
+			local zone =
+				{ x1 = math.huge, x2 = -math.huge, z1 = math.huge, z2 = -math.huge, bas = math.huge, haut = -math.huge }
+			for k = 0, 24 do
+				for _, pc in { pa, pb } do
+					local r = rect((pc.a(tranche * k / 24)))
+					zone.x1, zone.x2 = math.min(zone.x1, r.x1), math.max(zone.x2, r.x2)
+					zone.z1, zone.z2 = math.min(zone.z1, r.z1), math.max(zone.z2, r.z2)
+					zone.bas, zone.haut = math.min(zone.bas, r.haut), math.max(zone.haut, r.haut)
+				end
+			end
+			local proches = {}
+			for _, s in barrages do
+				if
+					s.part ~= pa.part
+					and s.part ~= pb.part
+					and s.mn.X <= zone.x2 + 1
+					and s.mx.X >= zone.x1 - 1
+					and s.mn.Z <= zone.z2 + 1
+					and s.mx.Z >= zone.z1 - 1
+					and s.mn.Y <= zone.haut + Physique.HAUTEUR_DOUBLE + 6
+					and s.mx.Y >= zone.bas - 2
+				then
+					table.insert(proches, s)
+				end
+			end
+			if #proches > 0 then
+				local libre, dernier = true, -math.huge
+				for k, ok in possible do
+					if ok and (k - 1) * PAS - dernier >= 1 then
+						dernier = (k - 1) * PAS
+						local fa = pa.a(dernier)
+						local fb = pb.a(dernier)
+						libre = Couloirs.partLibre(rect(fa), rect(fb), TOUTES, proches, COULOIR_MIN) >= COULOIR_MIN
+					end
+					possible[k] = ok and libre
+				end
+			end
 			local garantie = fenetreGarantie(possible, tranche)
-			print(string.format("%s : possible %.2f s d'affilée au moins par cycle", intitule, garantie))
+			print(
+				string.format(
+					"%s : possible %.2f s d'affilée au moins par cycle%s",
+					intitule,
+					garantie,
+					if #proches > 0 then ` ({#proches} solide(s) à portée, couloir rejoué)` else ""
+				)
+			)
 			if garantie < FENETRE_MIN then
 				defaut(
 					string.format("%s : possible %.2f s par cycle (%.1f s au moins)", intitule, garantie, FENETRE_MIN)
@@ -544,6 +679,127 @@ local function verifierCarte(fichier: string)
 	if plusSerre < math.huge then
 		print(string.format("couloirs : le plus serré garde %.0f %% d'arcs libres (%s)", plusSerre * 100, nomSerre))
 	end
+
+	-- Balises qu'on saute : le jeu ne compte un checkpoint que si l'on a touché le précédent. Si un saut tenable
+	-- (modèle prudent, trois capacités, à un instant quelconque pour ce qui bouge) mène d'avant la balise k à après
+	-- elle sans la toucher, la balise k + 1, les suivantes et l'arrivée ne comptent plus. Graphe des sauts : pièces
+	-- du chemin et décor fixe horizontal (on peut s'y poser en route) ; sans la pièce de la balise k, la balise k + 1
+	-- doit être hors d'atteinte depuis le départ. La balise 0 est le départ (on y arrive téléporté). Ni dérive (vent,
+	-- tapis) ni décor penché n'y sont comptés.
+	type Noeud = {
+		nom: string,
+		rang: number?,
+		mobile: boolean,
+		a: (number) -> (Forme, boolean),
+		x1: number,
+		x2: number,
+		z1: number,
+		z2: number,
+		bas: number,
+		haut: number,
+	}
+	local noeuds: { Noeud } = {}
+	local function ajouterNoeud(nom: string, rang: number?, mobile: boolean, periode: number, a)
+		local n: Noeud = {
+			nom = nom,
+			rang = rang,
+			mobile = mobile,
+			a = a,
+			x1 = math.huge,
+			x2 = -math.huge,
+			z1 = math.huge,
+			z2 = -math.huge,
+			bas = math.huge,
+			haut = -math.huge,
+		}
+		for k = 0, if mobile then 24 else 0 do
+			local f = a(periode * k / 24)
+			local mnx, mxx = projeter(f.coins, Vector3.new(1, 0, 0))
+			local mnz, mxz = projeter(f.coins, Vector3.new(0, 0, 1))
+			n.x1, n.x2, n.z1, n.z2 = math.min(n.x1, mnx), math.max(n.x2, mxx), math.min(n.z1, mnz), math.max(n.z2, mxz)
+			n.bas, n.haut = math.min(n.bas, f.haut), math.max(n.haut, f.haut)
+		end
+		table.insert(noeuds, n)
+	end
+	local surChemin = {}
+	for _, piece in chemin do
+		surChemin[piece.part] = true
+		ajouterNoeud(piece.part.Name, piece.rang, piece.mobile, piece.periode, piece.a)
+	end
+	for _, d in fixes do
+		if not surChemin[d] and math.abs(d.CFrame.YVector.Y) >= 0.999 then
+			local f = forme(d.CFrame, d.Size)
+			ajouterNoeud(d:GetFullName(), nil, false, 0, function()
+				return f, true
+			end)
+		end
+	end
+	local portee = VIDE_PLAT + Reglages.CONTROLE_ASCENSION_BONUS_DESCENTE
+	local function relie(u: Noeud, v: Noeud): boolean
+		local gx = math.max(0, math.max(u.x1, v.x1) - math.min(u.x2, v.x2))
+		local gz = math.max(0, math.max(u.z1, v.z1) - math.min(u.z2, v.z2))
+		if gx * gx + gz * gz > portee * portee or v.bas - u.haut > MONTEE_MAX then
+			return false
+		end
+		if not (u.mobile or v.mobile) then
+			return sautTient(u.a(0), v.a(0))
+		end
+		for k = 0, math.floor(DUREE / 0.1) do
+			local fu, lu = u.a(k * 0.1)
+			local fv, lv = v.a(k * 0.1)
+			if lu and lv and sautTient(fu, fv) then
+				return true
+			end
+		end
+		return false
+	end
+	local voisins: { { number } } = {}
+	for i, u in noeuds do
+		voisins[i] = {}
+		for j, v in noeuds do
+			if i ~= j and relie(u, v) then
+				table.insert(voisins[i], j)
+			end
+		end
+	end
+	for k = 1, monde.nbEtapes - 1 do
+		local r, suivant = rangDe[k], rangDe[k + 1]
+		if not (r and suivant) then
+			continue
+		end
+		local via = { [1] = 0 }
+		local file = { 1 }
+		local i = 1
+		while file[i] and not via[suivant] do
+			for _, j in voisins[file[i]] do
+				if j ~= r and not via[j] then
+					via[j] = file[i]
+					table.insert(file, j)
+				end
+			end
+			i += 1
+		end
+		if via[suivant] then
+			-- Le saut qui franchit la balise : le premier, depuis le départ, qui arrive après elle sur le chemin.
+			local suite = { suivant }
+			while suite[1] ~= 1 do
+				table.insert(suite, 1, via[suite[1]])
+			end
+			local de, vers = suite[1], suite[#suite]
+			for x = 2, #suite do
+				local rang = noeuds[suite[x]].rang
+				if rang and rang > r then
+					de, vers = suite[x - 1], suite[x]
+					break
+				end
+			end
+			defaut(
+				`checkpoint {k} ({chemin[r].part.Name}) sautable : saut {noeuds[de].nom} -> {noeuds[vers].nom}, `
+					.. `on atteint le checkpoint {k + 1} sans le toucher`
+			)
+		end
+	end
+	print(`balises : graphe de {#noeuds} pièces (chemin et décor fixe horizontal)`)
 
 	-- Obstacles qui menacent une pièce du chemin : marteaux et lasers, fenêtre de passage libre.
 	type Menace = { nom: string, periode: number, a: (number) -> (Vector3, Vector3) }
