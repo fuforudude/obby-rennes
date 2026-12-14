@@ -5,9 +5,10 @@
 -- (`decider`), jamais une copie construite à part.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Mondes = require(ReplicatedStorage.Partage.Mondes)
 local Signalement = require(ReplicatedStorage.Partage.Signalement)
 
-export type Raison = "pas_testeur" | "trop_souvent" | "joueur_mort" | "donnees_absentes"
+export type Raison = "pas_testeur" | "trop_souvent" | "joueur_mort" | "donnees_absentes" | "monde_inconnu"
 
 -- Ce que `decider` doit savoir du joueur, rassemblé par le service seulement si l'identifiant et la cadence passent.
 export type Entree = {
@@ -82,6 +83,43 @@ function Vol.decider(
 	end
 	derniers[cle] = instant
 	return nouvel, nil
+end
+
+--- Le serveur accepte-t-il cette demande de téléportation (DemanderTeleportTesteur) ? Rend le monde demandé, ou nil et la
+--- raison du refus. Même ordre que `decider`, du moins cher au plus cher : identifiant dans `liste` (sinon rien n'est
+--- mémorisé ni interrogé), cadence (`derniers`, clé `cle`, au moins `delai` s depuis la dernière téléportation ACCEPTÉE),
+--- `idMonde` chaîne d'un monde connu (partage/Mondes), puis personnage vivant et données chargées. L'heure n'est notée
+--- qu'une fois la demande acceptée. `idMonde` vient du client : n'importe quel type est rejeté sans erreur. `identifiant`
+--- est le UserId, passé par le serveur, jamais un argument du remote.
+function Vol.deciderTeleport(
+	liste: { [number]: boolean }?,
+	derniers: { [any]: number },
+	cle: any,
+	identifiant: any,
+	instant: number,
+	delai: number,
+	idMonde: any,
+	entree: () -> Entree
+): (Mondes.Monde?, Raison?)
+	if not Vol.estTesteur(liste, identifiant) then
+		return nil, "pas_testeur"
+	end
+	if Signalement.tropSouvent(instant, derniers[cle], delai) then
+		return nil, "trop_souvent"
+	end
+	local monde = Mondes.obtenir(idMonde)
+	if not monde then
+		return nil, "monde_inconnu"
+	end
+	local e = entree()
+	if not e.vivant then
+		return nil, "joueur_mort"
+	end
+	if not e.pret then
+		return nil, "donnees_absentes"
+	end
+	derniers[cle] = instant
+	return monde, nil
 end
 
 --- La vitesse (studs/s) voulue pour une image de vol.

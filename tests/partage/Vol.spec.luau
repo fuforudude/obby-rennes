@@ -5,6 +5,7 @@ return function()
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 	local Reglages = require(ReplicatedStorage.Partage.Reglages)
 	local Vol = require(ReplicatedStorage.Partage.Vol)
+	local Mondes = require(ReplicatedStorage.Partage.Mondes)
 
 	local VIVANT = function()
 		return { vivant = true, pret = true }
@@ -203,6 +204,92 @@ return function()
 		it("regard à la verticale : pas de division par zéro", function()
 			local v = Vol.vitesse(Vector3.new(0, 0, -1), Vector3.new(0, 1, 0), 0, V)
 			expect(v.Magnitude <= V + 1e-6).to.equal(true)
+		end)
+	end)
+
+	describe("deciderTeleport : la téléportation d'un testeur, jugée par le serveur (critères 18 et 19)", function()
+		local LISTE = { [42] = true }
+
+		it(
+			"hors liste : refusée avec la liste du jeu, même répétée, et rien n'est mémorisé ni interrogé",
+			function()
+				local derniers = {}
+				local interroge = false
+				local id = identifiantAbsent()
+				for i = 1, 100 do
+					local monde, raison = Vol.deciderTeleport(
+						Reglages.TESTEURS,
+						derniers,
+						"j",
+						id,
+						i * 0.01,
+						0.5,
+						"ciel",
+						function()
+							interroge = true
+							return { vivant = true, pret = true }
+						end
+					)
+					expect(monde).never.to.be.ok()
+					expect(raison).to.equal("pas_testeur")
+				end
+				expect(interroge).to.equal(false)
+				expect(next(derniers)).never.to.be.ok()
+			end
+		)
+
+		it("un testeur vivant qui demande un monde connu : le monde est rendu", function()
+			local monde, raison = Vol.deciderTeleport(LISTE, {}, "j", 42, 10, 0.5, "ciel", VIVANT)
+			expect(monde).to.be.ok()
+			expect((monde :: any).id).to.equal("ciel")
+			expect(raison).never.to.be.ok()
+		end)
+
+		it("chaque monde du jeu est accepté", function()
+			for _, m in Mondes.liste() do
+				local monde = Vol.deciderTeleport(LISTE, {}, "j", 42, 10, 0.5, m.id, VIVANT)
+				expect((monde :: any).id).to.equal(m.id)
+			end
+		end)
+
+		it("monde inconnu ou mauvais type : refusé, l'heure n'est pas notée", function()
+			local derniers = {}
+			for _, mauvais in { "inexistant", "", "CIEL", 3, true, {}, 0 / 0 } do
+				local monde, raison = Vol.deciderTeleport(LISTE, derniers, "j", 42, 10, 0.5, mauvais, VIVANT)
+				expect(monde).never.to.be.ok()
+				expect(raison).to.equal("monde_inconnu")
+			end
+			local monde, raison = Vol.deciderTeleport(LISTE, derniers, "j", 42, 10, 0.5, nil, VIVANT)
+			expect(monde).never.to.be.ok()
+			expect(raison).to.equal("monde_inconnu")
+			expect(next(derniers)).never.to.be.ok()
+		end)
+
+		it("trop souvent : la seconde demande dans le délai est refusée, la suivante passe", function()
+			local derniers = {}
+			expect(Vol.deciderTeleport(LISTE, derniers, "j", 42, 10, 0.5, "ciel", VIVANT)).to.be.ok()
+			local monde, raison = Vol.deciderTeleport(LISTE, derniers, "j", 42, 10.2, 0.5, "usine", VIVANT)
+			expect(monde).never.to.be.ok()
+			expect(raison).to.equal("trop_souvent")
+			expect(Vol.deciderTeleport(LISTE, derniers, "j", 42, 10.6, 0.5, "usine", VIVANT)).to.be.ok()
+		end)
+
+		it("personnage mort : refusé, l'heure n'est pas notée", function()
+			local derniers = {}
+			local monde, raison = Vol.deciderTeleport(LISTE, derniers, "j", 42, 10, 0.5, "ciel", MORT)
+			expect(monde).never.to.be.ok()
+			expect(raison).to.equal("joueur_mort")
+			expect(next(derniers)).never.to.be.ok()
+		end)
+
+		it("données pas chargées : refusé", function()
+			local monde, raison = Vol.deciderTeleport(LISTE, {}, "j", 42, 10, 0.5, "ciel", SANS_DONNEES)
+			expect(monde).never.to.be.ok()
+			expect(raison).to.equal("donnees_absentes")
+		end)
+
+		it("la cadence de la téléportation est celle du vol (Reglages.VOL_DELAI_MIN), positive", function()
+			expect(Reglages.VOL_DELAI_MIN > 0).to.equal(true)
 		end)
 	end)
 end
