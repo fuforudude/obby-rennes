@@ -215,9 +215,20 @@ function Hud.monter()
 		texteChrono.Text = Affichage.chrono(debut, maintenant, dernierTemps)
 	end
 
+	-- « Passer l'étape » : visible si le produit existe et que le serveur l'accepterait (Regles.peutPasserEtape : monde
+	-- parcours, arrivée pas atteinte). Sans attribut `Monde`, c'est le tuto.
+	local function majBoutonPasser()
+		boutonPasser.Visible = Affichage.passerVisible(
+			Reglages.PRODUIT_PASSER_ETAPE,
+			joueur:GetAttribute(Mondes.ATTRIBUT_MONDE),
+			etapeActuelle()
+		)
+	end
+
 	-- À gauche du groupe : « Ciel · 4/12 » dans un monde « parcours » ; dans la tour, la hauteur « 182 m » ; sans
 	-- attribut `Monde`, « 7/15 » comme avant.
 	local function afficherEtape()
+		majBoutonPasser() -- appelée à chaque changement de monde, d'étape ou d'état de la course
 		if dansLaTour() then
 			texteEtape.Text = Affichage.hauteur(if ascension then ascension.hauteur else 0, Composants.formaterHauteur)
 			return
@@ -281,7 +292,6 @@ function Hud.monter()
 		if nouvel.debut then
 			dernierTemps = nil
 		end
-		boutonPasser.Visible = Affichage.passerVisible(Reglages.PRODUIT_PASSER_ETAPE, nouvel.etape, Reglages.NB_ETAPES)
 		icone.Visible = true
 		afficherChrono()
 	end)
@@ -349,7 +359,8 @@ function Hud.monter()
 		if not (ecran and ecran.Enabled) or etat == nil or Transition.enCours() then
 			return false
 		end
-		if etapeActuelle() > 0 and confirmation == 0 then
+		local debut = if mondeCourant() then joueur:GetAttribute(Mondes.ATTRIBUT_DEBUT) else etat.debut
+		if Affichage.recommencerDemandeConfirmation(debut, etapeActuelle()) and confirmation == 0 then
 			confirmation += 1
 			local jeton = confirmation
 			boutonRecommencer.Text = Textes.recommencerConfirmer

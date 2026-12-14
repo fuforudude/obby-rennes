@@ -55,9 +55,23 @@ function Affichage.chrono(debut: number?, maintenant: number, dernierTemps: numb
 	return Regles.formaterTemps(dernierTemps or 0)
 end
 
---- L'entrée « Passer l'étape » du menu n'existe que si le produit est créé et qu'il reste une étape à passer.
-function Affichage.passerVisible(produit: number, etape: number, total: number): boolean
-	return produit ~= 0 and etape < total
+--- L'entrée « Passer l'étape » du menu n'existe que si le produit est créé et que le serveur accepterait l'achat : c'est
+--- la règle `Regles.peutPasserEtape` (monde de type parcours, arrivée pas atteinte), lue sur l'identifiant du monde
+--- (attribut `Monde`, absent = le tuto) et l'étape du joueur.
+function Affichage.passerVisible(produit: number, idMonde: any, etape: number): boolean
+	if produit == 0 then
+		return false
+	end
+	local donnees = Regles.donneesNeuves()
+	donnees.monde = if Mondes.obtenir(idMonde) then idMonde else donnees.monde
+	donnees.etape = etape
+	return Regles.peutPasserEtape(donnees)
+end
+
+--- « Recommencer ce monde » demande une seconde confirmation dès qu'il y a une progression à perdre : le chrono du monde
+--- tourne (`DebutMonde` présent), ou l'étape dépasse le départ. Sinon (au départ, chrono arrêté) un seul appui suffit.
+function Affichage.recommencerDemandeConfirmation(debutMonde: any, etape: number): boolean
+	return Affichage.debutMonde(debutMonde) ~= nil or etape > 0
 end
 
 --- Le HUD d'un monde « parcours » (« Ciel », « 4/12 ») ; `nil` pour la tour (hauteur et chrono à la place), pour un
