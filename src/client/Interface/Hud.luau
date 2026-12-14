@@ -8,6 +8,7 @@
 -- centre), l'annonce d'un déblocage (AnnonceCapacite), l'affichage au sommet (Sommet) et la fin d'un monde (FinMonde).
 -- Le petit menu en coin (icône à gauche, sous la barre de Roblox) contient « Recommencer » (avec sa confirmation),
 -- « Passer l'étape » et, sur une ligne, les deux coupures du son « Musique » et « Effets » (BoutonsSons).
+-- Pour un testeur (Reglages.TESTEURS) s'y ajoute « Testeur », qui déplie un bouton par monde (Testeur.luau).
 -- Plus d'aura, de nom de zone, de vanne de chute ni de ligne record à l'écran : l'aura reste comptée par le serveur
 -- (liste des joueurs de Roblox). À la fin d'un monde (remote FinMonde), un bandeau puis l'écran de transition
 -- (Transition.luau) vers le monde suivant.
@@ -32,6 +33,7 @@ local FinMonde = require(script.Parent.FinMonde)
 local IconesCapacites = require(script.Parent.IconesCapacites)
 local Panneaux = require(script.Parent.Panneaux)
 local Sommet = require(script.Parent.Sommet)
+local Testeur = require(script.Parent.Testeur)
 local Textes = require(script.Parent.Textes)
 local Transition = require(script.Parent.Transition)
 local Vol = require(script.Parent.Vol)
@@ -283,6 +285,8 @@ function Hud.monter()
 	icone.Activated:Connect(function()
 		basculerMenu()
 	end)
+	-- Testeurs seulement : une 4e entrée « Testeur » qui déplie un bouton par monde (rien n'est créé pour les autres).
+	Testeur.creer(liste, 4, fermerMenu)
 
 	Remotes.obtenir("EtatCourse").OnClientEvent:Connect(function(nouvel: Remotes.EtatCourse)
 		etat = nouvel

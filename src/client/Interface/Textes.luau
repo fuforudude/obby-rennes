@@ -34,6 +34,9 @@ local Textes = {
 	volActif = "Vol actif",
 	volNonClasse = "Partie non classée",
 
+	-- Panneau des testeurs (Testeur.luau) : l'entrée du menu en coin.
+	testeur = "Testeur",
+
 	-- Entrées de coupure du son dans le menu en coin (BoutonsSons.luau).
 	musique = { nom = "Musique", actif = "activée", coupe = "coupée" } :: BoutonSon,
 	effets = { nom = "Effets", actif = "actifs", coupe = "coupés" } :: BoutonSon,
