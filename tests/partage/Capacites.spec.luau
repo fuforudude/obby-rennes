@@ -129,6 +129,22 @@ return function()
 		)
 	end)
 
+	describe("vitessePlafond (planchers de temps des mondes)", function()
+		it("la vitesse moyenne sur le plan au-delà de laquelle la surveillance ramène le joueur", function()
+			local F = Reglages.SURVEILLANCE_FENETRE
+			local attendu = (
+				Capacites.distanceMax(TOUTES, F) * Reglages.SURVEILLANCE_MARGE + Reglages.SURVEILLANCE_TOLERANCE
+			) / F
+			expect(proche(Capacites.vitessePlafond(), attendu, 1e-9)).to.equal(true)
+			expect(proche(Capacites.vitessePlafond(), 57.5, 0.5)).to.equal(true)
+			-- Le plafond est bien un plafond : la surveillance refuse un pas au-dessus, sur la fenêtre.
+			expect(Capacites.evaluerDeplacement(TOUTES, Capacites.vitessePlafond() * F + 0.1, 0, F)).to.equal(
+				"horizontal"
+			)
+			expect(Capacites.evaluerDeplacement(TOUTES, Capacites.vitessePlafond() * F - 0.1, 0, F)).never.to.be.ok()
+		end)
+	end)
+
 	describe("extensionDash", function()
 		it("allonge un saut de 8 à 12 studs, en marchant comme en courant", function()
 			local marche = Capacites.extensionDash(16)

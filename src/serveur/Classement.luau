@@ -1,11 +1,20 @@
 --!strict
 -- Les classements mondiaux, chacun dans un OrderedDataStore et sur ses panneaux de la carte :
--- - meilleurs temps du tuto (millisecondes, le plus petit gagne), panneaux tagués « TableauClassement » ;
--- - plus grosse aura (aura totale, la plus grande gagne), panneaux tagués « TableauAura » ;
--- - plus grande hauteur atteinte dans l'ascension (studs, la plus grande gagne), panneaux « TableauHauteur » ;
--- - meilleur chrono de l'ascension (millisecondes, le plus petit gagne), panneaux « TableauAscension » ;
--- - meilleur temps de chaque monde après la tour (millisecondes), OrderedDataStore « TempsMonde_<id>_v1 »
---   (Regles.nomClassementMonde), panneaux « TableauTemps_<id> » s'il y en a (aucune carte n'en pose encore).
+-- - meilleurs temps du tuto (millisecondes, le plus petit gagne), « MeilleursTemps_v1 » (Reglages.STORE_CLASSEMENT),
+--   panneaux tagués « TableauClassement » ;
+-- - plus grosse aura (aura totale, la plus grande gagne), « Aura_v1 » (Reglages.STORE_AURA), panneaux « TableauAura » ;
+-- - plus grande hauteur atteinte dans la tour (studs, la plus grande gagne), « HauteurAscension_v<VERSION_TOUR> »,
+--   panneaux « TableauHauteur » ;
+-- - meilleur temps de la tour, du checkpoint 0 (pied) au 6 (sommet) (millisecondes, le plus petit gagne),
+--   « TempsAscension_v<VERSION_TOUR> » (Ascension.nomsClassementsTour : la tour 2 à checkpoints repart à vide),
+--   panneaux « TableauAscension » ;
+-- - meilleur temps de chaque monde après la tour (Ciel, Usine...), du checkpoint 0 au dernier (millisecondes),
+--   « TempsMonde_<id>_v1 » (Regles.nomClassementMonde), panneaux « TableauTemps_<id> » (posés par monde/Ciel.rbxm et
+--   monde/Usine.rbxm). Un monde nouveau de partage/Mondes a le sien sans rien changer ici (son tag est à ajouter à
+--   TAGS_CONNUS).
+-- Tous les temps passent par Classement.soumettreMonde, appelé par serveur/Parcours à l'arrivée d'une course classable
+-- (Regles.estClassable : d'une traite, sans « Passer l'étape », sans vol ni alerte de la surveillance, au-dessus du
+-- plancher du monde) qui bat le record du joueur.
 -- Une valeur qui bouge sans arrêt (l'aura à chaque checkpoint, la hauteur à chaque relevé) n'est pas écrite à
 -- chaque fois : elle est notée dans `enAttente` et envoyée par lots, ou tout de suite au départ du joueur
 -- (budget DataStore). Un record rare (une arrivée, un sommet) est écrit au moment où il est soumis.

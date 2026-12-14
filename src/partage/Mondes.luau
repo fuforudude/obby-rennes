@@ -7,6 +7,12 @@
 -- l'interface affiche « Ciel · 4/12 » (étape / nbEtapes). L'identifiant est stable : c'est lui que gardent la
 -- sauvegarde, l'attribut `Monde` du joueur, l'attribut `Monde` des checkpoints et les noms des classements. Il ne
 -- change jamais, même si le nom affiché change. Un nouveau monde s'ajoute à la fin de LISTE.
+--
+-- RÈGLE : ajouter un monde = VERSION_DONNEES + 1 dans src/partage/Regles.luau, avec une migration sans changement
+-- (`MIGRATIONS[n] = function() end`). Ainsi un ancien serveur, pendant le déploiement, refuse la sauvegarde d'un joueur
+-- déjà entré dans le nouveau monde (`Regles.estPlusRecente`) au lieu de la réécrire en le renvoyant en arrière.
+-- (Filet de sécurité si on l'oublie : une sauvegarde à la version actuelle dont le monde est un nom inconnu est aussi
+-- tenue pour plus récente.) Le nouveau monde a aussi besoin de son plancher Reglages.MONDE_TEMPS_MIN_CLASSABLE.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Reglages = require(ReplicatedStorage.Partage.Reglages)

@@ -10,10 +10,16 @@ local Reglages = {
 
 	-- Un parcours plus rapide que ça est impossible à la main : il n'entre pas au classement (anti-triche).
 	TEMPS_MIN_CLASSABLE = 45,
-	-- Même règle pour chaque monde après la tour (Ciel, Usine...), du checkpoint 0 au dernier : une douzaine de
-	-- checkpoints visés en 8 à 12 minutes (spec 2026-12-14-agrandissement-vague1). À recalibrer quand les cartes existent :
-	-- c'est un plancher anti-triche, pas un objectif.
-	MONDE_TEMPS_MIN_CLASSABLE = 45,
+	-- Même règle pour chaque monde après la tour (Ciel, Usine...), du checkpoint 0 au dernier, un plancher par monde (s) :
+	-- le temps le plus court possible sans alerte de la surveillance, d'après la longueur du chemin entre ses checkpoints
+	-- et la vitesse plafond de la surveillance (Regles.plancherMonde, Capacites.vitessePlafond). C'est un plancher
+	-- anti-triche, pas un objectif (un joueur moyen y met 8 à 12 minutes). Calé sur les cartes par
+	-- outils/tests/verifier-planchers.luau (lancé par tout-verifier) : une carte qui change le fait échouer avec la valeur
+	-- à mettre ici. Un monde absent de cette table n'est jamais classé.
+	MONDE_TEMPS_MIN_CLASSABLE = table.freeze({
+		ciel = 37,
+		usine = 40,
+	} :: { [string]: number }),
 
 	-- Aura : la mécanique centrale. Chaque checkpoint rapporte AURA_BASE × la série (checkpoints enchaînés sans
 	-- tomber), plafonnée à AURA_SERIE_MAX. Une chute remet la série à zéro et coûte AURA_PERTE_CHUTE (jamais sous 0).
@@ -234,9 +240,10 @@ local Reglages = {
 	-- Tapis roulant (studs/s) : sous la marche (16), on le remonte toujours à contre-sens, même sans courir.
 	TAPIS_VITESSE = 10,
 	TAPIS_VITESSE_MAX = 14,
-	-- Vent : vitesse horizontale ajoutée au joueur dans la zone (studs/s), toujours loin sous le dash (70).
+	-- Vent : vitesse horizontale ajoutée au joueur dans la zone (studs/s), toujours loin sous le dash (70). Plafond à 15
+	-- (décision de l'utilisateur, spec 2026-12-14) : aucun rappel injuste de la surveillance, quelle que soit la zone.
 	VENT_VITESSE = 12,
-	VENT_VITESSE_MAX = 30,
+	VENT_VITESSE_MAX = 15,
 	-- Bloc qui disparaît : un cycle de BLOC_PERIODE secondes, dont BLOC_ABSENCE disparu ; il clignote pendant les
 	-- BLOC_CLIGNOTEMENT secondes qui précèdent (au rythme de EVENEMENT_CLIGNOTEMENT). La variante qui s'effondre
 	-- sous les pieds est la plateforme Effondrable (EFFONDRABLE_DELAI = 0,5 s, EFFONDRABLE_RETOUR).

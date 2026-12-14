@@ -5,9 +5,11 @@
 -- FinMonde et transition vers le monde suivant, réapparition au dernier checkpoint atteint, « Recommencer » au pied.
 -- Ce service garde ce qui est propre à la tour :
 --   - la hauteur suivie et son record (classement de hauteur), mesurée depuis le dessus de `PiedAscension` ;
---   - les étages (`EtageAscension` + Numero) qui rapportent de l'aura, chacun une fois par tentative ;
---   - la surveillance des déplacements (src/serveur/Capacites.luau) et le vol : une alerte rend la tentative non
---     classable (`Parcours.conditionClassable`) et coupe l'aura des étages ;
+--   - les étages (`EtageAscension` + Numero) qui rapportent de l'aura, chacun une fois par tentative (même si le joueur
+--     quitte le serveur et y revient pendant la montée : voir `tentativesQuittees`) ;
+--   - la marque de la surveillance sur la course (`Parcours.courseMarquee` : alerte d'un déplacement impossible, posée
+--     dès l'alerte par src/serveur/Capacites.luau, ou vol) : elle rend la tentative non classable
+--     (`Parcours.conditionClassable`) et coupe l'aura des étages ;
 --   - « tomber ramène au dernier checkpoint » : sous la hauteur de garde (juste sous le pied, où se termine une chute,
 --     sur le toit de Sup de Vinci), le joueur est reposé à son dernier checkpoint de la tour (`Parcours.placerAuCheckpoint`) ;
 --   - l'état envoyé à l'interface (`EtatAscension`) et l'attribut `EnAscension` (vrai tant que le joueur est placé dans
@@ -17,8 +19,9 @@
 -- plus à zéro : le joueur reprend à son checkpoint, chrono, étages payés et alertes compris.
 --
 -- Cohabitation avec la surveillance : les placements passent tous par Parcours, qui appelle
--- `Capacites.autoriserTeleportation` dans la même image que le PivotTo. Une tentative qui s'ouvre appelle
--- `Capacites.nouvelleTentative` (la marque « suspect » repart de zéro).
+-- `Capacites.autoriserTeleportation` dans la même image que le PivotTo. La marque d'une alerte vit sur la course de
+-- Parcours, qui ne repart de zéro qu'avec une course neuve (« Recommencer », monde suivant, retour en jeu) : ni la mort
+-- ni le renvoi au checkpoint ne l'effacent.
 -- Le client ne demande rien pour la tour. Règles pures et testées : src/partage/Ascension.luau.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -27,9 +30,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Classement = require(script.Parent.Classement)
 local Donnees = require(script.Parent.Donnees)
 local Parcours = require(script.Parent.Parcours)
--- Surveillance des déplacements (serveur/Capacites). Pas de cycle : Ascension -> Parcours -> Capacites -> Donnees,
--- et le retour se fait par les abonnements de Parcours.
-local Surveillance = require(script.Parent.Capacites)
 local RegleAscension = require(ReplicatedStorage.Partage.Ascension)
 local Reglages = require(ReplicatedStorage.Partage.Reglages)
 local Regles = require(ReplicatedStorage.Partage.Regles)
@@ -66,16 +66,21 @@ local etagesHauteur: { [number]: number } = {} -- hauteur du dessus de l'étage 
 local renvoiEnCours: { [Player]: boolean } = {}
 -- os.clock() du dernier EtatAscension envoyé à un joueur hors tentative (voir releverTous).
 local dernierEtatRepos: { [Player]: number } = {}
+-- Tentative d'un joueur parti en pleine montée (pas au sommet), par UserId : s'il revient sur ce serveur, sa tentative
+-- reprend ses étages déjà touchés et ses alertes (un étage ne se repaie pas en se reconnectant).
+-- shortcut: mémoire de ce serveur seulement (un retour sur un autre serveur repaie les étages) et jamais vidée pour un
+-- joueur qui ne revient pas (une petite table par joueur) ; à sauvegarder dans le profil si l'abus se voit.
+local tentativesQuittees: { [number]: { etages: { [number]: boolean }, alertes: number } } = {}
 
 local function maintenant(): number
 	return workspace:GetServerTimeNow()
 end
 
 --- La tentative n'est-elle plus classable pour une raison de surveillance ? Soit la surveillance des déplacements a vu
---- quelque chose d'impossible, soit le joueur a volé (mode testeur) depuis son dernier « Recommencer » : même chemin, donc
---- `tentative.alertes`.
+--- quelque chose d'impossible pendant la course, soit le joueur a volé (mode testeur) depuis son dernier « Recommencer » :
+--- même chemin, donc `tentative.alertes`.
 local function surveillanceAlerte(joueur: Player): boolean
-	return Surveillance.tentativeSuspecte(joueur) or Parcours.aVole(joueur)
+	return Parcours.courseMarquee(joueur)
 end
 
 --- Le joueur vivant derrière une pièce touchée, ou nil (même filtre que Parcours.luau).
@@ -123,18 +128,19 @@ local function envoyerEtat(joueur: Player)
 	end
 end
 
---- Nouvelle tentative : chrono affiché à zéro, étages à repayer, et la tentative redevient classable.
+--- Nouvelle tentative : chrono affiché à zéro, étages à repayer (sauf ceux d'une tentative quittée sur ce serveur).
 local function demarrerTentative(joueur: Player)
+	local quittee = tentativesQuittees[joueur.UserId]
+	tentativesQuittees[joueur.UserId] = nil
 	tentatives[joueur] = {
 		debut = maintenant(),
-		alertes = 0,
-		etages = {},
+		alertes = if quittee then quittee.alertes else 0,
+		etages = if quittee then quittee.etages else {},
 		hauteur = 0,
 		hauteurEnvoyee = 0,
 		recordSommet = nil,
 		duree = nil,
 	}
-	Surveillance.nouvelleTentative(joueur) -- la marque « suspect » de la surveillance repart de zéro
 end
 
 --- Le joueur n'est plus dans la tour (sortie vers le monde suivant, « Recommencer ») : la tentative est fermée.
@@ -349,6 +355,10 @@ function Ascension.demarrer()
 	end
 	Players.PlayerRemoving:Connect(function(joueur)
 		Classement.envoyerHauteur(joueur) -- dernière hauteur connue, sans attendre le prochain lot
+		local tentative = tentatives[joueur]
+		if tentative and tentative.debut ~= nil then -- partie en pleine montée : elle reprendra s'il revient
+			tentativesQuittees[joueur.UserId] = { etages = tentative.etages, alertes = tentative.alertes }
+		end
 		tentatives[joueur] = nil
 		renvoiEnCours[joueur] = nil
 		dernierEtatRepos[joueur] = nil

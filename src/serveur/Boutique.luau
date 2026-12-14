@@ -1,6 +1,8 @@
 --!strict
 -- Achats Robux : le produit développeur « Passer l'étape ». Un achat n'est confirmé à Roblox (PurchaseGranted)
--- qu'une fois l'étape donnée ET sauvegardée ; un achat déjà traité (même PurchaseId) n'est jamais redonné.
+-- qu'une fois l'étape donnée ET sauvegardée ; un achat déjà traité (même PurchaseId) n'est jamais redonné. Sans étape à
+-- passer (tour, arrivée d'un monde), l'achat n'est pas consommé : NotProcessedYet, Roblox le représentera plus tard.
+-- La décision est la règle pure et testée Regles.traiterAchat.
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,16 +22,14 @@ local function traiterAchat(recu): Enum.ProductPurchaseDecision
 		warn(`[Boutique] produit inconnu : {recu.ProductId}`)
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
-	if Regles.achatDejaTraite(donnees.achats, recu.PurchaseId) then
-		return Enum.ProductPurchaseDecision.PurchaseGranted
-	end
-	-- À l'arrivée il n'y a plus d'étape à passer : l'achat est quand même consommé (le bouton y est caché).
-	Parcours.passerEtape(joueur)
-	Regles.memoriserAchat(donnees.achats, recu.PurchaseId, Reglages.MAX_ACHATS_MEMORISES)
-	if not Donnees.sauvegarderMaintenant(joueur) then
-		return Enum.ProductPurchaseDecision.NotProcessedYet
-	end
-	return Enum.ProductPurchaseDecision.PurchaseGranted
+	local decision = Regles.traiterAchat(donnees, recu.PurchaseId, Reglages.MAX_ACHATS_MEMORISES, function()
+		return Parcours.passerEtape(joueur)
+	end, function()
+		return Donnees.sauvegarderMaintenant(joueur)
+	end)
+	return if decision == "accorde"
+		then Enum.ProductPurchaseDecision.PurchaseGranted
+		else Enum.ProductPurchaseDecision.NotProcessedYet
 end
 
 local Boutique = {}

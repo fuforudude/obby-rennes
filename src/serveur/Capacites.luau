@@ -2,8 +2,9 @@
 -- Les capacités de déplacement, côté serveur : déblocage (pièces tagées `DeblocageCapacite` + attribut `Capacite`),
 -- et surveillance des déplacements. Le client bouge son personnage (course, double saut, dash : client/Capacites.luau),
 -- le serveur vérifie que ce qu'il observe reste possible avec les capacités débloquées. Il ne tue jamais et
--- n'expulse jamais : un déplacement impossible est corrigé (retour à la dernière position valide) et la tentative
--- d'ascension en cours est marquée non classable (Capacites.tentativeSuspecte, lu par serveur/Ascension).
+-- n'expulse jamais : un déplacement impossible est corrigé (retour à la dernière position valide) et signalé tout de
+-- suite aux abonnés de `Capacites.surAlerte` (serveur/Parcours : la course en cours, dans n'importe quel monde, n'est
+-- plus classable ; la mort ou une réapparition ne l'effacent pas).
 --
 -- Surveillance : la position de la racine du personnage est relevée toutes les SURVEILLANCE_PERIODE secondes, et
 -- comparée à celle d'il y a SURVEILLANCE_FENETRE secondes — une fenêtre glissante, et non le relevé précédent :
@@ -38,14 +39,11 @@ local capaciteDebloquee: RemoteEvent
 local signalerEffet: RemoteEvent
 local effetCapacite: RemoteEvent
 
--- Suivi d'un joueur : les relevés de la fenêtre glissante, la dernière position valide (au sol), et l'état de la
--- tentative.
+-- Suivi d'un joueur : les relevés de la fenêtre glissante et la dernière position valide (au sol).
 type Suivi = {
 	tampon: Mouvement.Tampon, -- relevés de la fenêtre (vide : elle se reconstruit, aucun verdict possible)
 	valide: Vector3?, -- dernière position valide, au sol
 	ignorerJusqua: number, -- os.clock() : avant cet instant, on ne relève rien (position pas fiable)
-	suspect: boolean, -- un déplacement impossible a été vu pendant cette tentative
-	alertes: number,
 	enVol: boolean, -- le joueur vole (accordé par serveur/Vol) : aucun verdict, la fenêtre se réamorce à chaque relevé
 }
 
@@ -54,6 +52,7 @@ local liaisonsPlayers: { [Player]: RBXScriptConnection } = {}
 local liaisonsPieces: { [Instance]: RBXScriptConnection } = {}
 local derniersEffets: { [Player]: { [string]: number } } = {} -- par joueur : l'heure du dernier effet relayé, par capacité
 local abonnes: { (Player, string) -> () } = {}
+local abonnesAlerte: { (Player) -> () } = {}
 local demarre = false
 
 --- La table `capacites` des données du joueur (créée si elle n'existe pas : le champ vient de Regles.migrer).
@@ -82,8 +81,6 @@ local function nouveauSuivi(maintenant: number, delaiIgnore: number): Suivi
 		tampon = {},
 		valide = nil,
 		ignorerJusqua = maintenant + delaiIgnore,
-		suspect = false,
-		alertes = 0,
 		enVol = false, -- une nouvelle apparition ne vole jamais
 	}
 end
@@ -178,9 +175,14 @@ local function mesurer(joueur: Player, suivi: Suivi, maintenant: number)
 		return
 	end
 
-	-- Déplacement impossible sur toute la fenêtre : retour à la dernière position valide, sans autre sanction.
-	suivi.suspect = true
-	suivi.alertes += 1
+	-- Déplacement impossible sur toute la fenêtre : retour à la dernière position valide, et les abonnés le savent tout de
+	-- suite (la course n'est plus classable), avant que la mort ou une réapparition ne remette le suivi à neuf.
+	for _, fonction in abonnesAlerte do
+		local ok, erreur = pcallAvecErreur(fonction, joueur)
+		if not ok then
+			warn(`[Capacites] abonné aux alertes en échec : {erreur}`)
+		end
+	end
 	local debut = suivi.tampon[1]
 	local cible = suivi.valide or Vector3.new(debut.x, debut.y, debut.z)
 	warn(
@@ -214,7 +216,8 @@ local function suivre(joueur: Player)
 		return
 	end
 	suivis[joueur] = nouveauSuivi(os.clock(), DELAI_APPARITION)
-	-- Une nouvelle apparition (mort, « Recommencer », renvoi au pied) : une nouvelle tentative, posée par le serveur.
+	-- Une nouvelle apparition (mort, « Recommencer ») : la fenêtre repart, posée par le serveur. Les alertes déjà vues
+	-- sont gardées par leurs abonnés (la course de serveur/Parcours), pas ici.
 	liaisonsPlayers[joueur] = joueur.CharacterAdded:Connect(function()
 		suivis[joueur] = nouveauSuivi(os.clock(), DELAI_APPARITION)
 	end)
@@ -222,19 +225,10 @@ end
 
 local Capacites = {}
 
---- Rend true si un déplacement impossible a été vu depuis le début de la tentative en cours (la dernière
---- apparition du personnage, ou le dernier appel à nouvelleTentative) : cette tentative n'est pas classable.
-function Capacites.tentativeSuspecte(joueur: Player): boolean
-	local suivi = suivis[joueur]
-	return suivi ~= nil and suivi.suspect
-end
-
---- Efface la marque « suspect » : une nouvelle tentative commence (ex. le joueur repart du pied de l'ascension).
-function Capacites.nouvelleTentative(joueur: Player)
-	local suivi = suivis[joueur]
-	if suivi then
-		suivi.suspect = false
-	end
+--- `fonction(joueur)` est appelée à chaque déplacement impossible vu par la surveillance, dans la même image que la
+--- correction (serveur/Parcours : la course en cours n'est plus classable).
+function Capacites.surAlerte(fonction: (Player) -> ())
+	table.insert(abonnesAlerte, fonction)
 end
 
 --- Le tampon repart de la position actuelle de la racine du joueur (seul relevé), qui devient aussi sa dernière position
