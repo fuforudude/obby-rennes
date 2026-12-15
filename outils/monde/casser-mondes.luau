@@ -15,7 +15,7 @@
 --   coulant-checkpoint Ciel : le checkpoint 3 coule                  -> verifier-mondes : « checkpoint sur une pièce qui bouge »
 --   coulant-profond    Ciel : Pas010 coule de 12 studs, le saut suivant part du fond -> verifier-mondes : « impossible »
 --   glace-courte       Ciel : Pas010 glissante, inertie 3            -> verifier-mondes : « sol glissant de »
---   zigzag             Ciel sorti du chantier (fichier .chantier.luau à côté) -> verifier-mondes : « zigzag : »
+--   zigzag             Ciel coupé après son checkpoint 14 (5 étages) -> verifier-mondes : « zigzag : 5 étages »
 --   checkpoint-sautable Ciel : copie sans tag du checkpoint 3, 0,2 stud sous lui -> verifier-mondes : « checkpoint 3 (…) sautable »
 --   helice-large       Usine : une hélice portée à 24 × 24 studs   -> verifier-mondes : « studs de rayon »
 --   tapis-vent         Usine : un vent posé sur un tapis roulant   -> verifier-mondes : « tapis roulant sous le vent »
@@ -242,9 +242,19 @@ local pannes: { [string]: () -> string } = {
 		return `{p.Name} glissante (inertie 3)`
 	end,
 	zigzag = function()
-		-- Ciel sort du chantier : il doit avoir sa forme finale (et ses 24 checkpoints, l'autre défaut attendu).
-		fs.writeFile(string.gsub(sortie, "%.rbxm$", ".chantier.luau"), "return { usine = 12 }\n")
-		return "Ciel sorti du chantier, sa carte en spirale de la vague 1 jugée comme un monde fini"
+		-- Le Ciel arrêté au checkpoint 14, sur son 5e étage : un étage de moins que le minimum, et pas d'arrivée.
+		local rang = tonumber(checkpoint(14).Name:match("^Pas(%d+)$"))
+		local apres = {}
+		for _, d in modele:GetDescendants() do
+			local r = tonumber(d.Name:match("^Pas(%d+)$") or "")
+			if r and r > rang then
+				table.insert(apres, d)
+			end
+		end
+		for _, d in apres do
+			d:Destroy()
+		end
+		return "Ciel coupé après son checkpoint 14 (5 étages)"
 	end,
 }
 

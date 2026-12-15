@@ -25,7 +25,7 @@
     "sortie": "monde/Ciel.rbxm",
     "auteur": "claude",
     "controle": "outils/monde/verifier-mondes.luau",
-    "note": "Monde 3 « Ciel » (Monde = ciel, checkpoints 0..12) : spirale montante autour d'une île flottante, en x 3000 ; lignes droites, plateformes mobiles, vents, blocs qui disparaissent, effondrables. Contrôle : outils/monde/verifier-mondes.luau."
+    "note": "Monde 3 « Ciel » (Monde = ciel, checkpoints 0..24) : zigzag de 8 étages de 3 étapes qui monte vers l'île du château, en x 3000 ; chaque étage 24 studs plus haut et décalé vers +Z (aucun au-dessus d'un autre), rideaux mortels entre les étages ; passerelles, plateformes mobiles, vents, blocs qui disparaissent, effondrables, moulins (hélices) et courants-jets (tapis). Contrôle : outils/monde/verifier-mondes.luau."
   },
   "Usine": {
     "generateur": "outils/monde/Usine.luau",

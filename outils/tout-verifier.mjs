@@ -225,7 +225,7 @@ const cassees = [
   ["casser-mondes", "preavis-court", "verifier-mondes", ["Geyser aux attributs refusés par le jeu"], "seul"],
   ["casser-mondes", "coulant-checkpoint", "verifier-mondes", ["checkpoint sur une pièce qui bouge"], "seul"],
   ["casser-mondes", "coulant-profond", "verifier-mondes", ["saut Pas010 -> Pas011 impossible"], "seul"],
-  ["casser-mondes", "glace-courte", "verifier-mondes", ["sol glissant de 8.6 studs dans le sens du saut"], "seul"],
+  ["casser-mondes", "glace-courte", "verifier-mondes", ["sol glissant de 9.5 studs dans le sens du saut"], "seul"],
   ["casser-mondes", "zigzag", "verifier-mondes", ["zigzag : 5 étages", "pas par le checkpoint 24"]],
   // Contrôle null : c'est la fabrique elle-même (la génération trafiquée) qui doit échouer avec le message.
   ["casser-ascension", "famille-inconnue", null, ["famille d'obstacle inconnue « Ascenseur »"]],
