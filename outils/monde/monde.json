@@ -33,5 +33,12 @@
     "auteur": "claude",
     "controle": "outils/monde/verifier-mondes.luau",
     "note": "Monde 4 « Usine » (Monde = usine, checkpoints 0..12) : 12 rangées dans une halle d'usine, en x 6000 ; hélices, tapis roulants (dans le sens et à contre-sens), marteaux, lasers, effondrables, chariots. Contrôle : outils/monde/verifier-mondes.luau."
+  },
+  "Jungle": {
+    "generateur": "outils/monde/Jungle.luau",
+    "sortie": "monde/Jungle.rbxm",
+    "auteur": "claude",
+    "controle": "outils/monde/verifier-mondes.luau",
+    "note": "Monde 5 « Jungle » (Monde = jungle, checkpoints 0..24) : un cénote au cœur d'un temple perdu, en x 9000 ; zigzag de 7 étages qui remonte du lac au sanctuaire (demi-tours par les marches d'un fromager ou d'une tour du temple). Thème Jungle du kit : radeaux qui coulent, troncs qui roulent, lances du temple, plateformes à lianes, plus roues, planches qui s'effondrent et pierres qui disparaissent. Contrôle : outils/monde/verifier-mondes.luau."
   }
 }

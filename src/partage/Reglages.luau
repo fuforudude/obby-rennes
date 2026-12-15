@@ -19,6 +19,7 @@ local Reglages = {
 	MONDE_TEMPS_MIN_CLASSABLE = table.freeze({
 		ciel = 36,
 		usine = 37,
+		jungle = 35,
 	} :: { [string]: number }),
 
 	-- Aura : la mécanique centrale. Chaque checkpoint rapporte AURA_BASE × la série (checkpoints enchaînés sans
