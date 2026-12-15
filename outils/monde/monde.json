@@ -33,5 +33,12 @@
     "auteur": "claude",
     "controle": "outils/monde/verifier-mondes.luau",
     "note": "Monde 4 « Usine » (Monde = usine, checkpoints 0..12) : 12 rangées dans une halle d'usine, en x 6000 ; hélices, tapis roulants (dans le sens et à contre-sens), marteaux, lasers, effondrables, chariots. Contrôle : outils/monde/verifier-mondes.luau."
+  },
+  "Glace": {
+    "generateur": "outils/monde/Glace.luau",
+    "sortie": "monde/Glace.rbxm",
+    "auteur": "claude",
+    "controle": "outils/monde/verifier-mondes.luau",
+    "note": "Monde 6 « Glace » (Monde = glace, checkpoints 0..24) : ascension en lacets d'un glacier en gradins, en x 12000 ; 8 étages de 3 étapes, escaliers de séracs dans les brèches de la falaise ; obstacles du thème Glace du kit (blizzards, blocs qui fondent, dalles glissantes, stalactites sous des corniches) et du cœur (plateformes mobiles et montantes, glace qui s'effondre). Contrôle : outils/monde/verifier-mondes.luau."
   }
 }
