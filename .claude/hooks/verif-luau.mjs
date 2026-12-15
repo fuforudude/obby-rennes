@@ -1,55 +1,52 @@
-// Hook Stop : stylua --check et selene sur les seuls .luau modifiés depuis le dernier commit.
-// Code 2 + stderr = Claude ne s'arrête pas et lit l'erreur ; sinon silence.
+// Hook Stop : si des .luau ont changé depuis le dernier commit (ou sont non suivis), lance `stylua --check` et
+// `selene` sur ces seuls fichiers, dans les dossiers que la CI contrôle (outils/tout-verifier.mjs). Erreur : détail
+// sur stderr et code 2, ce qui refuse l'arrêt. Sinon silencieux.
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { existsSync, readFileSync } from "node:fs";
 
-const git = (cwd, ...args) =>
-  spawnSync("git", ["-c", "core.quotepath=false", ...args], { cwd, encoding: "utf8" }).stdout ?? "";
-
-export function fichiersLuauModifies(cwd) {
-  const racine = git(cwd, "rev-parse", "--show-toplevel").trim();
-  if (!racine) return { racine: cwd, fichiers: [] };
-  const noms = [
-    ...git(racine, "diff", "--name-only", "HEAD").split("\n"),
-    ...git(racine, "ls-files", "--others", "--exclude-standard").split("\n"),
-  ];
-  const fichiers = [...new Set(noms)].filter((f) => f.endsWith(".luau") && existsSync(`${racine}/${f}`));
-  return { racine, fichiers };
+let entree = {};
+try {
+  entree = JSON.parse(readFileSync(0, "utf8")) ?? {};
+} catch {
+  process.exit(0); // entrée illisible : ne jamais bloquer
 }
+// Déjà relancé par ce hook : sortir évite une boucle sans fin.
+if (entree.stop_hook_active) process.exit(0);
 
-const lancerReel = (cmd, args, cwd) => {
-  const r = spawnSync(cmd, args, { cwd, encoding: "utf8" });
-  if (r.error?.code === "ENOENT") return { introuvable: true };
-  return { code: r.status, sortie: `${r.stdout ?? ""}${r.stderr ?? ""}`.trim() };
-};
+const cwd = entree.cwd || process.cwd();
+// core.quotePath=false : les noms accentués sortent tels quels au lieu d'être échappés.
+const git = (dossier, ...args) => spawnSync("git", ["-c", "core.quotePath=false", ...args], { cwd: dossier, encoding: "utf8" });
 
-// Renvoie { code, message } ; `lancer` est injectable pour les tests.
-export function controler({ racine, fichiers }, lancer = lancerReel) {
-  if (fichiers.length === 0) return { code: 0 };
-  const erreurs = [];
-  const manquants = [];
-  const etapes = [
-    ["stylua", ["--check", ...fichiers]],
-    ["selene", fichiers.filter((f) => f.startsWith("src/"))],
-  ];
-  for (const [cmd, args] of etapes) {
-    if (cmd === "selene" && args.length === 0) continue;
-    const r = lancer(cmd, args, racine);
-    if (r.introuvable) manquants.push(cmd);
-    else if (r.code !== 0) erreurs.push(`${cmd} :\n${r.sortie}`);
+const racine = git(cwd, "rev-parse", "--show-toplevel");
+if (racine.status !== 0) process.exit(0);
+const base = racine.stdout.trim();
+
+// Les chemins de git sont relatifs à la racine du dépôt, d'où le cwd = racine.
+const noms = new Set([
+  ...git(base, "diff", "--name-only", "HEAD").stdout.split("\n"),
+  ...git(base, "ls-files", "--others", "--exclude-standard").stdout.split("\n"),
+]);
+const luau = [...noms].filter((f) => f.endsWith(".luau") && existsSync(`${base}/${f}`));
+const dans = (dossiers) => luau.filter((f) => dossiers.some((d) => f.startsWith(`${d}/`)));
+
+// Mêmes dossiers que outils/tout-verifier.mjs : StyLua sur src tests outils, Selene sur src seulement.
+const controles = [
+  ["stylua", ["--check"], dans(["src", "tests", "outils"])],
+  ["selene", [], dans(["src"])],
+];
+
+const erreurs = [];
+for (const [outil, args, fichiers] of controles) {
+  if (fichiers.length === 0) continue;
+  const r = spawnSync(outil, [...args, "--", ...fichiers], { cwd: base, encoding: "utf8" });
+  if (r.error?.code === "ENOENT") {
+    console.error(`verif-luau : ${outil} introuvable, contrôle ignoré (rokit install ?).`);
+    continue;
   }
-  if (manquants.length) console.error(`verif-luau : ${manquants.join(", ")} introuvable, contrôle ignoré.`);
-  return erreurs.length ? { code: 2, message: erreurs.join("\n\n") } : { code: 0 };
+  if (r.error) erreurs.push(`${outil} n'a pas pu s'exécuter : ${r.error.message}`);
+  else if (r.status !== 0) erreurs.push(`${outil} a échoué :\n${r.stdout ?? ""}${r.stderr ?? ""}`);
 }
-
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  let entree = {};
-  try {
-    entree = JSON.parse(await new Promise((ok) => { let d = ""; process.stdin.on("data", (c) => (d += c)); process.stdin.on("end", () => ok(d || "{}")); }));
-  } catch {}
-  if (entree.stop_hook_active) process.exit(0);
-  const r = controler(fichiersLuauModifies(entree.cwd ?? process.cwd()));
-  if (r.message) console.error(r.message);
-  process.exit(r.code);
+if (erreurs.length > 0) {
+  console.error(`Vérification Luau en échec :\n${erreurs.join("\n")}`);
+  process.exit(2);
 }

@@ -10,11 +10,11 @@ Obby Roblox pour étudiants : traverser Rennes pour arriver à l'heure au partie
 - Places : `.claude/roblox.json`. Historique des publications : `docs/publications.md`.
 
 ## Code et cartes
-- Code Luau dans `src/` (`serveur/`, `client/`, `partage/`), synchronisé par Rojo. Studio n'est jamais la source : une modification faite dans Studio est perdue si elle n'est pas reportée dans `src/`.
+- Code Luau dans `src/` (`serveur/`, `client/`, `partage/`), synchronisé dans Studio par Rojo (`rojo serve`). Studio n'est jamais la source : une modification faite dans Studio est perdue si elle n'est pas reportée dans `src/`.
 - Cartes dans `monde/` (.rbxm), générées par les scripts Lune de `outils/monde/` (aperçu dans Studio par Rojo : on ne colle plus de générateur dans Studio).
 - `outils/monde/monde.json` est le registre des cartes (générateur, sortie, auteur, contrôle). Une carte retouchée à la main dans Studio (`auteur` : `utilisateur`) n'est plus jamais régénérée.
 - Un générateur prend tout dans `biblio` (`outils/monde/biblio.luau`) : outils, palettes, `Reglages`, `parcours` (source unique du parcours figé, `outils/monde/donnees/parcours.luau`). Rien ne s'en recopie dans un générateur ; aucun tirage aléatoire dans la bibliothèque (une graine par générateur).
-- Tests TestEZ dans `tests/` (`*.spec.luau`), absents de la version publiée. Règles pures testées : `src/partage/` (`Regles`, `Horaires`, `Affichage`, `Etapes`, `Reglages`, `Signalement`, `Vol`).
+- Tests TestEZ dans `tests/` (`*.spec.luau`), absents de la version publiée.
 - Le serveur fait autorité : le client signale (laser, événements), le serveur valide avant de tuer.
 
 ## Règles qui ne se devinent pas

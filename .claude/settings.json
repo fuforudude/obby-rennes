@@ -8,7 +8,7 @@
       "Bash(node --test .claude/hooks/*.test.mjs)",
       "Bash(stylua*)",
       "Bash(selene*)",
-      "Bash(lune run*)",
+      "Bash(lune run outils/monde/empreinte.luau*)",
       "Bash(git status*)",
       "Bash(git diff*)",
       "Bash(git log*)",
@@ -29,7 +29,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/verif-luau.mjs\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/verif-luau.mjs\"",
+            "timeout": 60
           }
         ]
       }
