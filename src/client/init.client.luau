@@ -8,6 +8,7 @@
 -- sons en dernier.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Ambiance = require(script.Ambiance)
 local Capacites = require(script.Capacites)
 local Evenements = require(script.Evenements)
 local Hud = require(script.Interface.Hud)
@@ -21,3 +22,4 @@ Kit.demarrer()
 Capacites.demarrer()
 Hud.demarrer()
 Sons.demarrer()
+Ambiance.demarrer() -- ambiance du thème du kit à l'entrée d'un monde à thème (Volcan)

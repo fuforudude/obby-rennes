@@ -33,5 +33,12 @@
     "auteur": "claude",
     "controle": "outils/monde/verifier-mondes.luau",
     "note": "Monde 4 « Usine » (Monde = usine, checkpoints 0..12) : 12 rangées dans une halle d'usine, en x 6000 ; hélices, tapis roulants (dans le sens et à contre-sens), marteaux, lasers, effondrables, chariots. Contrôle : outils/monde/verifier-mondes.luau."
+  },
+  "Volcan": {
+    "generateur": "outils/monde/Volcan.luau",
+    "sortie": "monde/Volcan.rbxm",
+    "auteur": "claude",
+    "controle": "outils/monde/verifier-mondes.luau",
+    "note": "Monde 7 « Volcan », le dernier (Monde = volcan, checkpoints 0..24) : la paroi d'un volcan gravie en lacets sur 7 étages en zigzag, en x 15000, jusqu'au bord du cratère (fin du jeu) ; thème Volcan du kit : lave qui monte, geysers, boules de feu, roches qui s'effondrent, plus radeaux, obsidienne qui disparaît et roues de basalte. Contrôle : outils/monde/verifier-mondes.luau."
   }
 }
