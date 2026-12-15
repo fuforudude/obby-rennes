@@ -3,7 +3,8 @@
 -- sans alerte de la surveillance (Regles.plancherMonde sur ses checkpoints de monde/*.rbxm, à la vitesse plafond
 -- Capacites.vitessePlafond avec MARGE), pour ne jamais refuser un joueur honnête, et ne pas tomber sous RESTE fois ce
 -- temps, pour rester utile quand une carte s'allonge. Une carte qui change fait échouer ce contrôle : recaler le réglage
--- sur la valeur proposée.
+-- sur la valeur proposée. Un monde en construction (outils/monde/chantier.luau) n'est pas encore exigé : son plancher se
+-- cale quand sa carte est finie (la tâche qui la construit retire sa ligne du chantier).
 -- Usage (depuis la racine) : lune run outils/tests/verifier-planchers.luau ; code 1 au moindre défaut.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
@@ -14,6 +15,8 @@ local roblox = require("@lune/roblox")
 -- 10 % de marge sur la vitesse plafond couvrent ce cas et la gigue des relevés.
 local MARGE = 1.1
 local RESTE = 0.8
+
+local Chantier = require("../monde/chantier")
 
 -- Faux `game` minimal : les modules de src/partage ne demandent que ReplicatedStorage.Partage.
 local cache = {}
@@ -90,7 +93,9 @@ local vitesse = Capacites.vitessePlafond() * MARGE
 local defauts = {}
 local apresTour = false
 for _, monde in Mondes.liste() do
-	if apresTour then
+	if apresTour and Chantier.enCours(monde.id) then
+		print(`{monde.id} : en construction (outils/monde/chantier.luau), plancher pas encore exigé`)
+	elseif apresTour then
 		local points = {}
 		for numero = 0, monde.nbEtapes do
 			local cp = (parMonde[monde.id] or {})[numero]

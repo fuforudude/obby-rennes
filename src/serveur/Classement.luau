@@ -9,9 +9,9 @@
 --   « TempsAscension_v<VERSION_TOUR> » (Ascension.nomsClassementsTour : la tour 2 à checkpoints repart à vide),
 --   panneaux « TableauAscension » ;
 -- - meilleur temps de chaque monde après la tour (Ciel, Usine...), du checkpoint 0 au dernier (millisecondes),
---   « TempsMonde_<id>_v1 » (Regles.nomClassementMonde), panneaux « TableauTemps_<id> » (posés par monde/Ciel.rbxm et
---   monde/Usine.rbxm). Un monde nouveau de partage/Mondes a le sien sans rien changer ici (son tag est à ajouter à
---   TAGS_CONNUS).
+--   « TempsMonde_<id>_v<n> » (Regles.nomClassementMonde : _v2 pour Ciel et Usine doublés, dont les _v1 restent
+--   stockés sans être lus ; _v1 pour les autres), panneaux « TableauTemps_<id> » (posés par la carte du monde). Un monde
+--   nouveau de partage/Mondes a le sien sans rien changer ici (son tag est à ajouter à TAGS_CONNUS).
 -- Tous les temps passent par Classement.soumettreMonde, appelé par serveur/Parcours à l'arrivée d'une course classable
 -- (Regles.estClassable : d'une traite, sans « Passer l'étape », sans vol ni alerte de la surveillance, au-dessus du
 -- plancher du monde) qui bat le record du joueur.

@@ -210,6 +210,7 @@ for _, fichier in cartes do
 			local pousse = d:HasTag("Tournant")
 				or d:HasTag("Balancier")
 				or d:HasTag("Marteau")
+				or d:HasTag("Rouleau")
 				or (d.Name == "Pointe" and parent ~= nil and parent:HasTag("PiegeMur"))
 			local bouge = d:HasTag("Mobile")
 				or d:HasTag("PlateformeMobile")
@@ -217,6 +218,12 @@ for _, fichier in cartes do
 				or d:HasTag("BlocRythme")
 				or d:HasTag("Fragile")
 				or d:HasTag("Effondrable")
+				-- mécaniques des thèmes du kit qui se déplacent (la stalactite tombe, la nappe monte, la boule vole, la
+				-- plateforme coule)
+				or d:HasTag("Coulant")
+				or d:HasTag("Chute")
+				or d:HasTag("NiveauLave")
+				or d:HasTag("Projectile")
 			if not (pousse or bouge) then
 				table.insert(fixes, p)
 			end

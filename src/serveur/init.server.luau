@@ -9,6 +9,9 @@ type Service = { demarrer: () -> () }
 local SERVICES: { { nom: string, module: ModuleScript } } = {
 	{ nom = "Mesures", module = script.Mesures }, -- suit les joueurs avant que les autres services ne lui parlent
 	{ nom = "Obstacles", module = script.Obstacles },
+	-- Le kit (sous-module kit/, monté en ServerScriptService.Kit) : obstacles des mondes après la tour et contacts
+	-- mortels signalés. Sa mort par défaut (vie à 0) passe par Humanoid.Died, comme celle du jeu : Parcours compte la chute.
+	{ nom = "Kit", module = game:GetService("ServerScriptService"):WaitForChild("Kit") :: ModuleScript },
 	{ nom = "Evenements", module = script.Evenements },
 	{ nom = "Classement", module = script.Classement },
 	{ nom = "Parcours", module = script.Parcours },

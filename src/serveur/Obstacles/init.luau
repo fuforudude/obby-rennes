@@ -8,11 +8,10 @@
 --   Tournant    barre qui tourne ;
 --   Balancier   oscille autour d'un pivot, pousse sans tuer ; attribut facultatif Poussee (multiplicateur) ;
 --   PiegeMur    (Model) pointe qui sort du mur quand un joueur approche et le projette, sans le tuer ;
---   Laser       balayage régulier d'une extrémité à l'autre, mortel au contact ;
---   Effondrable plateforme qui tombe après le premier contact, puis revient à sa place.
--- Nouveaux mondes (docs/contrats-mondes.md, règles pures src/partage/ObstaclesMondes.luau), animés par chaque client
--- (src/client/ObstaclesMondes.luau) ; le serveur vérifie leurs attributs (Commun.familleMonde) :
---   Helice, PlateformeMobile, TapisRoulant, Vent, BlocRythme ; et Marteau, dont il juge le contact et la poussée.
+--   Laser       balayage régulier d'une extrémité à l'autre, mortel au contact.
+-- Les obstacles des mondes après la tour (Helice, PlateformeMobile, TapisRoulant, Vent, BlocRythme, Marteau,
+-- Effondrable, et les mécaniques des thèmes) sont ceux du kit (kit/serveur/, démarré par init.server.luau ; contrat
+-- kit/docs/contrats-kit.md) : aucun module ici ne doit reprendre leurs tags (le kit les suit déjà).
 -- Ajouter un type de piège : un module ici, et sa règle pure testée dans src/partage/Pieges.luau. Aucune liste à
 -- tenir à jour : ce service parcourt le dossier.
 -- Les décisions (lecture des attributs, cycle du piège, balayage du laser) sont des fonctions pures testées :

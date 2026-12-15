@@ -1,9 +1,12 @@
 --!strict
 -- Les règles des mesures (src/serveur/Mesures.luau les envoie à AnalyticsService), pures et testées.
 -- Entonnoir « première partie » : 1 = arrivée en jeu, 2 à NB_ETAPES + 1 = checkpoints, puis le pied et le sommet de la
--- tour, puis les checkpoints des mondes suivants (Ciel 1..12, Usine 1..12...) à la suite (`etapeMonde`). Ne jamais
--- renuméroter : les chiffres déjà enregistrés par Roblox changeraient de sens (d'où l'absence des checkpoints du
--- milieu de la tour, qui se placeraient avant le sommet). Un nouveau monde s'ajoute à la fin.
+-- tour, puis les checkpoints des mondes suivants (Ciel 1..24, Usine 1..24, Jungle, Glace, Volcan...) à la suite
+-- (`etapeMonde`). Ne jamais renuméroter : les chiffres déjà enregistrés par Roblox changeraient de sens (d'où l'absence
+-- des checkpoints du milieu de la tour, qui se placeraient avant le sommet). Un nouveau monde s'ajoute à la fin.
+-- Seule exception, la vague 2 (spec 2026-12-15-agrandissement-vague2) : Ciel et Usine ont été refaits à 24 étapes, leurs
+-- anciennes étapes (19 à 42) ne désignaient plus les mêmes endroits ; à partir de sa publication, les étapes 19 à 138
+-- suivent la numérotation ci-dessus (lire l'entonnoir sur une période qui commence après elle).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Mondes = require(ReplicatedStorage.Partage.Mondes)

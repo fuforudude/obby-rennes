@@ -219,6 +219,14 @@ const cassees = [
   ["casser-mondes", "course-solide", "verifier-mondes", ["sa course traverse le solide fixe Ciel.Pilier"], "seul"],
   ["casser-mondes", "mur-mobile", "verifier-mondes", ["couloir rejoué", "possible 0.00 s par cycle"], "seul"],
   ["casser-mondes", "sans-checkpoint-5", "verifier-contrats", ["monde ciel : aucun checkpoint de Numero 5"], "seul"],
+  ["casser-mondes", "chute-checkpoint", "verifier-mondes", ["checkpoint menacé par Ciel.Stalactite"], "seul"],
+  ["casser-mondes", "rouleau-checkpoint", "verifier-mondes", ["checkpoint menacé par Usine.Tronc"], "seul"],
+  ["casser-mondes", "lave-haute", "verifier-mondes", ["checkpoint menacé par Usine.Lave"], "seul"],
+  ["casser-mondes", "preavis-court", "verifier-mondes", ["Geyser aux attributs refusés par le jeu"], "seul"],
+  ["casser-mondes", "coulant-checkpoint", "verifier-mondes", ["checkpoint sur une pièce qui bouge"], "seul"],
+  ["casser-mondes", "coulant-profond", "verifier-mondes", ["saut Pas010 -> Pas011 impossible"], "seul"],
+  ["casser-mondes", "glace-courte", "verifier-mondes", ["sol glissant de 8.6 studs dans le sens du saut"], "seul"],
+  ["casser-mondes", "zigzag", "verifier-mondes", ["zigzag : 5 étages", "pas par le checkpoint 24"]],
   // Contrôle null : c'est la fabrique elle-même (la génération trafiquée) qui doit échouer avec le message.
   ["casser-ascension", "famille-inconnue", null, ["famille d'obstacle inconnue « Ascenseur »"]],
 ];
@@ -257,6 +265,11 @@ for (const [fabrique, panne, controle, attendus, seul] of cassees) {
     const tags = fichier.replace(/\.rbxm$/, ".tags.luau");
     if (existsSync(join(racine, tags))) {
       args.push(`tags=${tags}`);
+    }
+    // Ou la liste des mondes en construction (outils/monde/chantier.luau), en .chantier.luau.
+    const chantier = fichier.replace(/\.rbxm$/, ".chantier.luau");
+    if (existsSync(join(racine, chantier))) {
+      args.push(`chantier=${chantier}`);
     }
     const c = lancer(...lune(`outils/monde/${controle}.luau`, ...args));
     if (c.code === 0) {

@@ -13,14 +13,20 @@ permissions:
 jobs:
   verifier:
     uses: ./.github/workflows/verifier.yml
+    secrets:
+      KIT_LECTURE: ${{ secrets.KIT_LECTURE }}
 
   construire:
     needs: verifier
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # Le sous-module kit/ (dépôt privé) se lit avec le jeton en lecture KIT_LECTURE ; les jobs de publication, qui ne
+      # font que téléverser build/jeu.rbxl, n'en ont pas besoin.
       - uses: actions/checkout@v4
         with:
+          submodules: true
+          token: ${{ secrets.KIT_LECTURE }}
           persist-credentials: false
       - name: Installer les outils (Rokit)
         uses: ./.github/actions/outils

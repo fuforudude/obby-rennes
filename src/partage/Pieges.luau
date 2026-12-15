@@ -1,7 +1,7 @@
 --!strict
 -- Les obstacles et pièges de la tour, en fonctions pures (sans jeu, sans horloge, sans instance) : la lecture des
--- attributs posés par la carte, le cycle du piège de mur, le balayage du laser et la durée de chute de la plateforme
--- qui s'effondre. Le service serveur (src/serveur/Obstacles/, un module par famille) ne fait que lire l'horloge,
+-- attributs posés par la carte, le cycle du piège de mur et le balayage du laser (la plateforme qui s'effondre est
+-- celle du kit : kit/src/Partage/Obstacles.luau). Le service serveur (src/serveur/Obstacles/, un module par famille) ne fait que lire l'horloge,
 -- bouger les pièces et pousser les joueurs ; ce module décide.
 -- Même esprit que src/partage/Horaires.luau, dont le laser réutilise le cycle : tous les joueurs voient le même
 -- balayage parce qu'il se calcule à partir de `workspace:GetServerTimeNow()`.
@@ -18,7 +18,6 @@
 --               Attribut posé par le serveur à chaque déclenchement : `Debut` (heure de GetServerTimeNow()), d'après
 --               lequel chaque client anime la pointe (src/client/Obstacles.luau) ;
 --   Laser       sur une BasePart : Depart, Arrivee (Vector3 absolus), Periode, Decalage (s) ;
---   Effondrable sur une BasePart : DelaiChute (s, facultatif), DelaiRetour (s, facultatif) ;
 --   Balancier   (existant) : Poussee (multiplicateur de force, facultatif, 1 par défaut).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -46,13 +45,7 @@ export type ParametresLaser = {
 	decalage: number, -- l'instant où le rayon est au départ
 }
 
-export type ParametresEffondrable = {
-	delaiChute: number, -- entre le premier contact et la chute
-	delaiRetour: number, -- entre la chute et le retour à sa place
-}
-
 export type DefautsPiege = { portee: number, poussee: number, pousseeMax: number, repos: number }
-export type DefautsEffondrable = { delaiChute: number, delaiRetour: number }
 
 local function fini(x: any): boolean
 	return type(x) == "number" and x == x and x > -math.huge and x < math.huge
@@ -86,14 +79,6 @@ function Pieges.defautsPiege(): DefautsPiege
 		poussee = Reglages.PIEGE_POUSSEE,
 		pousseeMax = Reglages.PIEGE_POUSSEE_MAX,
 		repos = Reglages.PIEGE_REPOS,
-	}
-end
-
---- Les défauts de la plateforme qui s'effondre, pris dans Reglages (même rôle que `defautsPiege`).
-function Pieges.defautsEffondrable(): DefautsEffondrable
-	return {
-		delaiChute = Reglages.EFFONDRABLE_DELAI,
-		delaiRetour = Reglages.EFFONDRABLE_RETOUR,
 	}
 end
 
@@ -286,26 +271,6 @@ end
 function Pieges.positionLaser(t: number, p: ParametresLaser): Vector3
 	local f = Pieges.fractionBalayage(t, p.periode, p.decalage)
 	return p.depart + (p.arrivee - p.depart) * f
-end
-
---- Lit les attributs d'une BasePart `Effondrable`. Les deux délais sont facultatifs (les réglages du jeu
---- complètent) ; une valeur présente mais absurde fait refuser la plateforme plutôt que de la deviner.
-function Pieges.effondrableDepuisAttributs(
-	attributs: { [string]: any },
-	defauts: DefautsEffondrable
-): ParametresEffondrable?
-	local delaiChute = nombrePositif(attributs.DelaiChute, defauts.delaiChute)
-	local delaiRetour = nombrePositif(attributs.DelaiRetour, defauts.delaiRetour)
-	if delaiChute == nil or delaiRetour == nil then
-		return nil
-	end
-	return { delaiChute = delaiChute :: number, delaiRetour = delaiRetour :: number }
-end
-
---- Combien de temps la dalle tombe librement : au plus `maximum`, et jamais plus que `delaiRetour` (sinon elle
---- serait réancrée après son propre retour). Pourquoi un plafond : voir Reglages.EFFONDRABLE_DUREE_CHUTE.
-function Pieges.dureeChuteLibre(delaiRetour: number, maximum: number): number
-	return math.min(delaiRetour, maximum)
 end
 
 --- Le multiplicateur de force d'un balancier (attribut facultatif `Poussee` des pancartes qui basculent).

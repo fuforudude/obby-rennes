@@ -1,6 +1,6 @@
 -- Les obstacles de la tour, côté règles pures (src/partage/Pieges.luau) : le piège de mur (lecture des attributs,
 -- déclenchement par la distance, cycle sortie / rentrée / repos, poussée horizontale), le laser (balayage régulier
--- calé sur l'horloge du serveur) et la plateforme qui s'effondre (chute puis retour).
+-- calé sur l'horloge du serveur). La plateforme qui s'effondre est celle du kit (ses tests : kit/tests/).
 -- Un `it` par critère d'acceptation de docs/specs/2026-11-18-tour-exigeante.md, et un par refus de validation.
 return function()
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,7 +8,6 @@ return function()
 
 	-- Les valeurs du jeu sont dans Reglages ; les tests passent les leurs pour rester indépendants de l'équilibrage.
 	local DEFAUTS_PIEGE = { portee = 10, poussee = 60, pousseeMax = 65, repos = 1.2 }
-	local DEFAUTS_EFFONDRABLE = { delaiChute = 0.5, delaiRetour = 4 }
 
 	local function proche(a: number, b: number): boolean
 		return math.abs(a - b) < 1e-6
@@ -27,7 +26,7 @@ return function()
 		return a
 	end
 
-	-- Les défauts que le SERVICE passe vraiment (Pieges.defautsPiege / defautsEffondrable, lus dans Reglages) : les
+	-- Les défauts que le SERVICE passe vraiment (Pieges.defautsPiege, lus dans Reglages) : les
 	-- autres tests de ce fichier passent leurs propres tables, donc ne voyaient pas un champ oublié par l'appelant.
 	describe("défauts construits à partir des réglages du jeu", function()
 		local Reglages = require(ReplicatedStorage.Partage.Reglages)
@@ -50,13 +49,6 @@ return function()
 				expect(type(valeur)).to.equal("number")
 				expect(valeur > 0 and valeur < math.huge).to.equal(true) -- ni 0, ni négatif, ni infini, ni NaN
 			end
-		end)
-
-		it("les défauts de la plateforme qui s'effondre sont complets", function()
-			local e = Pieges.effondrableDepuisAttributs({}, Pieges.defautsEffondrable()) :: any
-			expect(e).to.be.ok()
-			expect(e.delaiChute).to.equal(Reglages.EFFONDRABLE_DELAI)
-			expect(e.delaiRetour).to.equal(Reglages.EFFONDRABLE_RETOUR)
 		end)
 	end)
 
@@ -445,49 +437,6 @@ return function()
 			expect(proche(Pieges.positionLaser(1, l).X, 10)).to.equal(true)
 			expect(proche(Pieges.positionLaser(2, l).X, 20)).to.equal(true)
 			expect(proche(Pieges.positionLaser(1, l).Y, 100)).to.equal(true)
-		end)
-	end)
-
-	describe("plateforme qui s'effondre : elle tombe après le premier contact et revient", function()
-		local function attributs(modif: { [string]: any }?): { [string]: any }
-			local a: { [string]: any } = {}
-			for cle, valeur in modif or {} do
-				a[cle] = if valeur == "absent" then nil else valeur
-			end
-			return a
-		end
-
-		it("sans attribut, prend les délais des réglages (0,5 s avant la chute)", function()
-			local e = Pieges.effondrableDepuisAttributs(attributs(), DEFAUTS_EFFONDRABLE)
-			expect(e).to.be.ok()
-			expect((e :: any).delaiChute).to.equal(0.5)
-			expect((e :: any).delaiRetour).to.equal(4)
-		end)
-
-		it("laisse la carte régler ses propres délais", function()
-			local e = Pieges.effondrableDepuisAttributs(
-				attributs({ DelaiChute = 0.25, DelaiRetour = 6 }),
-				DEFAUTS_EFFONDRABLE
-			)
-			expect((e :: any).delaiChute).to.equal(0.25)
-			expect((e :: any).delaiRetour).to.equal(6)
-		end)
-
-		it("refuse des délais absurdes (mauvais type, négatif, infini)", function()
-			local function refus(modif)
-				return Pieges.effondrableDepuisAttributs(attributs(modif), DEFAUTS_EFFONDRABLE)
-			end
-			expect(refus({ DelaiChute = -1 })).never.to.be.ok()
-			expect(refus({ DelaiChute = "0.5" })).never.to.be.ok()
-			expect(refus({ DelaiRetour = 0 })).never.to.be.ok()
-			expect(refus({ DelaiRetour = 0 / 0 })).never.to.be.ok()
-			expect(refus({ DelaiRetour = math.huge })).never.to.be.ok()
-		end)
-
-		it("la chute libre est plafonnée, et raccourcie si le retour arrive plus tôt", function()
-			expect(Pieges.dureeChuteLibre(4, 1.5)).to.equal(1.5)
-			expect(Pieges.dureeChuteLibre(1.5, 1.5)).to.equal(1.5)
-			expect(Pieges.dureeChuteLibre(0.8, 1.5)).to.equal(0.8)
 		end)
 	end)
 

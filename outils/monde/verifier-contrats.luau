@@ -11,7 +11,8 @@
 --   (identifiant de src/partage/Mondes.luau ; absent = le tuto, docs/contrats-mondes.md). Pour chaque monde,
 --   l'ensemble des Numero est exactement 0..nbEtapes, chacun une seule fois : ni trou, ni doublon, ni numéro en trop.
 --   Sur les cartes du registre, tous les mondes de Mondes.luau sont exigés ; sur des cartes données en argument,
---   seulement ceux qui y ont au moins un checkpoint ;
+--   seulement ceux qui y ont au moins un checkpoint. Un monde en construction (outils/monde/chantier.luau) est jugé
+--   sur sa carte actuelle (0..son dernier checkpoint, aucun s'il n'a pas encore de carte) ;
 -- - la source unique des checkpoints (outils/monde/donnees/parcours.luau) a exactement NB_ETAPES + 1 entrées,
 --   numérotées 0..NB_ETAPES dans l'ordre, et le nom de zone écrit sur la carte (`nomArche`) est celui de
 --   src/partage/Etapes.luau (HUD, titre du panneau d'anecdote).
@@ -23,6 +24,7 @@ local roblox = require("@lune/roblox")
 local serde = require("@lune/serde")
 
 local Physique = require("./physique")
+local Chantier = require("./chantier")
 local Reglages = Physique.Reglages
 local Mondes = Physique.charger("Mondes")
 
@@ -35,7 +37,6 @@ local TAGS_CONNUS = {
 	Tournant = "src/serveur/Obstacles/Tournant.luau",
 	Balancier = "src/serveur/Obstacles/Balancier.luau",
 	Laser = "src/serveur/Obstacles/Laser.luau",
-	Effondrable = "src/serveur/Obstacles/Effondrable.luau",
 	PiegeMur = "src/serveur/Obstacles/PiegeMur.luau",
 	DeblocageCapacite = "src/serveur/Capacites.luau",
 	Evenement = "src/client/Evenements.luau et src/serveur/Evenements.luau",
@@ -49,13 +50,26 @@ local TAGS_CONNUS = {
 	-- Classement de chaque monde « parcours » au-delà de la tour (TableauTemps_<id>, docs/contrats-mondes.md).
 	TableauTemps_ciel = "src/serveur/Classement.luau",
 	TableauTemps_usine = "src/serveur/Classement.luau",
-	-- Obstacles des nouveaux mondes (docs/contrats-mondes.md) : animés par chaque client, vérifiés par le serveur.
-	Helice = "src/client/ObstaclesMondes.luau et src/serveur/Obstacles/Helice.luau",
-	PlateformeMobile = "src/client/ObstaclesMondes.luau et src/serveur/Obstacles/PlateformeMobile.luau",
-	TapisRoulant = "src/client/ObstaclesMondes.luau et src/serveur/Obstacles/TapisRoulant.luau",
-	Vent = "src/client/ObstaclesMondes.luau et src/serveur/Obstacles/Vent.luau",
-	BlocRythme = "src/client/ObstaclesMondes.luau et src/serveur/Obstacles/BlocRythme.luau",
-	Marteau = "src/client/ObstaclesMondes.luau et src/serveur/Obstacles/Marteau.luau",
+	TableauTemps_jungle = "src/serveur/Classement.luau",
+	TableauTemps_glace = "src/serveur/Classement.luau",
+	TableauTemps_volcan = "src/serveur/Classement.luau",
+	-- Obstacles du kit (sous-module kit/, contrat kit/docs/contrats-kit.md) : animés par chaque client, vérifiés ou jugés
+	-- par le serveur du kit. Les 7 du cœur (Effondrable sert aussi à la tour) :
+	Helice = "kit/src/Client/Obstacles.luau et kit/serveur/Obstacles/Helice.luau",
+	PlateformeMobile = "kit/src/Client/Obstacles.luau et kit/serveur/Obstacles/PlateformeMobile.luau",
+	TapisRoulant = "kit/src/Client/Obstacles.luau et kit/serveur/Obstacles/TapisRoulant.luau",
+	Vent = "kit/src/Client/Obstacles.luau et kit/serveur/Obstacles/Vent.luau",
+	BlocRythme = "kit/src/Client/Obstacles.luau et kit/serveur/Obstacles/BlocRythme.luau",
+	Marteau = "kit/src/Client/Obstacles.luau et kit/serveur/Obstacles/Marteau.luau",
+	Effondrable = "kit/serveur/Obstacles/Effondrable.luau",
+	-- et les mécaniques des thèmes (Jungle, Glace, Volcan) :
+	Chute = "kit/src/Client/Mecaniques/Chute.luau et kit/serveur/Obstacles/Chute.luau",
+	Rouleau = "kit/src/Client/Mecaniques/Rouleau.luau et kit/serveur/Obstacles/Rouleau.luau",
+	Coulant = "kit/src/Client/Mecaniques/Coulant.luau et kit/serveur/Obstacles/Coulant.luau",
+	NiveauLave = "kit/src/Client/Mecaniques/NiveauLave.luau et kit/serveur/Obstacles/NiveauLave.luau",
+	Geyser = "kit/src/Client/Mecaniques/Geyser.luau et kit/serveur/Obstacles/Geyser.luau",
+	Projectile = "kit/src/Client/Mecaniques/Projectile.luau et kit/serveur/Obstacles/Projectile.luau",
+	SolGlissant = "kit/src/Client/Mecaniques/SolGlissant.luau et kit/serveur/Obstacles/SolGlissant.luau",
 }
 
 local fichiers = {}
@@ -146,12 +160,15 @@ for _, monde in Mondes.liste() do
 		continue
 	end
 	parNumero = parNumero or {}
-	local nb = monde.nbEtapes
-	table.insert(attendus, `{monde.id} 0..{nb}`)
+	local nb = Chantier.dernierCheckpoint(monde)
+	local source = if Chantier.enCours(monde.id)
+		then "carte actuelle d'un monde en construction, outils/monde/chantier.luau"
+		else "nbEtapes de Mondes.luau"
+	table.insert(attendus, if nb < 0 then `{monde.id} aucun (pas encore de carte)` else `{monde.id} 0..{nb}`)
 	for n = 0, nb do
 		local poses = parNumero[n]
 		if not poses then
-			defaut(`monde {monde.id} : aucun checkpoint de Numero {n} (attendus : 0..{nb}, nbEtapes de Mondes.luau)`)
+			defaut(`monde {monde.id} : aucun checkpoint de Numero {n} (attendus : 0..{nb}, {source})`)
 		elseif #poses > 1 then
 			defaut(`monde {monde.id} : checkpoint de Numero {n} en {#poses} exemplaires : {table.concat(poses, ", ")}`)
 		end

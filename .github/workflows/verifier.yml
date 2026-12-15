@@ -4,17 +4,25 @@ on:
   pull_request:
     branches: [main]
   workflow_call:
+    secrets:
+      KIT_LECTURE:
+        required: true
 
 permissions:
   contents: read
 
 jobs:
-  # Ce nom est celui du check exigé par la protection de la branche main. Aucun secret ici.
+  # Ce nom est celui du check exigé par la protection de la branche main. Un seul secret : KIT_LECTURE, un jeton en
+  # lecture seule sur le dépôt privé du kit (sous-module kit/, kit/docs/inclure-le-kit.md).
   verifier:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
+          token: ${{ secrets.KIT_LECTURE }}
+          persist-credentials: false
 
       - name: Installer les outils (Rokit)
         uses: ./.github/actions/outils

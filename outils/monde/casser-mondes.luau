@@ -7,6 +7,15 @@
 --   marteau            Usine : un marteau à 1,6 s de période       -> verifier-mondes : « passage libre »
 --   sans-vide          Usine : la zone mortelle retirée            -> verifier-mondes : « aucune zone mortelle dessous »
 --   sans-checkpoint-5  Ciel : le checkpoint 5 retiré               -> verifier-contrats : « monde ciel : aucun checkpoint de Numero 5 »
+-- Mécaniques du kit et forme des mondes (spec 2026-12-15-agrandissement-vague2, critère 5) :
+--   chute-checkpoint   Ciel : une stalactite au-dessus du checkpoint 3 -> verifier-mondes : « checkpoint menacé par »
+--   rouleau-checkpoint Usine : un tronc qui roule sur le checkpoint 3  -> verifier-mondes : « checkpoint menacé par »
+--   lave-haute         Usine : une nappe de lave qui recouvre le checkpoint 4 -> verifier-mondes : « checkpoint menacé par »
+--   preavis-court      Ciel : un geyser au préavis de 0,3 s         -> verifier-mondes : « Geyser aux attributs refusés »
+--   coulant-checkpoint Ciel : le checkpoint 3 coule                  -> verifier-mondes : « checkpoint sur une pièce qui bouge »
+--   coulant-profond    Ciel : Pas010 coule de 12 studs, le saut suivant part du fond -> verifier-mondes : « impossible »
+--   glace-courte       Ciel : Pas010 glissante, inertie 3            -> verifier-mondes : « sol glissant de »
+--   zigzag             Ciel sorti du chantier (fichier .chantier.luau à côté) -> verifier-mondes : « zigzag : »
 --   checkpoint-sautable Ciel : copie sans tag du checkpoint 3, 0,2 stud sous lui -> verifier-mondes : « checkpoint 3 (…) sautable »
 --   helice-large       Usine : une hélice portée à 24 × 24 studs   -> verifier-mondes : « studs de rayon »
 --   tapis-vent         Usine : un vent posé sur un tapis roulant   -> verifier-mondes : « tapis roulant sous le vent »
@@ -32,6 +41,14 @@ local SOURCES = {
 	["tapis-vent"] = "monde/Usine.rbxm",
 	["course-solide"] = "monde/Ciel.rbxm",
 	["mur-mobile"] = "monde/Ciel.rbxm",
+	["chute-checkpoint"] = "monde/Ciel.rbxm",
+	["rouleau-checkpoint"] = "monde/Usine.rbxm",
+	["lave-haute"] = "monde/Usine.rbxm",
+	["preavis-court"] = "monde/Ciel.rbxm",
+	["coulant-checkpoint"] = "monde/Ciel.rbxm",
+	["coulant-profond"] = "monde/Ciel.rbxm",
+	["glace-courte"] = "monde/Ciel.rbxm",
+	zigzag = "monde/Ciel.rbxm",
 }
 local source = SOURCES[panne]
 assert(source, `panne « {panne} » inconnue (voir l'en-tête de ce fichier)`)
@@ -162,6 +179,72 @@ local pannes: { [string]: () -> string } = {
 		local cp = checkpoint(5)
 		cp:RemoveTag("Checkpoint")
 		return `{cp.Name} n'est plus un checkpoint`
+	end,
+	["chute-checkpoint"] = function()
+		local cp = checkpoint(3)
+		local haut = cp.CFrame.Position.Y + cp.Size.Y / 2
+		local s =
+			bloc("Stalactite", CFrame.new(cp.CFrame.Position.X, haut + 20, cp.CFrame.Position.Z), Vector3.new(2, 4, 2))
+		s:SetAttribute("Hauteur", 20)
+		s:AddTag("Chute")
+		return `une stalactite au-dessus de {cp.Name} (checkpoint 3)`
+	end,
+	["rouleau-checkpoint"] = function()
+		local cp = checkpoint(3)
+		local haut = cp.CFrame.Position.Y + cp.Size.Y / 2
+		local depart = cp.CFrame.Position + Vector3.new(-12, cp.Size.Y / 2 + 2, 0)
+		local r = bloc("Tronc", CFrame.new(Vector3.new(depart.X, haut + 2, depart.Z)), Vector3.new(8, 4, 4))
+		r:SetAttribute("Trajet", Vector3.new(24, 0, 0))
+		r:AddTag("Rouleau")
+		return `un tronc qui roule sur {cp.Name} (checkpoint 3)`
+	end,
+	["lave-haute"] = function()
+		local cp = checkpoint(4)
+		local haut = cp.CFrame.Position.Y + cp.Size.Y / 2
+		local l = bloc(
+			"Lave",
+			CFrame.new(Vector3.new(cp.CFrame.Position.X, haut - 6, cp.CFrame.Position.Z)),
+			Vector3.new(cp.Size.X + 4, 1, cp.Size.Z + 4)
+		)
+		l.CanCollide = false
+		l:SetAttribute("Amplitude", 10)
+		l:AddTag("NiveauLave")
+		return `une nappe de lave qui monte au-dessus de {cp.Name} (checkpoint 4)`
+	end,
+	["preavis-court"] = function()
+		local cp = checkpoint(3)
+		local g = bloc("Geyser", cp.CFrame * CFrame.new(0, cp.Size.Y / 2 + 4, 0), Vector3.new(3, 8, 3))
+		g.CanCollide = false
+		g:SetAttribute("Preavis", 0.3)
+		g:AddTag("Geyser")
+		return `un geyser au préavis de 0,3 s sur {cp.Name}`
+	end,
+	["coulant-checkpoint"] = function()
+		local cp = checkpoint(3)
+		cp:AddTag("Coulant")
+		return `{cp.Name} (checkpoint 3) coule`
+	end,
+	["coulant-profond"] = function()
+		local p = trouver(function(d)
+			return d.Name == "Pas010"
+		end, "Pas010")
+		p:SetAttribute("Profondeur", 12)
+		p:SetAttribute("VitesseEnfoncement", 6)
+		p:AddTag("Coulant")
+		return `{p.Name} coule de 12 studs`
+	end,
+	["glace-courte"] = function()
+		local p = trouver(function(d)
+			return d.Name == "Pas010"
+		end, "Pas010")
+		p:SetAttribute("Inertie", 3)
+		p:AddTag("SolGlissant")
+		return `{p.Name} glissante (inertie 3)`
+	end,
+	zigzag = function()
+		-- Ciel sort du chantier : il doit avoir sa forme finale (et ses 24 checkpoints, l'autre défaut attendu).
+		fs.writeFile(string.gsub(sortie, "%.rbxm$", ".chantier.luau"), "return { usine = 12 }\n")
+		return "Ciel sorti du chantier, sa carte en spirale de la vague 1 jugée comme un monde fini"
 	end,
 }
 

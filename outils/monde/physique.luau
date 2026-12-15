@@ -84,7 +84,7 @@ end
 -- Les réglages du jeu, déjà chargés ici : les contrôles y lisent NB_ETAPES et les CONTROLE_* du modèle prudent.
 Physique.Reglages = Reglages
 
--- Un module pur de src/partage (Mondes, ObstaclesMondes, Pieges, Horaires…), chargé pour Lune : un faux `game` dont
+-- Un module pur de src/partage (Mondes, Pieges, Horaires…), chargé pour Lune : un faux `game` dont
 -- chaque chemin d'instance retient son dernier nom, et un `require` qui charge le module de ce nom (une fois).
 -- Vector3 et CFrame sont ceux de @lune/roblox.
 local charges: { [string]: any } = { Reglages = Reglages }
@@ -115,6 +115,17 @@ function Physique.charger(nom: string): any
 		})()
 	end
 	return charges[nom]
+end
+
+-- Le kit (sous-module kit/), chargé pour Lune par son propre chargeur (kit/outils/charger.luau), monté comme dans
+-- default.project.json : ReplicatedStorage.Kit, avec les réglages du jeu (src/partage/ReglagesKit.luau) sous le nom
+-- ReglagesJeu. Les contrôles y lisent les mêmes fonctions de position et les mêmes réglages que le jeu :
+-- `Physique.kit("Partage.Obstacles")`, `Physique.kit("Partage.Mecaniques.Chute")`, `Physique.kit("Partage.Reglages")`.
+local chargeurKit = require("../../kit/outils/charger")("kit", {
+	["ReplicatedStorage.Kit.ReglagesJeu"] = "src/partage/ReglagesKit.luau",
+})
+function Physique.kit(chemin: string): any
+	return chargeurKit.charger(`ReplicatedStorage.Kit.{chemin}`)
 end
 
 -- Le joueur ne part pas du bord exact et ne se pose pas sur le bord exact : son corps déborde un peu des deux
