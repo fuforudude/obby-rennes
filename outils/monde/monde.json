@@ -47,5 +47,12 @@
     "auteur": "claude",
     "controle": "outils/monde/verifier-mondes.luau",
     "note": "Monde 5 « Jungle » (Monde = jungle, checkpoints 0..24) : un cénote au cœur d'un temple perdu, en x 9000 ; zigzag de 7 étages qui remonte du lac au sanctuaire (demi-tours par les marches d'un fromager ou d'une tour du temple). Thème Jungle du kit : radeaux qui coulent, troncs qui roulent, lances du temple, plateformes à lianes, plus roues, planches qui s'effondrent et pierres qui disparaissent. Contrôle : outils/monde/verifier-mondes.luau."
+  },
+  "Glace": {
+    "generateur": "outils/monde/Glace.luau",
+    "sortie": "monde/Glace.rbxm",
+    "auteur": "claude",
+    "controle": "outils/monde/verifier-mondes.luau",
+    "note": "Monde 6 « Glace » (Monde = glace, checkpoints 0..24) : ascension en lacets d'un glacier en gradins, en x 12000 ; 8 étages de 3 étapes, escaliers de séracs dans les brèches de la falaise ; obstacles du thème Glace du kit (blizzards, blocs qui fondent, dalles glissantes, stalactites sous des corniches) et du cœur (plateformes mobiles et montantes, glace qui s'effondre). Contrôle : outils/monde/verifier-mondes.luau."
   }
 }
