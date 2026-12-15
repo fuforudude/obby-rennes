@@ -139,6 +139,55 @@ return function()
 		end)
 	end)
 
+	describe("découpe de l'entonnoir (Roblox : 100 étapes au plus par entonnoir)", function()
+		-- Toutes les étapes globales de l'entonnoir, 1 à la dernière du dernier monde.
+		local function derniere(): number
+			local mondes = require(ReplicatedStorage.Partage.Mondes).liste()
+			local dernier = mondes[#mondes]
+			return Mesures.etapeMonde(dernier.id, dernier.nbEtapes, NB) :: number
+		end
+
+		it("le premier entonnoir garde les numéros 1 à 66 (Usine 24), rien n'est renuméroté", function()
+			expect(Mesures.derniereEtapePremier(NB)).to.equal(66)
+			for etape = 1, 66 do
+				local nom, pas = Mesures.entonnoirEtape(etape, NB)
+				expect(nom).never.to.be.ok()
+				expect(pas).to.equal(etape)
+			end
+		end)
+
+		it("le second entonnoir repart de 1 à la Jungle : 67 devient 1, 138 devient 72", function()
+			local nom, pas = Mesures.entonnoirEtape(67, NB)
+			expect(nom).to.equal(Mesures.ENTONNOIR_SUITE)
+			expect(pas).to.equal(1)
+			nom, pas = Mesures.entonnoirEtape(138, NB)
+			expect(nom).to.equal(Mesures.ENTONNOIR_SUITE)
+			expect(pas).to.equal(72)
+		end)
+
+		it("aucun entonnoir ne dépasse la limite Roblox, pour chaque étape de chaque monde", function()
+			expect(derniere()).to.equal(138)
+			local plus = { [""] = 0, [Mesures.ENTONNOIR_SUITE] = 0 }
+			for etape = 1, derniere() do
+				local nom, pas = Mesures.entonnoirEtape(etape, NB)
+				local cle = nom or ""
+				plus[cle] = math.max(plus[cle], pas)
+			end
+			expect(plus[""] <= Mesures.ETAPES_MAX_ENTONNOIR).to.equal(true)
+			expect(plus[Mesures.ENTONNOIR_SUITE] <= Mesures.ETAPES_MAX_ENTONNOIR).to.equal(true)
+		end)
+
+		it("deux étapes différentes n'ont jamais le même (entonnoir, numéro)", function()
+			local vus: { [string]: boolean } = {}
+			for etape = 1, derniere() do
+				local nom, pas = Mesures.entonnoirEtape(etape, NB)
+				local cle = `{nom or "onboarding"}#{pas}`
+				expect(vus[cle]).never.to.be.ok()
+				vus[cle] = true
+			end
+		end)
+	end)
+
 	describe("morts regroupées", function()
 		it("rien n'est envoyé tant que le joueur meurt à la même étape", function()
 			local suivi = Mesures.nouveauSuivi()

@@ -1366,4 +1366,69 @@ return function()
 			end
 		)
 	end)
+
+	describe("classements relus : seulement les mondes où se trouve un joueur (quota de lecture DataStore)", function()
+		local Mondes = require(ReplicatedStorage.Partage.Mondes)
+
+		-- Les identifiants des mondes, un panneau de temps chacun (aura et hauteur sont les 2 généraux de `lectures`).
+		local function panneaux(): { string }
+			local ids = {}
+			for _, monde in Mondes.liste() do
+				table.insert(ids, monde.id)
+			end
+			return ids
+		end
+
+		-- Combien de panneaux sont relus ce tour-ci : 2 généraux + les mondes retenus.
+		local function lectures(occupes: { [string]: boolean }): number
+			local n = 2 -- aura et hauteur : toujours relus
+			for _, id in panneaux() do
+				if Regles.classementARelire(id, occupes) then
+					n += 1
+				end
+			end
+			return n
+		end
+
+		it("un classement général (sans monde) est toujours relu, même sans joueur", function()
+			expect(Regles.classementARelire(nil, {})).to.equal(true)
+		end)
+
+		it("le panneau d'un monde est relu quand un joueur y est", function()
+			expect(Regles.classementARelire("ciel", { ciel = true })).to.equal(true)
+		end)
+
+		it("le panneau d'un monde vide n'est pas relu", function()
+			expect(Regles.classementARelire("volcan", { ciel = true })).to.equal(false)
+			expect(Regles.classementARelire("tuto", {})).to.equal(false)
+		end)
+
+		it("les mondes occupés sont lus sur l'attribut des joueurs ; une valeur absurde est ignorée", function()
+			local occupes = Regles.mondesOccupes({ "ciel", "ciel", "tour", 12, false, {}, "inconnu" })
+			expect(occupes.ciel).to.equal(true)
+			expect(occupes.tour).to.equal(true)
+			expect(occupes.tuto).never.to.be.ok()
+			expect(occupes.inconnu).never.to.be.ok()
+		end)
+
+		it("sans joueur : seulement les 2 classements généraux sont relus", function()
+			expect(lectures(Regles.mondesOccupes({}))).to.equal(2)
+		end)
+
+		it("1 joueur : 3 lectures par tour, sous le quota 5 + 2 x 1 par minute", function()
+			expect(lectures(Regles.mondesOccupes({ "ciel" }))).to.equal(3)
+			expect(lectures(Regles.mondesOccupes({ "ciel" })) <= 5 + 2 * 1).to.equal(true)
+		end)
+
+		it("pour tout nombre de joueurs, une lecture par tour reste sous 5 + 2 x joueurs", function()
+			local ids = panneaux()
+			for nb = 1, 30 do
+				local joueurs = {}
+				for i = 1, nb do
+					joueurs[i] = ids[(i - 1) % #ids + 1] -- chacun dans un monde différent tant qu'il y en a
+				end
+				expect(lectures(Regles.mondesOccupes(joueurs)) <= 5 + 2 * nb).to.equal(true)
+			end
+		end)
+	end)
 end

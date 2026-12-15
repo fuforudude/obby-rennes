@@ -7,6 +7,11 @@
 -- Seule exception, la vague 2 (spec 2026-12-15-agrandissement-vague2) : Ciel et Usine ont été refaits à 24 étapes, leurs
 -- anciennes étapes (19 à 42) ne désignaient plus les mêmes endroits ; à partir de sa publication, les étapes 19 à 138
 -- suivent la numérotation ci-dessus (lire l'entonnoir sur une période qui commence après elle).
+-- Découpe en deux entonnoirs : Roblox limite un entonnoir à 100 étapes (et un jeu à 10 entonnoirs), table « Steps per
+-- funnel » de https://create.roblox.com/docs/production/analytics/event-types, et la suite 1 à 138 la dépasse. Les
+-- étapes 1 à 66 (jusqu'à l'Usine) restent l'entonnoir d'onboarding, numéros inchangés ; les mondes suivants (Jungle,
+-- Glace, Volcan : 72 étapes) forment un second entonnoir, `ENTONNOIR_SUITE`, qui repart de 1 (`entonnoirEtape`).
+-- Les « étapes » ailleurs dans ce module (suivi, sauvegarde) restent les numéros globaux 1 à 138.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Mondes = require(ReplicatedStorage.Partage.Mondes)
@@ -93,6 +98,26 @@ function Mesures.etapeVersMonde(etape: number, nbEtapesTuto: number): (Mondes.Mo
 		reste -= monde.nbEtapes
 	end
 	return nil, nil
+end
+
+Mesures.ETAPES_MAX_ENTONNOIR = 100 -- limite Roblox : étapes par entonnoir
+Mesures.ENTONNOIR_SUITE = "MondesApresUsine" -- nom du second entonnoir (Jungle et suivants)
+local DERNIER_MONDE_PREMIER = "usine" -- le premier entonnoir s'arrête à la dernière étape de ce monde
+
+--- La dernière étape globale du premier entonnoir (onboarding) : le dernier checkpoint de l'Usine (66).
+function Mesures.derniereEtapePremier(nbEtapesTuto: number): number
+	local usine = Mondes.obtenir(DERNIER_MONDE_PREMIER) :: Mondes.Monde
+	return Mesures.etapeMonde(usine.id, usine.nbEtapes, nbEtapesTuto) :: number
+end
+
+--- L'entonnoir et le numéro d'une étape globale : nil et la même étape pour l'onboarding (1 à 66), `ENTONNOIR_SUITE` et
+--- le rang depuis la Jungle (1 à 72) au-delà.
+function Mesures.entonnoirEtape(etape: number, nbEtapesTuto: number): (string?, number)
+	local derniere = Mesures.derniereEtapePremier(nbEtapesTuto)
+	if etape <= derniere then
+		return nil, etape
+	end
+	return Mesures.ENTONNOIR_SUITE, etape - derniere
 end
 
 function Mesures.nouveauSuivi(): Suivi

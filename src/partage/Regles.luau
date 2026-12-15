@@ -210,6 +210,26 @@ function Regles.nomClassementMonde(idMonde: string): string
 	return `TempsMonde_{idMonde}_v{VERSIONS_CLASSEMENT[idMonde] or 1}`
 end
 
+--- Les mondes où se trouve au moins un joueur, d'après l'attribut `Monde` de chaque joueur (`valeurs`, lues par le
+--- serveur) : toute valeur qui n'est pas une chaîne est ignorée.
+function Regles.mondesOccupes(valeurs: { any }): { [string]: boolean }
+	local occupes: { [string]: boolean } = {}
+	for _, valeur in valeurs do
+		if type(valeur) == "string" and Mondes.obtenir(valeur) then
+			occupes[valeur] = true
+		end
+	end
+	return occupes
+end
+
+--- Ce panneau de classement est-il à relire ce tour-ci ? Un classement général (`monde` nil : aura, hauteur) l'est
+--- toujours ; le panneau d'un monde seulement si un joueur s'y trouve. Un panneau de monde vide garde son dernier
+--- affichage, et est relu au tour qui suit l'entrée d'un joueur. Quota des lectures `GetSortedAsync` : 5 + 2 x joueurs
+--- par minute ; avec 2 classements généraux et au plus un monde par joueur, on lit au plus 2 + joueurs par tour.
+function Regles.classementARelire(monde: string?, mondesOccupes: { [string]: boolean }): boolean
+	return monde == nil or mondesOccupes[monde] == true
+end
+
 --- Temps en dessous duquel un monde est impossible à la main : il n'entre pas au classement. Un monde après la tour
 --- sans plancher dans `MONDE_TEMPS_MIN_CLASSABLE` n'est jamais classé (outils/tests/verifier-planchers.luau l'exige).
 function Regles.tempsMinClassable(

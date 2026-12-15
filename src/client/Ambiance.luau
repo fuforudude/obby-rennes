@@ -4,7 +4,7 @@
 -- préréglage d'ambiance du thème (kit/src/Themes/<Id>/Ambiance.luau) : éclairage, atmosphère, ciel, effets d'image
 -- de Lighting et particules autour du joueur. Dans tout autre monde, il remet les valeurs d'origine de la place
 -- (default.project.json). Les sons et musiques du thème ne sont pas joués : la musique du jeu reste celle de
--- src/client/Sons.luau. Un monde à thème s'ajoute par une ligne de THEMES.
+-- src/client/Sons.luau. Un monde à thème s'ajoute par une entrée de SOURCES.
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,11 +12,20 @@ local Workspace = game:GetService("Workspace")
 
 local Mondes = require(ReplicatedStorage.Partage.Mondes)
 
-local THEMES: { [string]: any } = {
-	glace = require(ReplicatedStorage.Kit.Themes.Glace.Ambiance),
-	jungle = require(ReplicatedStorage.Kit.Themes.Jungle.Ambiance),
-	volcan = require(ReplicatedStorage.Kit.Themes.Volcan.Ambiance),
+-- Les préréglages des thèmes du kit, chargés à `demarrer` : un thème dont le module manque ou plante est signalé et
+-- laissé de côté (ses mondes gardent l'ambiance de la place), sans empêcher les autres thèmes ni le reste du client.
+local SOURCES: { [string]: () -> any } = {
+	glace = function()
+		return require(ReplicatedStorage.Kit.Themes.Glace.Ambiance)
+	end,
+	jungle = function()
+		return require(ReplicatedStorage.Kit.Themes.Jungle.Ambiance)
+	end,
+	volcan = function()
+		return require(ReplicatedStorage.Kit.Themes.Volcan.Ambiance)
+	end,
 }
+local THEMES: { [string]: any } = {}
 
 local Ambiance = {}
 
@@ -121,11 +130,23 @@ function Ambiance.changer(id: any)
 	restaurer()
 	courant = a
 	if a then
-		poser(a)
+		local ok, erreur = xpcall(poser, debug.traceback, a)
+		if not ok then
+			warn(`[Ambiance] ambiance du monde « {id} » refusée : {erreur}`)
+			restaurer()
+		end
 	end
 end
 
 function Ambiance.demarrer()
+	for id, charger in SOURCES do
+		local ok, resultat = xpcall(charger, debug.traceback)
+		if ok then
+			THEMES[id] = resultat
+		else
+			warn(`[Ambiance] thème « {id} » du kit indisponible : {resultat}`)
+		end
+	end
 	local joueur = Players.LocalPlayer
 	joueur:GetAttributeChangedSignal(Mondes.ATTRIBUT_MONDE):Connect(function()
 		Ambiance.changer(joueur:GetAttribute(Mondes.ATTRIBUT_MONDE))

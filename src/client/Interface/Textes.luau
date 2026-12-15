@@ -52,7 +52,7 @@ function Textes.annonce(capacite: string, touche: string?): string
 	return `{titre}  ·  {touche or Textes.annonceBouton}`
 end
 
---- « Ciel · 4/12 » : le nom du monde et l'étape (Affichage.etapeMonde).
+--- « Ciel · 4/24 » : le nom du monde et l'étape (Affichage.etapeMonde).
 function Textes.etapeMonde(nom: string, etape: string): string
 	return `{nom} · {etape}`
 end
