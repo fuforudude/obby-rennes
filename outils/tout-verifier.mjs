@@ -14,7 +14,7 @@ const racine = join(dirname(fileURLToPath(import.meta.url)), "..");
 const seulementCartes = process.argv.includes("--cartes");
 const dossierCasse = join(racine, "build", "cartes-cassees");
 const durees = [];
-const DELAI_MAX_COMMANDE = 5 * 60; // secondes : au-delà, la commande est arrêtée (la plus longue prend ~40 s)
+const DELAI_MAX_COMMANDE = 10 * 60; // secondes : au-delà, la commande est arrêtée. Durées mesurées (cartes à 24 étapes, machine chargée) : un contrôle de carte de monde 150 à 260 s, une carte cassée 40 à 50 s, les bords 100 s ; 300 s était trop juste
 
 function lancer(commande, args) {
   const r = spawnSync(commande, args, {
