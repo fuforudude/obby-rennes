@@ -22,9 +22,12 @@ Capacites.demarrer()
 Hud.demarrer()
 Sons.demarrer()
 
+-- `xpcall` d'une fonction qui ne rend rien : cast local pour que le vérificateur de types admette `(ok, erreur)`.
+local xpcallAvecErreur: (...any) -> (boolean, any) = xpcall :: any
+
 --- Lance `demarrage` sans que son échec n'atteigne la suite : nom et erreur dans la console.
 local function garder(nom: string, demarrage: () -> ())
-	local ok, erreur = xpcall(demarrage, debug.traceback)
+	local ok, erreur = xpcallAvecErreur(demarrage, debug.traceback)
 	if not ok then
 		warn(`[Client] {nom} : chargement ou demarrer() a échoué : {erreur}`)
 	end

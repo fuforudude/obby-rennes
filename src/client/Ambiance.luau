@@ -27,6 +27,9 @@ local SOURCES: { [string]: () -> any } = {
 }
 local THEMES: { [string]: any } = {}
 
+-- `xpcall` d'une fonction qui ne rend rien : cast local pour que le vérificateur de types admette `(ok, erreur)`.
+local xpcallAvecErreur: (...any) -> (boolean, any) = xpcall :: any
+
 local Ambiance = {}
 
 local origine: { [Instance]: { [string]: any } } = {} -- valeurs d'origine de ce qu'a changé le thème posé
@@ -130,7 +133,7 @@ function Ambiance.changer(id: any)
 	restaurer()
 	courant = a
 	if a then
-		local ok, erreur = xpcall(poser, debug.traceback, a)
+		local ok, erreur = xpcallAvecErreur(poser, debug.traceback, a)
 		if not ok then
 			warn(`[Ambiance] ambiance du monde « {id} » refusée : {erreur}`)
 			restaurer()
@@ -140,7 +143,7 @@ end
 
 function Ambiance.demarrer()
 	for id, charger in SOURCES do
-		local ok, resultat = xpcall(charger, debug.traceback)
+		local ok, resultat = xpcallAvecErreur(charger, debug.traceback)
 		if ok then
 			THEMES[id] = resultat
 		else
