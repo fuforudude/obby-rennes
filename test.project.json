@@ -29,6 +29,14 @@
       }
     },
     "Workspace": {
+      "$properties": {
+        "StreamingEnabled": true,
+        "StreamingMinRadius": 64,
+        "StreamingTargetRadius": 1024,
+        "StreamingIntegrityMode": "PauseOutsideLoadedArea",
+        "StreamOutBehavior": "Opportunistic",
+        "ModelStreamingBehavior": "Improved"
+      },
       "Monde": {
         "$path": "monde"
       }

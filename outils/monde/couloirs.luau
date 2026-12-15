@@ -110,14 +110,21 @@ function Couloirs.partLibre(a: Rect, b: Rect, caps: number, solides: { any }, se
 	local function seRejoue(p: { number }, q: { number }, d: number, t2: number, dash: boolean): boolean
 		local ux, uz = if d > 0 then (q[1] - p[1]) / d else 0, if d > 0 then (q[2] - p[2]) / d else 0
 		local fait, y, vy, t, second = 0, a.haut, V0, 0, false
+		-- Dash horizontal (src/client/Capacites.luau) : lancé au dernier sommet (après le second saut s'il y en a un),
+		-- DASH_DUREE à hauteur constante, puis la chute repart de zéro.
+		local finDash: number? = nil
 		tue = false
 		while not tue do
 			t += PAS_TEMPS
-			if not second and t >= t2 then
+			if dash and finDash == nil and vy <= 0 and (second or t2 == math.huge) then
+				finDash, vy = t + Physique.Reglages.DASH_DUREE, 0
+			end
+			local enDash = finDash ~= nil and t <= finDash
+			if not second and t >= t2 and not enDash then
 				second, vy = true, math.max(vy, V0)
 			end
-			local dy = vy * PAS_TEMPS - G * PAS_TEMPS * PAS_TEMPS / 2
-			vy -= G * PAS_TEMPS
+			local dy = if enDash then 0 else vy * PAS_TEMPS - G * PAS_TEMPS * PAS_TEMPS / 2
+			vy = if enDash then 0 else vy - G * PAS_TEMPS
 			local x, z = p[1] + ux * fait, p[2] + uz * fait
 			if dy <= 0 and y + dy <= b.haut then
 				-- À hauteur d'arrivée : posé si l'on est au-dessus de `b` (le pied déborde un peu du bord).
@@ -141,7 +148,7 @@ function Couloirs.partLibre(a: Rect, b: Rect, caps: number, solides: { any }, se
 			else
 				y += dy
 			end
-			local v = if dash and t <= Physique.Reglages.DASH_DUREE then Physique.Reglages.DASH_VITESSE else vitesse
+			local v = if enDash then Physique.Reglages.DASH_VITESSE else vitesse
 			local suivant = math.min(d, fait + v * PAS_TEMPS)
 			if not heurte(p[1] + ux * suivant, y, p[2] + uz * suivant) then
 				fait = suivant

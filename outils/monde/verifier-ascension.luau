@@ -208,46 +208,10 @@ local function aabbContient(grande: Boite, petite: Boite): boolean
 		and grande.max.Z >= petite.max.Z
 end
 
-local function obb(cf, taille)
-	return {
-		c = cf.Position,
-		axes = { cf.XVector, cf.YVector, cf.ZVector },
-		h = { taille.X / 2, taille.Y / 2, taille.Z / 2 },
-	}
-end
+local obb, obbSeCroisent = Formes.obb, Formes.obbSeCroisent
 
 local function obbDeBoite(b: Boite)
 	return obb(CFrame.new((b.min + b.max) / 2), b.max - b.min)
-end
-
-local function obbSeCroisent(a, b, tolerance: number?): boolean
-	local e = tolerance or 0.02
-	local d = b.c - a.c
-	local function separe(axe): boolean
-		if axe.Magnitude < 1e-6 then
-			return false
-		end
-		axe = axe.Unit
-		local ra, rb = 0, 0
-		for i = 1, 3 do
-			ra += a.h[i] * math.abs(a.axes[i]:Dot(axe))
-			rb += b.h[i] * math.abs(b.axes[i]:Dot(axe))
-		end
-		return math.abs(d:Dot(axe)) > ra + rb - e
-	end
-	for i = 1, 3 do
-		if separe(a.axes[i]) or separe(b.axes[i]) then
-			return false
-		end
-	end
-	for i = 1, 3 do
-		for j = 1, 3 do
-			if separe(a.axes[i]:Cross(b.axes[j])) then
-				return false
-			end
-		end
-	end
-	return true
 end
 
 local plateformes: { Plateforme } = {}
@@ -274,10 +238,10 @@ local FAMILLES: { [string]: Famille } = {
 -- Les tags de la tour qui ne sont pas des pièges, et qui sont contrôlés ailleurs dans ce fichier.
 local TAGS_STRUCTURE = {
 	PiedAscension = true,
-	SommetAscension = true,
 	EtageAscension = true,
 	TableauHauteur = true,
 	TableauAscension = true,
+	Checkpoint = true, -- checkpoints de la tour (Monde = "tour") : numéros dans verifier-contrats, place plus bas
 }
 local obstacles: { [string]: { any } } = {}
 for famille in FAMILLES do
@@ -285,6 +249,13 @@ for famille in FAMILLES do
 end
 local tagsPoses: { [string]: string } = {} -- tag -> première instance qui le porte
 local pied, sommet
+-- L'arrivée de la tour : son dernier checkpoint (docs/contrats-mondes.md ; plus de tag « SommetAscension »).
+local MONDE_TOUR = Physique.charger("Mondes").obtenir("tour")
+local function estSommet(d): boolean
+	return d:HasTag("Checkpoint")
+		and d:GetAttribute("Monde") == "tour"
+		and d:GetAttribute("Numero") == MONDE_TOUR.nbEtapes
+end
 local depart -- la dalle marquée DepartAcces (sortie de la salle de partiel)
 local tableaux = {}
 local hauteurs: { Plateforme } = {} -- les pièces qui portent l'attribut « HauteurRelative »
@@ -353,13 +324,13 @@ for _, d in modele:GetDescendants() do
 			end
 			pied = boite
 		end
-		if d:HasTag("SommetAscension") then
+		if estSommet(d) then
 			if sommet then
-				defaut("plusieurs pièces taguées SommetAscension")
+				defaut("plusieurs checkpoints d'arrivée de la tour")
 			end
 			sommet = boite
 		end
-	elseif d:HasTag("PiedAscension") or d:HasTag("SommetAscension") then
+	elseif d:HasTag("PiedAscension") or estSommet(d) then
 		defaut(`{boite.nom} : taguée plateforme de jeu mais pas marchable (collision, requête, transparence)`)
 	end
 	if d:HasTag("EtageAscension") then
@@ -469,7 +440,7 @@ for _, tag in { "TableauHauteur", "TableauAscension" } do
 	end
 end
 assert(pied, "aucune pièce taguée PiedAscension")
-assert(sommet, "aucune pièce taguée SommetAscension")
+assert(sommet, "aucun checkpoint d'arrivée de la tour (Checkpoint, Monde « tour », Numero nbEtapes)")
 assert(depart, "aucune dalle avec l'attribut DepartAcces (le départ de l'accès depuis le checkpoint 15)")
 
 ---------------------------------------------------------------------------------------------------------------
@@ -1465,6 +1436,77 @@ for _, p in menacees do
 	)
 	if garantie < FENETRE_MIN then
 		defaut(string.format("%s : fenêtre de passage garantie %.2f s < %.1f s", p.nom, garantie, FENETRE_MIN))
+	end
+end
+
+-- Checkpoints de la tour (spec 2026-12-14-agrandissement-vague1, critère 2 ; docs/contrats-mondes.md) : 0 sur le
+-- pied, nbEtapes sur le sommet, k (1..nbEtapes - 1) sur une dalle de la tranche k + 1. On y réapparaît : jamais sur
+-- une dalle qui bouge, s'effondre ou qu'un obstacle menace (une réapparition sous un laser tuerait en boucle).
+-- Les numéros (0..nbEtapes, sans trou ni doublon) sont contrôlés par verifier-contrats.luau.
+print("\n-- Checkpoints de la tour --")
+local dalleCheckpoint: { [number]: Plateforme } = {}
+for _, boite in plateformes do
+	local d = boite.part
+	if not d:HasTag("Checkpoint") then
+		continue
+	end
+	local n, nom = d:GetAttribute("Numero"), d:GetFullName()
+	if typeof(n) == "number" then
+		dalleCheckpoint[n] = boite
+	end
+	if d:GetAttribute("Monde") ~= "tour" then
+		defaut(`{nom} : checkpoint de la tour sans attribut Monde = "tour"`)
+	elseif parPlateforme[boite] then
+		defaut(`{nom} : checkpoint {tostring(n)} sur une dalle menacée par un obstacle`)
+	elseif d:HasTag("Mobile") or d:HasTag("Effondrable") then
+		defaut(`{nom} : checkpoint {tostring(n)} sur une dalle qui bouge ou s'effondre`)
+	elseif n == 0 and not d:HasTag("PiedAscension") then
+		defaut(`{nom} : le checkpoint 0 de la tour doit être le pied`)
+	elseif
+		typeof(n) == "number"
+		and n > 0
+		and n < MONDE_TOUR.nbEtapes
+		and d.Name:match("^Pas(%d+)_") ~= tostring(n + 1)
+	then
+		defaut(`{nom} : le checkpoint {n} de la tour doit être dans la tranche {n + 1}`)
+	else
+		print(string.format("checkpoint %s : %s (haut %.0f)", tostring(n), d.Name, boite.haut))
+	end
+end
+
+-- Un checkpoint ne compte que si l'on a touché le précédent : si l'on atteint le checkpoint k + 1 sans poser le pied
+-- sur la dalle du k (même graphe des sauts que le chemin, trois capacités), le k + 1, les suivants et le sommet ne
+-- comptent plus. On retire la dalle du k et on cherche un chemin de l'accès au k + 1.
+local function ordre(p: Plateforme): number?
+	local t, r = p.nom:match("%.Pas(%d+)_(%d+)$")
+	return if p == pied then 0 elseif p == sommet then math.huge elseif t then tonumber(t) * 1000 + tonumber(r) else nil
+end
+for k = 0, MONDE_TOUR.nbEtapes - 1 do
+	local cp, suivant = dalleCheckpoint[k], dalleCheckpoint[k + 1]
+	if not (cp and suivant and depart) or cp == depart then
+		continue
+	end
+	local sans = {}
+	for _, p in plateformes do
+		if p ~= cp then
+			table.insert(sans, p)
+		end
+	end
+	local atteint, viaSans = goulot(sans, depart, TOUTES)
+	if (atteint[suivant] or math.huge) < math.huge then
+		-- Le saut qui franchit la dalle : le premier qui arrive plus loin qu'elle (tranche, puis rang).
+		local suite = remonter(viaSans, depart, suivant)
+		local de, vers = suite[#suite - 1], suite[#suite]
+		for i = 2, #suite do
+			if (ordre(suite[i]) or -1) > (ordre(cp) or math.huge) then
+				de, vers = suite[i - 1], suite[i]
+				break
+			end
+		end
+		defaut(
+			`checkpoint {k} ({cp.part.Name}) sautable : saut {de.nom:match("[^.]+$")} -> {vers.nom:match("[^.]+$")}, `
+				.. `on atteint le checkpoint {k + 1} sans le toucher`
+		)
 	end
 end
 

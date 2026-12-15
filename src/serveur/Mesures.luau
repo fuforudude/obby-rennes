@@ -4,6 +4,8 @@
 -- Roblox n'accepte les envois que d'un serveur de place publiée : rien ne part de Studio.
 -- Un testeur n'a pas de suivi, et Parcours et Ascension disent si le joueur a volé : aucune mesure d'un vol
 -- (ReglesMesures.estMesure). Seul champ ajouté : le numéro d'étape ; jamais d'identifiant ni de nom de joueur.
+-- Mondes (vague 1) : l'entonnoir suit les checkpoints de tous les mondes (ReglesMesures.etapeMonde) ; les morts par
+-- étape restent celles du tuto (leurs libellés « Etape 07 » sont ceux du tableau de bord existant).
 -- Une erreur ici n'atteint jamais l'appelant : chaque fonction publique tourne dans son propre fil.
 local AnalyticsService = game:GetService("AnalyticsService")
 local Players = game:GetService("Players")
@@ -45,6 +47,10 @@ local function nomEtape(etape: number): string
 	elseif etape == ReglesMesures.etapeSommet(Reglages.NB_ETAPES) then
 		return "Sommet de la tour"
 	end
+	local monde, numeroMonde = ReglesMesures.etapeVersMonde(etape, Reglages.NB_ETAPES)
+	if monde then
+		return `{monde.nom} : checkpoint {numeroMonde}`
+	end
 	local numero = etape - ReglesMesures.ARRIVEE_EN_JEU
 	local infos = Etapes.obtenir(numero)
 	return `Checkpoint {numero}` .. (if infos then ` : {infos.zone}` else "")
@@ -83,39 +89,33 @@ end
 
 local Mesures = {}
 
---- Le joueur vient de valider (ou d'acheter) ce checkpoint. `vol`, ici et plus bas : il a volé pendant cette course.
-function Mesures.checkpoint(joueur: Player, numero: number, vol: boolean)
+--- Le joueur vient de valider (ou d'acheter) ce checkpoint de ce monde, ou d'entrer dans ce monde (checkpoint 0 : le
+--- pied de la tour en est une étape). `vol`, ici et plus bas : il a volé pendant cette course.
+function Mesures.checkpoint(joueur: Player, idMonde: string, numero: number, vol: boolean)
 	task.spawn(function()
 		local suivi = suiviMesure(joueur, vol)
-		if suivi then
-			franchir(joueur, ReglesMesures.etapeCheckpoint(numero))
+		if not suivi then
+			return
+		end
+		local etape = ReglesMesures.etapeMonde(idMonde, numero, Reglages.NB_ETAPES)
+		if etape then
+			franchir(joueur, etape)
+		end
+		if idMonde == "tuto" then
 			envoyerMorts(joueur, ReglesMesures.changerEtape(suivi, numero))
 		end
 	end)
 end
 
---- Le joueur vient de mourir dans le parcours, son dernier checkpoint étant `etape`.
-function Mesures.mort(joueur: Player, etape: number, vol: boolean)
+--- Le joueur vient de mourir dans ce monde, son dernier checkpoint étant `etape` (seules celles du tuto sont comptées).
+function Mesures.mort(joueur: Player, idMonde: string, etape: number, vol: boolean)
+	if idMonde ~= "tuto" then
+		return
+	end
 	task.spawn(function()
 		local suivi = suiviMesure(joueur, vol)
 		if suivi then
 			envoyerMorts(joueur, ReglesMesures.mort(suivi, etape))
-		end
-	end)
-end
-
-function Mesures.piedTour(joueur: Player, vol: boolean)
-	task.spawn(function()
-		if suiviMesure(joueur, vol) then
-			franchir(joueur, ReglesMesures.etapePied(Reglages.NB_ETAPES))
-		end
-	end)
-end
-
-function Mesures.sommetTour(joueur: Player, vol: boolean)
-	task.spawn(function()
-		if suiviMesure(joueur, vol) then
-			franchir(joueur, ReglesMesures.etapeSommet(Reglages.NB_ETAPES))
 		end
 	end)
 end

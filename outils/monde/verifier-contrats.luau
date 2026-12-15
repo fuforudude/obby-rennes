@@ -7,8 +7,11 @@
 -- - aucun tag inconnu : chaque tag posé est dans TAGS_CONNUS ci-dessous (ce que le jeu lit vraiment). Un tag mal
 --   orthographié ou un nouveau piège que personne ne lit serait sinon ignoré en silence ;
 -- - chaque fichier lecteur cité dans TAGS_CONNUS existe (plusieurs lecteurs séparés par « et ») ;
--- - les checkpoints (tag « Checkpoint ») portent un Numero entier, et l'ensemble des Numero est exactement
---   0..NB_ETAPES (src/partage/Reglages.luau), chacun une seule fois : ni trou, ni doublon, ni numéro en trop ;
+-- - les checkpoints (tag « Checkpoint ») portent un Numero entier et appartiennent à un monde : attribut « Monde »
+--   (identifiant de src/partage/Mondes.luau ; absent = le tuto, docs/contrats-mondes.md). Pour chaque monde,
+--   l'ensemble des Numero est exactement 0..nbEtapes, chacun une seule fois : ni trou, ni doublon, ni numéro en trop.
+--   Sur les cartes du registre, tous les mondes de Mondes.luau sont exigés ; sur des cartes données en argument,
+--   seulement ceux qui y ont au moins un checkpoint ;
 -- - la source unique des checkpoints (outils/monde/donnees/parcours.luau) a exactement NB_ETAPES + 1 entrées,
 --   numérotées 0..NB_ETAPES dans l'ordre, et le nom de zone écrit sur la carte (`nomArche`) est celui de
 --   src/partage/Etapes.luau (HUD, titre du panneau d'anecdote).
@@ -19,7 +22,9 @@ local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local serde = require("@lune/serde")
 
-local Reglages = require("./physique").Reglages
+local Physique = require("./physique")
+local Reglages = Physique.Reglages
+local Mondes = Physique.charger("Mondes")
 
 -- Les tags que le jeu lit, et qui les lit. Ajouter un tag à la carte = l'ajouter ici, avec son lecteur.
 local TAGS_CONNUS = {
@@ -37,11 +42,20 @@ local TAGS_CONNUS = {
 	PanneauAnecdote = "src/client/Interface/Panneaux.luau",
 	PiedAscension = "src/serveur/Ascension.luau",
 	EtageAscension = "src/serveur/Ascension.luau",
-	SommetAscension = "src/serveur/Ascension.luau",
 	TableauClassement = "src/serveur/Classement.luau",
 	TableauAura = "src/serveur/Classement.luau",
 	TableauHauteur = "src/serveur/Classement.luau",
 	TableauAscension = "src/serveur/Classement.luau",
+	-- Classement de chaque monde « parcours » au-delà de la tour (TableauTemps_<id>, docs/contrats-mondes.md).
+	TableauTemps_ciel = "src/serveur/Classement.luau",
+	TableauTemps_usine = "src/serveur/Classement.luau",
+	-- Obstacles des nouveaux mondes (docs/contrats-mondes.md) : animés par chaque client, vérifiés par le serveur.
+	Helice = "src/client/ObstaclesMondes.luau et src/serveur/Obstacles/Helice.luau",
+	PlateformeMobile = "src/client/ObstaclesMondes.luau et src/serveur/Obstacles/PlateformeMobile.luau",
+	TapisRoulant = "src/client/ObstaclesMondes.luau et src/serveur/Obstacles/TapisRoulant.luau",
+	Vent = "src/client/ObstaclesMondes.luau et src/serveur/Obstacles/Vent.luau",
+	BlocRythme = "src/client/ObstaclesMondes.luau et src/serveur/Obstacles/BlocRythme.luau",
+	Marteau = "src/client/ObstaclesMondes.luau et src/serveur/Obstacles/Marteau.luau",
 }
 
 local fichiers = {}
@@ -58,7 +72,8 @@ for _, arg in process.args do
 		table.insert(fichiers, arg)
 	end
 end
-if #fichiers == 0 then
+local registre = #fichiers == 0
+if registre then
 	fichiers = {}
 	for _, entree in serde.decode("json", fs.readFile("outils/monde/monde.json")) do
 		table.insert(fichiers, entree.sortie)
@@ -88,7 +103,7 @@ for tag, lecteurs in TAGS_CONNUS do
 end
 
 local NB_ETAPES = Reglages.NB_ETAPES
-local checkpoints: { [number]: { string } } = {}
+local checkpoints: { [string]: { [number]: { string } } } = {} -- monde -> numéro -> où
 local parTag: { [string]: number } = {}
 
 for _, chemin in fichiers do
@@ -104,28 +119,47 @@ for _, chemin in fichiers do
 			end
 			if d:HasTag("Checkpoint") then
 				local n = d:GetAttribute("Numero")
+				local monde = d:GetAttribute("Monde")
+				if monde == nil then
+					monde = Mondes.premier().id
+				end
 				if typeof(n) ~= "number" or n % 1 ~= 0 then
 					defaut(`{chemin} : {d:GetFullName()} taguée Checkpoint, Numero {tostring(n)} (entier attendu)`)
+				elseif not Mondes.obtenir(monde) then
+					defaut(
+						`{chemin} : {d:GetFullName()} taguée Checkpoint, Monde « {tostring(monde)} » inconnu de Mondes.luau`
+					)
 				else
-					checkpoints[n] = checkpoints[n] or {}
-					table.insert(checkpoints[n], `{chemin} : {d:GetFullName()}`)
+					checkpoints[monde] = checkpoints[monde] or {}
+					checkpoints[monde][n] = checkpoints[monde][n] or {}
+					table.insert(checkpoints[monde][n], `{chemin} : {d:GetFullName()}`)
 				end
 			end
 		end
 	end
 end
 
-for n = 0, NB_ETAPES do
-	local poses = checkpoints[n]
-	if not poses then
-		defaut(`aucun checkpoint de Numero {n} (attendus : 0..{NB_ETAPES}, NB_ETAPES de Reglages)`)
-	elseif #poses > 1 then
-		defaut(`checkpoint de Numero {n} en {#poses} exemplaires : {table.concat(poses, ", ")}`)
+local attendus = {}
+for _, monde in Mondes.liste() do
+	local parNumero = checkpoints[monde.id]
+	if not parNumero and not registre then
+		continue
 	end
-end
-for n, poses in checkpoints do
-	if n < 0 or n > NB_ETAPES then
-		defaut(`checkpoint de Numero {n} hors de 0..{NB_ETAPES} : {table.concat(poses, ", ")}`)
+	parNumero = parNumero or {}
+	local nb = monde.nbEtapes
+	table.insert(attendus, `{monde.id} 0..{nb}`)
+	for n = 0, nb do
+		local poses = parNumero[n]
+		if not poses then
+			defaut(`monde {monde.id} : aucun checkpoint de Numero {n} (attendus : 0..{nb}, nbEtapes de Mondes.luau)`)
+		elseif #poses > 1 then
+			defaut(`monde {monde.id} : checkpoint de Numero {n} en {#poses} exemplaires : {table.concat(poses, ", ")}`)
+		end
+	end
+	for n, poses in parNumero do
+		if n < 0 or n > nb then
+			defaut(`monde {monde.id} : checkpoint de Numero {n} hors de 0..{nb} : {table.concat(poses, ", ")}`)
+		end
 	end
 end
 
@@ -164,7 +198,7 @@ for tag, nombre in parTag do
 end
 table.sort(resume)
 print(`{table.concat(fichiers, ", ")} : tags {table.concat(resume, ", ")}`)
-print(`checkpoints attendus 0..{NB_ETAPES} ; défauts : {defauts}`)
+print(`checkpoints attendus : {table.concat(attendus, ", ")} ; défauts : {defauts}`)
 if defauts > 0 then
 	process.exit(1)
 end

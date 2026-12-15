@@ -9,8 +9,9 @@
 -- le toit de Sup de Vinci (outils/monde/Parcours.luau) se franchit en trois dalles qui montent droit (48, 54, 60),
 -- et le quatrième saut pose sur le **pied de l'ascension**, une plateforme qui flotte 10 studs au-dessus du toit. De là, 258 studs de montée en spirale autour de la fac : morceaux d'immeubles rennais retournés, bus STAR,
 -- rames de métro, grues, échafaudages, panneaux publicitaires, canapés, armoires, bureaux, bouées, poubelles,
--- pancartes du cortège et une galette-saucisse géante. **Aucun palier, aucun checkpoint** : tomber renvoie au pied
--- (spec docs/specs/2026-11-18-tour-exigeante.md, esprit Only Up).
+-- pancartes du cortège et une galette-saucisse géante. Aucun palier ; depuis la spec
+-- docs/specs/2026-12-14-agrandissement-vague1.md, une balise (checkpoint du monde « tour ») au début de chaque tranche
+-- à partir de la deuxième : tomber ramène à la dernière balise touchée.
 --
 -- Difficulté maximale partout (décision de l'utilisateur). Chaque saut est posé à une part voulue du vide tenable
 -- (`serre`, de 0,86 en bas à 0,96 en haut) et six tranches de 43 studs montent en exigence. Trois sortes de sauts
@@ -30,7 +31,7 @@
 -- - « Hauteur » est toujours le Y absolu du dessus de la pièce ; la hauteur gagnée depuis le départ est l'attribut
 --   « HauteurRelative » (le pied, taillé à 66, le porte aussi, à 0) ;
 -- - tag « EtageAscension » + attribut « Numero » : plaque à toucher qui compte un étage franchi (aura) ;
--- - tag « SommetAscension » : l'arrivée ;
+-- - l'arrivée (dalle « SommetAscension ») est le checkpoint 6 du monde « tour » (tag Checkpoint, Numero, Monde) ;
 -- - tags « TableauHauteur » / « TableauAscension » : panneaux dont le serveur remplit le TextLabel « Liste » ;
 -- - les six familles d'obstacles, de plus en plus denses en montant (2, 3, 4, 5, 7 puis 9 par tranche de 43 studs,
 --   30 en tout) :
@@ -245,7 +246,7 @@ return function(R, biblio)
 		"ASCENSEUR EN PANNE",
 		"GALETTE-SAUCISSE 24/7",
 		"ÇA MONTE ENCORE",
-		"AUCUN FILET, AUCUN PALIER",
+		"AUCUN FILET, PEU DE BALISES",
 		"PENSE À RESPIRER",
 		"STAR · LIGNE VERTICALE",
 		"TOUT EN HAUT ?",
@@ -920,7 +921,7 @@ return function(R, biblio)
 	local fronton = fantome(bloc(dPied, "Portique", 1.2, 4, 26, CX - 8, BASE + 17.1, CZ, Color3.fromRGB(20, 20, 30)))
 	texte(Enum.NormalId.Right, "L'ASCENSION", segments[1].couleur).Parent = fronton
 	local regles = fantome(bloc(dPied, "Regles", 12, 6, 0.4, CX + 2, BASE + 11, CZ - 14, Color3.fromRGB(20, 20, 30)))
-	texte(Enum.NormalId.Back, "Tomber ramène ici.\nAucun palier : tout d'un trait.", couleurs.or_).Parent = regles
+	texte(Enum.NormalId.Back, "Tomber ramène à la dernière balise touchée.", couleurs.or_).Parent = regles
 	tableau(
 		dPied,
 		CX - 9,
@@ -1508,7 +1509,7 @@ return function(R, biblio)
 					speciales[part] = true
 				end
 			end
-			table.insert(chemin, { pas = suivant, part = part })
+			table.insert(chemin, { pas = suivant, part = part, tranche = s, famille = famille })
 			prec = suivant
 		end
 	end
@@ -1517,8 +1518,41 @@ return function(R, biblio)
 	-- Le sommet.
 	local sommet = chemin[#chemin]
 	local sp, sx, sy, sz = sommet.part, sommet.pas.x, sommet.pas.y, sommet.pas.z
-	etiqueter(sp, "SommetAscension")
+	-- L'arrivée de la tour est son checkpoint NB_TRANCHES (le serveur ne lit plus de tag « SommetAscension »).
 	sp:SetAttribute("Hauteur", sy)
+	-- Checkpoints de la tour (docs/contrats-mondes.md, Monde = "tour") : 0 le pied, NB_TRANCHES le sommet, et un au
+	-- début de chaque tranche à partir de la deuxième, sur sa première dalle sans obstacle (on y réapparaît : jamais
+	-- sous un laser, sur une nacelle ou une dalle qui s'effondre). Une balise lumineuse les signale.
+	local function balise(part, numero: number)
+		part:SetAttribute("Numero", numero)
+		part:SetAttribute("Monde", "tour")
+		etiqueter(part, "Checkpoint")
+	end
+	balise(pied, 0)
+	balise(sp, NB_TRANCHES)
+	for s = 2, NB_TRANCHES do
+		for _, c in chemin do
+			if c.tranche == s and c.famille == nil then
+				balise(c.part, s - 1)
+				local marque = fantome(
+					bloc(
+						dChemin,
+						`Balise{s - 1}`,
+						3,
+						0.05,
+						3,
+						c.pas.x,
+						c.pas.y + 0.05,
+						c.pas.z,
+						couleurs.checkpoint,
+						Enum.Material.Neon
+					)
+				)
+				lumiere(marque, couleurs.checkpoint, 18, 1.2)
+				break
+			end
+		end
+	end
 	sp:SetAttribute("HauteurRelative", sy - BASE)
 	contour(sp, couleurs.or_, 0.26)
 	etiquette(sp, "SOMMET", couleurs.or_, 10, 600)

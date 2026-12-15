@@ -17,8 +17,15 @@
 --                                     (false). Envoyée aussi quand le serveur arrête le vol (mort, réapparition). Le client
 --                                     n'active JAMAIS le vol avant de l'avoir reçue avec true. Jamais envoyée à un joueur hors
 --                                     liste : rien ne lui laisse deviner que le mode existe (serveur/Vol, partage/Vol).
+--   FinMonde(fin: FinMonde)           le joueur vient d'atteindre l'arrivée d'un monde (tous, tuto et tour compris) :
+--                                     bandeau de fin (« Ciel terminé ! », temps, « Nouveau record » ou « non classé »),
+--                                     puis transition vers `suivant` (son nom : partage/Mondes) au bout de
+--                                     Reglages.TRANSITION_MONDE s. Charge construite par `Remotes.finMonde` (testée).
+--                                     Le monde, l'étape et le chrono en cours passent par les attributs du joueur
+--                                     Monde / EtapeMonde / DebutMonde (partage/Mondes, docs/contrats-mondes.md).
 -- Client → serveur
---   DemanderRecommencer()             repartir de la coloc, chrono à zéro
+--   DemanderRecommencer()             repartir de la coloc, chrono à zéro (vague 1 des mondes : repartir du premier
+--                                     checkpoint du monde en cours ; aucun argument, le serveur sait le monde)
 --   ToucheParEvenement(objet: Instance)  « cet événement (tag Evenement) m'a touché » : le serveur vérifie que le
 --                                     danger est actif et que le joueur est près, puis le tue (serveur/Evenements)
 --   ToucheParLaser(laser: Instance, position: Vector3, heure: number)  « le rayon de ce laser (tag Laser) m'a touché
@@ -34,6 +41,14 @@
 --   DemanderVol()                     « je veux basculer mon vol » (touche F). Aucun argument. Le serveur vérifie l'identifiant
 --                                     contre Reglages.TESTEURS, le personnage vivant et une cadence minimale (VOL_DELAI_MIN),
 --                                     puis répond par EtatVol. Hors liste : ignoré, sans réponse (serveur/Vol).
+--   DemanderTeleportTesteur(idMonde: string)  « téléporte-moi au départ de ce monde » (panneau Testeur, un bouton par monde
+--                                     de partage/Mondes). Le serveur vérifie l'identifiant du joueur contre Reglages.TESTEURS
+--                                     (jamais une valeur du client), `idMonde` (chaîne d'un monde connu), le personnage vivant
+--                                     et une cadence minimale (VOL_DELAI_MIN) ; hors liste ou refus : ignoré, sans réponse.
+--                                     Effet : le monde devient le monde en cours, étape 0, sauvegardé ; course marquée comme
+--                                     un vol (« non classé » jusqu'à « Recommencer ») ; placement au checkpoint 0. Le résultat
+--                                     se lit dans les attributs du joueur Monde / EtapeMonde / DebutMonde (serveur/Vol,
+--                                     serveur/Parcours.teleporterTesteur).
 -- (« Passer l'étape » passe par MarketplaceService : le client affiche l'achat, le serveur le traite.)
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -69,6 +84,14 @@ export type EtatAscension = {
 -- Ce que `etatAscension` lit d'une tentative (serveur/Ascension).
 export type TentativeEnCours = { debut: number?, hauteur: number, recordSommet: boolean?, duree: number? }
 
+export type FinMonde = {
+	monde: string, -- identifiant du monde terminé (partage/Mondes)
+	temps: number, -- secondes, du premier au dernier checkpoint du monde
+	classable: boolean, -- false = « non classé » (étape passée en Robux, vol, reprise, trop rapide)
+	record: boolean, -- nouveau record personnel du monde ; toujours false quand non classable
+	suivant: string?, -- identifiant du monde suivant (titre de la transition) ; nil = dernier monde
+}
+
 local NOMS = {
 	"EtatCourse",
 	"Arrivee",
@@ -81,6 +104,8 @@ local NOMS = {
 	"SignalerEffet",
 	"DemanderVol",
 	"EtatVol",
+	"FinMonde",
+	"DemanderTeleportTesteur",
 }
 local NOM_DOSSIER = "Remotes"
 
@@ -150,6 +175,12 @@ function Remotes.etatAscension(
 		recordSommet = if tentative then tentative.recordSommet else nil,
 		duree = if tentative then tentative.duree else nil,
 	}
+end
+
+--- Construit la charge du remote FinMonde. Pure et testée, comme `etatCourse`. Un temps non classable n'est jamais
+--- un record, même si l'appelant le croit.
+function Remotes.finMonde(monde: string, temps: number, classable: boolean, record: boolean, suivant: string?): FinMonde
+	return { monde = monde, temps = temps, classable = classable, record = classable and record, suivant = suivant }
 end
 
 function Remotes.obtenir(nom: string): RemoteEvent

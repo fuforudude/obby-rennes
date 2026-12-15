@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
+local Mondes = require(ReplicatedStorage.Partage.Mondes)
 local Reglages = require(ReplicatedStorage.Partage.Reglages)
 local Regles = require(ReplicatedStorage.Partage.Sons)
 local Remotes = require(ReplicatedStorage.Partage.Remotes)
@@ -30,7 +31,6 @@ local fondus: { [Sound]: Tween } = {}
 local musiqueActuelle: string? = nil
 local etape: number? = nil
 local enAscension = false
-local dernierEtatAscension: Remotes.EtatAscension? = nil
 local demarre = false
 
 local function groupe(nom: string): SoundGroup
@@ -183,7 +183,9 @@ function Sons.surEtat(etat: any)
 	if not demarre then
 		return
 	end
-	if Regles.joueCheckpoint(avant, etat.etape, Reglages.NB_ETAPES) then
+	-- L'arrivée du monde en cours (attribut Monde posé par le serveur avec l'état) a son propre son, joué sur FinMonde.
+	local monde = Mondes.obtenir(joueur:GetAttribute(Mondes.ATTRIBUT_MONDE)) or Mondes.premier()
+	if Regles.joueCheckpoint(avant, etat.etape, monde.nbEtapes) then
 		jouerEffet("checkpoint", Regles.vitesseCheckpoint(etat.serie, Reglages.AURA_SERIE_MAX))
 	end
 	majMusique()
@@ -232,16 +234,15 @@ function Sons.demarrer()
 	-- Les remotes : sans bloquer le démarrage du reste du client.
 	task.spawn(function()
 		Remotes.obtenir("EtatAscension").OnClientEvent:Connect(function(etat: Remotes.EtatAscension)
-			local effet = Regles.sommet(dernierEtatAscension, etat)
-			dernierEtatAscension = etat
 			enAscension = etat.enAscension
 			majMusique()
+		end)
+		-- Le seul son d'arrivée, à la fin de chaque monde (tuto et sommet de la tour compris).
+		Remotes.obtenir("FinMonde").OnClientEvent:Connect(function(fin: unknown)
+			local effet = Regles.finMonde(fin)
 			if effet then
 				jouerEffet(effet)
 			end
-		end)
-		Remotes.obtenir("Arrivee").OnClientEvent:Connect(function(_temps: number, _classable: boolean, record: boolean)
-			jouerEffet(Regles.arrivee(record))
 		end)
 		Remotes.obtenir("CapaciteDebloquee").OnClientEvent:Connect(function()
 			jouerEffet("capacite")

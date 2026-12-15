@@ -10,6 +10,16 @@ local Reglages = {
 
 	-- Un parcours plus rapide que ça est impossible à la main : il n'entre pas au classement (anti-triche).
 	TEMPS_MIN_CLASSABLE = 45,
+	-- Même règle pour chaque monde après la tour (Ciel, Usine...), du checkpoint 0 au dernier, un plancher par monde (s) :
+	-- le temps le plus court possible sans alerte de la surveillance, d'après la longueur du chemin entre ses checkpoints
+	-- et la vitesse plafond de la surveillance (Regles.plancherMonde, Capacites.vitessePlafond). C'est un plancher
+	-- anti-triche, pas un objectif (un joueur moyen y met 8 à 12 minutes). Calé sur les cartes par
+	-- outils/tests/verifier-planchers.luau (lancé par tout-verifier) : une carte qui change le fait échouer avec la valeur
+	-- à mettre ici. Un monde absent de cette table n'est jamais classé.
+	MONDE_TEMPS_MIN_CLASSABLE = table.freeze({
+		ciel = 36,
+		usine = 37,
+	} :: { [string]: number }),
 
 	-- Aura : la mécanique centrale. Chaque checkpoint rapporte AURA_BASE × la série (checkpoints enchaînés sans
 	-- tomber), plafonnée à AURA_SERIE_MAX. Une chute remet la série à zéro et coûte AURA_PERTE_CHUTE (jamais sous 0).
@@ -135,6 +145,9 @@ local Reglages = {
 	-- l'ascension. Le client s'en sert pour caler son fondu au noir et son titre « L'Ascension » : l'écran est noir
 	-- (0,5 s de fondu) puis le joueur réapparaît au pied et l'écran s'éclaircit. Plus long = titre lu plus longtemps.
 	TRANSITION_ASCENSION = 1.5,
+	-- Fin d'un monde (remote FinMonde) : secondes avant que le joueur soit placé au départ du monde suivant ; le client
+	-- y cale son fondu et le titre du monde suivant, comme TRANSITION_ASCENSION (qu'il remplacera pour tuto -> tour).
+	TRANSITION_MONDE = 1.5,
 
 	-- Plateforme fragile du tuto (tag Fragile, src/serveur/Obstacles/Fragile.luau) : elle s'efface FRAGILE_DELAI
 	-- secondes après le premier contact, reste absente FRAGILE_ABSENCE secondes, puis revient. Pas d'attribut de carte.
@@ -197,6 +210,49 @@ local Reglages = {
 	-- ce plafond la valeur est refusée : une densité absurde ferait traverser les murs aux joueurs.
 	BALANCIER_POUSSEE_MAX = 20,
 
+	-- Obstacles des nouveaux mondes (src/partage/ObstaclesMondes.luau, contrat : docs/contrats-mondes.md). Chaque
+	-- client les anime d'après l'heure du serveur. Les valeurs *_MAX sont des bornes : une carte qui les dépasse voit
+	-- l'obstacle refusé (le contrôle de carte échoue), pas ramené en douce. Les autres ne servent que quand la pièce
+	-- ne porte pas l'attribut.
+	-- Pourquoi ces plafonds : un joueur emporté par une hélice ou une plateforme se déplace plus vite que ses
+	-- capacités ; la surveillance (SURVEILLANCE_*) a de la marge sur le plan (57,5 studs/s contre 42,4 au mieux à la
+	-- main), une douzaine de studs/s de plus y tient.
+	-- Hélice : degrés par seconde (45 = un tour en 8 s, un demi-tour en 4 s). Au bord d'une hélice de 10 studs de
+	-- rayon, 45 °/s font 7,9 studs/s, 90 °/s en font 15,7.
+	HELICE_VITESSE = 45,
+	HELICE_VITESSE_MAX = 90,
+	-- Rayon maximal d'une hélice (studs, demi-diagonale horizontale : ObstaclesMondes.rayonHelice). Sur une fenêtre de
+	-- surveillance, une hélice emporte le joueur au plus d'un diamètre : 30 studs, sous la marge de la surveillance
+	-- (37,8 studs sur la fenêtre de 2,5 s), avec de quoi absorber l'élan gardé en sautant du bord. Une hélice plus
+	-- grande est signalée par le serveur (warn) ; testé dans tests/partage/ObstaclesMondes.spec.luau.
+	HELICE_RAYON_MAX = 15,
+	-- Plateforme mobile : un aller-retour en PLATEFORME_PERIODE secondes ; sa vitesse de pointe (longueur du trajet ×
+	-- π / période, au milieu du trajet) ne dépasse pas PLATEFORME_VITESSE_MAX studs/s (20 studs en 6 s : 10,5).
+	PLATEFORME_PERIODE = 6,
+	PLATEFORME_VITESSE_MAX = 12,
+	-- Transport du joueur sur l'hélice et la plateforme mobile (src/client/ObstaclesMondes.luau). false (par défaut) :
+	-- le moteur Roblox l'emporte, chaque client donnant à la pièce qu'il anime sa vitesse (AssemblyLinearVelocity /
+	-- AssemblyAngularVelocity). true : repli par script, le client décale à chaque image son personnage du
+	-- déplacement exact de la pièce sous ses pieds (et la pièce n'a plus de vitesse). À passer à true si, en jeu, le
+	-- joueur glisse sur l'hélice (ou sur la plateforme) ; aucun autre changement de code n'est nécessaire.
+	TRANSPORT_SCRIPT_HELICE = false,
+	TRANSPORT_SCRIPT_PLATEFORME = false,
+	-- Tapis roulant (studs/s) : sous la marche (16), on le remonte toujours à contre-sens, même sans courir.
+	TAPIS_VITESSE = 10,
+	TAPIS_VITESSE_MAX = 14,
+	-- Vent : vitesse horizontale ajoutée au joueur dans la zone (studs/s), toujours loin sous le dash (70). Plafond à 15
+	-- (décision de l'utilisateur, spec 2026-12-14) : aucun rappel injuste de la surveillance, quelle que soit la zone.
+	VENT_VITESSE = 12,
+	VENT_VITESSE_MAX = 15,
+	-- Bloc qui disparaît : un cycle de BLOC_PERIODE secondes, dont BLOC_ABSENCE disparu ; il clignote pendant les
+	-- BLOC_CLIGNOTEMENT secondes qui précèdent (au rythme de EVENEMENT_CLIGNOTEMENT). La variante qui s'effondre
+	-- sous les pieds est la plateforme Effondrable (EFFONDRABLE_DELAI = 0,5 s, EFFONDRABLE_RETOUR).
+	BLOC_PERIODE = 4,
+	BLOC_ABSENCE = 1.5,
+	BLOC_CLIGNOTEMENT = 1,
+	-- Marteau : il pousse comme les poussoirs (PIEGE_POUSSEE, PIEGE_POUSSEE_MAX, PIEGE_DUREE_POUSSEE,
+	-- PIEGE_DELAI_POUSSEE) : pas de réglage à part, même sensation.
+
 	-- Mode vol des testeurs (partage/Vol.luau, serveur/Vol.luau, client/Vol.luau). Touche F. Le serveur est seul juge :
 	-- un joueur dont l'identifiant n'est pas dans TESTEURS ne vole pas, même avec un client modifié.
 	-- Pour ajouter un testeur : une ligne `[identifiant] = true,` dans la table ci-dessous (l'identifiant Roblox est le
@@ -230,7 +286,8 @@ local Reglages = {
 	-- Ne fait que monter (jamais redescendre). Au moment de la publier, arrêter tous les serveurs (Creator Hub,
 	-- « Shut down all servers ») : un ancien serveur laisse intacts les records d'une tour plus récente, mais les
 	-- deux tours ne doivent pas tourner en même temps.
-	VERSION_TOUR = 1,
+	-- 2 : la tour a des checkpoints (vague 1 des mondes) ; les records de la tour 1 sont archivés.
+	VERSION_TOUR = 2,
 
 	-- Contrôles de carte (outils/monde/verifier-sauts.luau et verifier-ascension.luau), le jeu ne les lit pas.
 	-- « Modèle prudent » du saut : il juge si un saut est jouable sans rage, volontairement sous la physique réelle

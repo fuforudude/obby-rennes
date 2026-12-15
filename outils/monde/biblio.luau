@@ -368,5 +368,8 @@ return function(R)
 		return p
 	end
 
+	-- Le chemin des mondes « parcours » (pièces Pas<rang>, lues par verifier-mondes.luau) : biblio/chaine.luau.
+	B.chaine = require("./biblio/chaine")(R, B)
+
 	return B
 end

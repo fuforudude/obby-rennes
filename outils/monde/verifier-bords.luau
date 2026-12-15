@@ -175,7 +175,17 @@ end
 -- `fixes` : les solides qui ne bougent ni ne s'effacent, seuls capables de soutenir une pièce traversable.
 local solides, fixes, marchables, traversables, autres = {}, {}, {}, {}, {}
 local presentes: { [string]: boolean } = {}
-local fond = -math.huge -- dessus de la zone mortelle de la ville : dessous, personne ne marche
+-- Zones mortelles invisibles (le vide de la ville, celui de chaque monde) : sous elles, personne ne marche. Chacune
+-- ne vaut que sur son emprise : le vide du ciel, haut dans les airs, ne couvre pas la ville.
+local fonds = {}
+local function sousUnFond(p): boolean
+	for _, m in fonds do
+		if p.c.X >= m.mn.X and p.c.X <= m.mx.X and p.c.Z >= m.mn.Z and p.c.Z <= m.mx.Z and p.mx.Y <= m.mx.Y then
+			return true
+		end
+	end
+	return false
+end
 for _, fichier in cartes do
 	for _, modele in roblox.deserializeModel(fs.readFile(fichier)) do
 		presentes[modele.Name] = true
@@ -186,7 +196,7 @@ for _, fichier in cartes do
 			local p = lire(d)
 			local mortel = d:HasTag("Mortel")
 			if mortel and d.Transparency >= INVISIBLE then
-				fond = math.max(fond, p.mx.Y)
+				table.insert(fonds, p)
 			end
 			if not d.CanCollide then
 				if d.Transparency < INVISIBLE and not mortel then
@@ -199,8 +209,15 @@ for _, fichier in cartes do
 			local parent = d.Parent
 			local pousse = d:HasTag("Tournant")
 				or d:HasTag("Balancier")
+				or d:HasTag("Marteau")
 				or (d.Name == "Pointe" and parent ~= nil and parent:HasTag("PiegeMur"))
-			if not (pousse or d:HasTag("Mobile") or d:HasTag("Fragile") or d:HasTag("Effondrable")) then
+			local bouge = d:HasTag("Mobile")
+				or d:HasTag("PlateformeMobile")
+				or d:HasTag("Helice")
+				or d:HasTag("BlocRythme")
+				or d:HasTag("Fragile")
+				or d:HasTag("Effondrable")
+			if not (pousse or bouge) then
 				table.insert(fixes, p)
 			end
 			if d.Transparency >= INVISIBLE then
@@ -263,7 +280,7 @@ end
 -- Un solide sans requête (toit, mur, panneau) se marche aussi : tout ce qui est à portée de saut d'une plateforme,
 -- les trois capacités en main, en physique réelle, et où il y a la place de tenir debout.
 for _, p in autres do
-	if p.mx.Y <= fond or estHabillage(p) or not tientDebout(p) then
+	if sousUnFond(p) or estHabillage(p) or not tientDebout(p) then
 		continue
 	end
 	for k = 1, #marchables do

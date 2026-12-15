@@ -1,9 +1,20 @@
 --!strict
 -- Les classements mondiaux, chacun dans un OrderedDataStore et sur ses panneaux de la carte :
--- - meilleurs temps du tuto (millisecondes, le plus petit gagne), panneaux tagués « TableauClassement » ;
--- - plus grosse aura (aura totale, la plus grande gagne), panneaux tagués « TableauAura » ;
--- - plus grande hauteur atteinte dans l'ascension (studs, la plus grande gagne), panneaux « TableauHauteur » ;
--- - meilleur chrono de l'ascension (millisecondes, le plus petit gagne), panneaux « TableauAscension ».
+-- - meilleurs temps du tuto (millisecondes, le plus petit gagne), « MeilleursTemps_v1 » (Reglages.STORE_CLASSEMENT),
+--   panneaux tagués « TableauClassement » ;
+-- - plus grosse aura (aura totale, la plus grande gagne), « Aura_v1 » (Reglages.STORE_AURA), panneaux « TableauAura » ;
+-- - plus grande hauteur atteinte dans la tour (studs, la plus grande gagne), « HauteurAscension_v<VERSION_TOUR> »,
+--   panneaux « TableauHauteur » ;
+-- - meilleur temps de la tour, du checkpoint 0 (pied) au 6 (sommet) (millisecondes, le plus petit gagne),
+--   « TempsAscension_v<VERSION_TOUR> » (Ascension.nomsClassementsTour : la tour 2 à checkpoints repart à vide),
+--   panneaux « TableauAscension » ;
+-- - meilleur temps de chaque monde après la tour (Ciel, Usine...), du checkpoint 0 au dernier (millisecondes),
+--   « TempsMonde_<id>_v1 » (Regles.nomClassementMonde), panneaux « TableauTemps_<id> » (posés par monde/Ciel.rbxm et
+--   monde/Usine.rbxm). Un monde nouveau de partage/Mondes a le sien sans rien changer ici (son tag est à ajouter à
+--   TAGS_CONNUS).
+-- Tous les temps passent par Classement.soumettreMonde, appelé par serveur/Parcours à l'arrivée d'une course classable
+-- (Regles.estClassable : d'une traite, sans « Passer l'étape », sans vol ni alerte de la surveillance, au-dessus du
+-- plancher du monde) qui bat le record du joueur.
 -- Une valeur qui bouge sans arrêt (l'aura à chaque checkpoint, la hauteur à chaque relevé) n'est pas écrite à
 -- chaque fois : elle est notée dans `enAttente` et envoyée par lots, ou tout de suite au départ du joueur
 -- (budget DataStore). Un record rare (une arrivée, un sommet) est écrit au moment où il est soumis.
@@ -13,6 +24,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ascension = require(ReplicatedStorage.Partage.Ascension)
+local Mondes = require(ReplicatedStorage.Partage.Mondes)
 local Reglages = require(ReplicatedStorage.Partage.Reglages)
 local Regles = require(ReplicatedStorage.Partage.Regles)
 
@@ -63,6 +75,10 @@ local tableauAscension: Tableau = {
 	end,
 	vide = "Personne n'a encore touché le sommet.\nVas-y.",
 }
+
+-- Le classement des temps de chaque monde, par identifiant : le tuto et la tour gardent les leurs, ceux des mondes
+-- suivants sont créés au démarrage (`Classement.demarrer`).
+local tableauxTemps: { [string]: Tableau } = { tuto = tableauTemps, tour = tableauAscension }
 
 -- Tous les tableaux, dans l'ordre où ils s'affichent et s'envoient.
 local tableaux: { Tableau } = { tableauTemps, tableauAura, tableauHauteur, tableauAscension }
@@ -204,14 +220,12 @@ function Classement.rafraichir()
 	end
 end
 
---- Enregistre un temps de parcours (en secondes) s'il bat celui déjà classé pour ce joueur.
-function Classement.soumettre(joueur: Player, secondes: number)
-	soumettre(tableauTemps, joueur, Regles.versMillisecondes(secondes))
-end
-
---- Enregistre un chrono d'ascension (en secondes) s'il bat celui déjà classé pour ce joueur.
-function Classement.soumettreAscension(joueur: Player, secondes: number)
-	soumettre(tableauAscension, joueur, Regles.versMillisecondes(secondes))
+--- Enregistre le temps d'un monde (en secondes : tuto, tour ou suivants) s'il bat celui déjà classé pour ce joueur.
+function Classement.soumettreMonde(joueur: Player, idMonde: string, secondes: number)
+	local tableau = tableauxTemps[idMonde]
+	if tableau then
+		soumettre(tableau, joueur, Regles.versMillisecondes(secondes))
+	end
 end
 
 --- Note la nouvelle aura du joueur ; elle partira au prochain lot (ou à son départ).
@@ -250,6 +264,19 @@ function Classement.demarrer()
 	local nomsTour = Ascension.nomsClassementsTour(Reglages.VERSION_TOUR)
 	tableauHauteur.store = ouvrir(nomsTour.hauteur)
 	tableauAscension.store = ouvrir(nomsTour.temps)
+	for _, monde in Mondes.liste() do
+		if tableauxTemps[monde.id] == nil then
+			local tableau: Tableau = {
+				store = ouvrir(Regles.nomClassementMonde(monde.id)),
+				tag = `TableauTemps_{monde.id}`,
+				croissant = true,
+				formater = tableauTemps.formater,
+				vide = "Personne n'a encore fini ce monde.\nÀ toi de jouer.",
+			}
+			tableauxTemps[monde.id] = tableau
+			table.insert(tableaux, tableau)
+		end
+	end
 	task.spawn(function()
 		while true do
 			for _, tableau in tableaux do

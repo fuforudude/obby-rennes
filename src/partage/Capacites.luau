@@ -170,6 +170,17 @@ function Capacites.evaluerDeplacement(
 	return nil
 end
 
+--- Vitesse moyenne sur le plan (studs/s) au-delà de laquelle la surveillance ramène un joueur qui a toutes les
+--- capacités, sur une fenêtre de SURVEILLANCE_FENETRE secondes (57,5 avec les réglages actuels). Personne ne relie
+--- deux points plus vite sans alerte : c'est la base des planchers de temps des mondes (Regles.plancherMonde).
+function Capacites.vitessePlafond(physique: Physique?): number
+	local fenetre = Reglages.SURVEILLANCE_FENETRE
+	local toutes = { course = true, doubleSaut = true, dash = true }
+	return (
+		Capacites.distanceMax(toutes, fenetre, physique) * Reglages.SURVEILLANCE_MARGE + Reglages.SURVEILLANCE_TOLERANCE
+	) / fenetre
+end
+
 --- Ajoute un relevé au tampon et oublie ce qui est plus vieux que `fenetre` secondes — en gardant un seul relevé
 --- au-delà : c'est lui la référence, pour que la fenêtre comparée couvre toujours `fenetre` entière (sinon elle
 --- rétrécirait jusqu'à une période et le plafond se relâcherait d'autant). Le tampon est modifié et rendu.
