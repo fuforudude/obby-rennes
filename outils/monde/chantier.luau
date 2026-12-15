@@ -5,8 +5,7 @@
 -- La tâche qui construit la carte d'un monde retire sa ligne dans le même commit que la carte : ses contrôles
 -- deviennent alors ceux d'un monde fini. Le but est une table vide.
 -- Lu par verifier-contrats.luau, verifier-mondes.luau et outils/tests/verifier-planchers.luau.
-local CHANTIER: { [string]: number } = {
-}
+local CHANTIER: { [string]: number } = {}
 
 local Chantier = {}
 -- Remplaçable par un contrôle (argument `chantier=<fichier>` de verifier-mondes, cartes cassées uniquement).
