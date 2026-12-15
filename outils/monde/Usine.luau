@@ -1,18 +1,30 @@
--- Construction « Usine » : le monde 4 (spec docs/specs/2026-12-14-agrandissement-vague1.md, critère 14 ; contrats
--- docs/contrats-mondes.md). `return function(R, biblio) … return modele end`, appelé par outils/monde/generer.luau.
--- Contrôle : outils/monde/verifier-mondes.luau (sauts tenables à la pose réelle des obstacles, fenêtres de passage).
+-- Construction « Usine » : le monde 4 (specs docs/specs/2026-12-14-agrandissement-vague1.md, critère 14, et
+-- docs/specs/2026-12-15-agrandissement-vague2.md, critères 4 à 7 ; contrats docs/contrats-mondes.md).
+-- `return function(R, biblio) … return modele end`, appelé par outils/monde/generer.luau.
+-- Contrôle : outils/monde/verifier-mondes.luau (sauts tenables à la pose réelle des obstacles, fenêtres de passage,
+-- zigzag d'étages qui montent).
 --
 -- Ambiance : une grande halle d'usine en activité, métal, vapeur et lampes au sodium, le jour qui tombe des verrières.
 -- Palette : gris acier, jaune sécurité, orange sodium, rouge alarme, bleu cyan des balises. Matières : tôle à
 -- pastilles, métal, métal rouillé, béton, planches des caisses.
--- Le chemin (pièces « Pas<rang> ») serpente en 12 rangées, une par étape, de plus en plus dures : hélices
--- (« Helice »), tapis roulants (« TapisRoulant », dans le sens puis à contre-sens), marteaux (« Marteau »), lasers
--- (« Laser », déjà connus de la tour), plateformes qui s'effondrent (« Effondrable ») et chariots
--- (« PlateformeMobile »). Checkpoints : tag « Checkpoint », attributs « Numero » (0..12) et « Monde » = « usine ».
--- Grandes échelles : la halle, ses fermes et ses verrières, les cheminées au-dehors ; moyennes : machines, piles de
--- caisses, tuyauteries, portiques des marteaux ; petites : fûts, palettes, clés, chevrons des tapis, lampes. Clins
--- d'œil rennais rares : une caisse « La Janais » (l'usine automobile au sud de Rennes) et une affiche de galette.
--- Rien de ce qui touche le chemin n'est fantôme : le décor est sous les pièces (1,2 stud de vide) ou loin d'elles.
+-- Forme : un zigzag de ETAGES étages qui montent. Chaque étage est une mezzanine de trois étapes, parcourue dans un
+-- sens le long de x ; au bout, après son checkpoint, un escalier de service (cage jaune) monte de HAUTEUR_ETAGE et
+-- ramène au-dessus, DZ studs plus loin en z, dans l'autre sens. D'en haut, on voit les étages déjà faits.
+-- Le chemin (pièces « Pas<rang> ») compte 24 étapes, de plus en plus dures en dents de scie (chaque étage repart un
+-- peu plus facile que la fin du précédent) : hélices (« Helice »), tapis roulants (« TapisRoulant », dans le sens puis
+-- à contre-sens), marteaux (« Marteau », ils poussent sans tuer), lasers (« Laser », déjà connus de la tour),
+-- plateformes qui s'effondrent (« Effondrable ») et chariots (« PlateformeMobile »). Les étapes 1 à 12 sont celles de
+-- la vague 1 (mêmes noms, mêmes recettes : les checkpoints 0..11 gardent leur rang pour les joueurs migrés).
+-- Checkpoints : tag « Checkpoint », attributs « Numero » (0..24) et « Monde » = « usine ».
+-- Chutes : une zone mortelle sous toute la halle, et sous chaque étage à partir du deuxième une nappe mortelle
+-- invisible (« Palier<étage> ») 2,5 studs sous son chemin, trouée seulement autour de l'escalier qui y monte : une
+-- chute ne pose jamais le joueur sur un étage déjà franchi, elle le renvoie au checkpoint. Chaque nappe passe à plus
+-- de HAUTEUR_LIBRE_NAPPE au-dessus de tout le chemin qu'elle couvre (double saut compris : vérifié à la génération).
+-- Grandes échelles : la halle, ses fermes et ses verrières, les cheminées au-dehors, les mezzanines suspendues et
+-- les cages d'escalier ; moyennes : machines, piles de caisses, tuyauteries, portiques des marteaux ; petites : fûts,
+-- palettes, chevrons des tapis, lampes. Clins d'œil rennais rares : une caisse « La Janais » (l'usine automobile au
+-- sud de Rennes) et une affiche de galette.
+-- Rien de ce qui touche le chemin n'est solide hors du chemin : le décor est fantôme, sous les pièces ou loin d'elles.
 return function(R, biblio)
 	local Instance, Vector3, Color3, CFrame, Enum = R.Instance, R.Vector3, R.Color3, R.CFrame, R.Enum
 	local NumberRange, NumberSequence, ColorSequence, Vector2 =
@@ -31,7 +43,19 @@ return function(R, biblio)
 	local CX, CZ = 6000, 0 -- loin du tuto et du ciel (x 3000)
 	local SOL = 40 -- sol de la halle
 	local BASE = 58 -- dessus du checkpoint de départ
-	local ECART_RANGEES = 64 -- plus que le plus long saut possible : pas de raccourci d'une rangée à l'autre
+	local ETAGES, PAR_ETAGE = 8, 3 -- 8 étages de 3 étapes : les 24 étapes de src/partage/Mondes.luau
+	local DZ = 30 -- d'un étage au suivant, en z : on voit les étages faits en contrebas
+	local HAUTEUR_ETAGE = 26 -- d'un étage au suivant ; le chemin d'un étage reste entre sa base et BANDE au-dessus
+	local BANDE = 2
+	-- Nappe mortelle d'un étage : dessus NAPPE sous la base de l'étage. Sous elle, le chemin couvert garde au moins
+	-- HAUTEUR_LIBRE_NAPPE de vide : double saut (2 × 7,2 studs, src/partage/Capacites.luau) + corps (5) + marge.
+	local NAPPE, HAUTEUR_LIBRE_NAPPE = 2.5, 20
+	local function lane(etage: number): number
+		return CZ + (etage - 1) * DZ
+	end
+	local function baseEtage(etage: number): number
+		return BASE + (etage - 1) * HAUTEUR_ETAGE
+	end
 
 	local ACIER = Color3.fromRGB(120, 128, 140)
 	local ACIER_SOMBRE = Color3.fromRGB(62, 66, 74)
@@ -85,9 +109,37 @@ return function(R, biblio)
 	end
 
 	---------------------------------------------------------------------------------------------------------------
-	-- Ce qui porte une pièce du chemin, 1,2 stud sous elle : pile de caisses, machine, fût, ou rien (pièce suspendue).
+	-- Ce qui porte une pièce du chemin, 1,2 stud sous elle : pile de caisses, machine, fût, ou rien (pièce suspendue)
+	-- au rez-de-chaussée ; une console d'acier jusqu'au longeron de la mezzanine (`pied`) aux étages, et dans les
+	-- escaliers de service.
+	local pied, escalier = SOL, false
 	local function support(x: number, bas: number, z: number, hx: number, hz: number)
 		local y = bas - 1.2
+		if pied > SOL or escalier then
+			if y - pied > 0.5 then
+				piece(
+					dMachines,
+					"Console",
+					0.8,
+					y - pied,
+					0.8,
+					CFrame.new(x, (y + pied) / 2, z),
+					ACIER_SOMBRE,
+					Enum.Material.Metal
+				)
+			end
+			piece(
+				dMachines,
+				"Gousset",
+				math.min(hx * 2 - 0.6, 4),
+				0.4,
+				math.min(hz * 2 - 0.6, 4),
+				CFrame.new(x, y - 0.2, z),
+				JAUNE,
+				Enum.Material.Metal
+			)
+			return
+		end
 		local genre = math.random(1, 4)
 		if genre == 1 then
 			-- Pile de caisses jusqu'au sol, un peu de travers.
@@ -157,7 +209,7 @@ return function(R, biblio)
 		return p
 	end
 
-	local NB = 12
+	local NB = ETAGES * PAR_ETAGE
 	local function balise(numero: number, x: number, haut: number, z: number, nom: string)
 		local final = numero == NB
 		local h = if final or numero == 0 then 9 else 6
@@ -199,9 +251,9 @@ return function(R, biblio)
 			dMachines,
 			"Socle",
 			h * 2 - 1,
-			haut - 1.4 - 1.2 - SOL - 0.6,
+			haut - 1.4 - 1.2 - pied - 0.6,
 			h * 2 - 1,
-			CFrame.new(x, (haut - 3.2 + SOL) / 2 - 0.4, z),
+			CFrame.new(x, (haut - 3.2 + pied) / 2 - 0.4, z),
 			ACIER_SOMBRE,
 			Enum.Material.Concrete
 		)
@@ -227,32 +279,153 @@ return function(R, biblio)
 		{ "Ventilation", "dHdZdHdZdMdd" },
 		{ "Salle des machines", "dMdHdEdZdRdAdd" },
 		{ "Sortie de secours", "dHdMdZdEdHdRdMdZd" },
+		-- Vague 2 : étages 5 à 8.
+		{ "Entrepôt", "ddTdAdTdd" },
+		{ "Laminoir", "dRdTdMdRdd" },
+		{ "Fonderie", "dMdHdZdEdMdd" },
+		{ "Atelier de peinture", "ddZdTdAdd" },
+		{ "Soudure", "dHdRdMdZdd" },
+		{ "Chaufferie", "dMdEdHdZdRdd" },
+		{ "Magasin de pièces", "dTdAdHdZdd" },
+		{ "Turbines géantes", "dHdHdMdEdRdd" },
+		{ "Salle de contrôle", "dZdMdHdAdZdEdd" },
+		{ "Passerelles", "dAdTdHdMdRdd" },
+		{ "Toiture", "dHdZdMdEdRdAdd" },
+		{ "Dernière ronde", "dMdHdZdEdRdAdMdHdd" },
 	}
+	assert(#ETAPES == NB, `{#ETAPES} étapes pour {NB} checkpoints`)
 	local ARRIVEE = "Fin de service"
 	local chaine = Chaine.nouvelle()
 	local videTenable = Chaine.videTenable
+	-- Par étage : l'étendue en x de son chemin hors escalier (décor) ; la boîte de l'escalier qui y monte, marge
+	-- comprise (le trou de sa nappe).
+	local etendue: { { x1: number, x2: number } } = {}
+	local trous: { [number]: { x1: number, x2: number, z1: number, z2: number } } = {}
+	local etage = 1
+	local function ajouter(part, emprise: any?)
+		chaine.ajouter(part, emprise)
+		if not escalier then
+			local ex = etendue[etage] or { x1 = math.huge, x2 = -math.huge }
+			local p = part.CFrame.Position
+			ex.x1, ex.x2 = math.min(ex.x1, p.X - part.Size.X / 2), math.max(ex.x2, p.X + part.Size.X / 2)
+			etendue[etage] = ex
+		end
+		return part
+	end
+	--- La montée d'un saut sur l'étage : `voulue`, sans sortir de la bande de l'étage (base .. base + BANDE).
+	local function dansBande(voulue: number): number
+		local base = baseEtage(etage)
+		return math.clamp(chaine.prec.haut + voulue, base, base + BANDE) - chaine.prec.haut
+	end
+	--- La dérive en z d'un saut : un peu au hasard, ramenée vers l'axe de l'étage.
+	local function versAxe(au: number?): number
+		return math.clamp((lane(etage) - chaine.prec.z) * 0.08 + (au or entre(-0.12, 0.12)), -0.3, 0.3)
+	end
+
+	--- L'escalier de service au bout de l'étage : trois paliers dans le sens de l'étage, deux vers l'étage suivant
+	--- (en z), deux dans l'autre sens, en montant d'un étage. Il part après le checkpoint de fin d'étage, dans le
+	--- même sens : le virage se prend après la balise, jamais sur elle (sinon on la saute).
+	local function escalierDeService(sens: number, accent)
+		escalier = true
+		local cible = baseEtage(etage + 1)
+		local DIRS = { sens, sens, sens, 0, 0, -sens, -sens }
+		local marche = (cible - chaine.prec.haut) / #DIRS
+		local b = { x1 = math.huge, x2 = -math.huge, z1 = math.huge, z2 = -math.huge }
+		for k, dx in DIRS do
+			local dz = 0
+			if dx == 0 then
+				dz = 1
+			elseif k > 5 then
+				dz = math.clamp((lane(etage + 1) - chaine.prec.z) * 0.08, -0.3, 0.3)
+			end
+			local x, z = chaine.placer(dx, dz, videTenable(marche) * 0.45, 3, 3)
+			local haut = if k == #DIRS then cible else chaine.prec.haut + marche
+			ajouter(dallePas(x, haut, z, 3, 3, accent, Enum.Material.DiamondPlate))
+			b.x1, b.x2 = math.min(b.x1, x - 3), math.max(b.x2, x + 3)
+			b.z1, b.z2 = math.min(b.z1, z - 3), math.max(b.z2, z + 3)
+		end
+		escalier = false
+		-- Cage jaune autour de l'escalier : quatre poteaux, des ceintures, le numéro de l'étage d'arrivée.
+		local bas, sommet = baseEtage(etage) - 4, cible + 7
+		local cx1, cx2, cz1, cz2 = b.x1 - 2, b.x2 + 2, b.z1 - 2, b.z2 + 2
+		for _, cx in { cx1, cx2 } do
+			for _, cz in { cz1, cz2 } do
+				piece(
+					dMachines,
+					"PoteauCage",
+					1,
+					sommet - bas,
+					1,
+					CFrame.new(cx, (sommet + bas) / 2, cz),
+					JAUNE,
+					Enum.Material.Metal
+				)
+			end
+		end
+		for y = bas + 8, sommet, 9 do
+			for _, cz in { cz1, cz2 } do
+				piece(
+					dMachines,
+					"Ceinture",
+					cx2 - cx1,
+					0.4,
+					0.4,
+					CFrame.new((cx1 + cx2) / 2, y, cz),
+					NOIR,
+					Enum.Material.Metal
+				)
+			end
+			for _, cx in { cx1, cx2 } do
+				piece(
+					dMachines,
+					"Ceinture",
+					0.4,
+					0.4,
+					cz2 - cz1,
+					CFrame.new(cx, y, (cz1 + cz2) / 2),
+					JAUNE,
+					Enum.Material.Metal
+				)
+			end
+		end
+		local panneau = piece(
+			dMachines,
+			"PanneauNiveau",
+			10,
+			3,
+			0.3,
+			CFrame.new((cx1 + cx2) / 2, sommet + 2, cz1),
+			JAUNE,
+			Enum.Material.Metal
+		)
+		for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+			texte(face, `NIVEAU {etage + 1}`, NOIR, JAUNE).Parent = panneau
+		end
+		trous[etage + 1] = { x1 = b.x1 - 3, x2 = b.x2 + 3, z1 = b.z1 - 3, z2 = b.z2 + 3 }
+	end
 
 	local depart = balise(0, CX, BASE, CZ, "Usine")
-	chaine.ajouter(depart)
+	ajouter(depart)
 
-	local precMobile, phase = false, 0
+	local precMobile = false
 	local nbHelices = 0
 	for e, etape in ETAPES do
 		local nom, recette = etape[1], etape[2]
-		local d = (e - 1) / (NB - 1)
+		etage = (e - 1) // PAR_ETAGE + 1
+		local rang = (e - 1) % PAR_ETAGE -- place de l'étape dans son étage (0, 1, 2)
+		-- Dents de scie : chaque étage repart un cran plus dur que le début du précédent et durcit sur ses étapes.
+		local d = 0.1 * (etage - 1) + 0.15 * rang
 		local accent = ACCENTS[(e - 1) % #ACCENTS + 1]
-		local sens = if e % 2 == 1 then 1 else -1 -- rangées alternées
-		local zRangee = CZ + (e - 1) * ECART_RANGEES
+		local sens = if etage % 2 == 1 then 1 else -1 -- étages alternés
+		pied = if etage == 1 then SOL else baseEtage(etage) - 4
 		local serre = 0.38 + 0.46 * d
 		local demi = 4.4 - 1.2 * d
-		local objectif = BASE + 4 * e
 		local n = #recette
 		for i = 1, n do
 			local c = recette:sub(i, i)
 			local dx = sens
-			local dz = math.clamp((zRangee - chaine.prec.z) * 0.08 + entre(-0.12, 0.12), -0.3, 0.3)
-			local reste = objectif - chaine.prec.haut
-			local montee = math.clamp(reste / (n - i + 1) + entre(-1.2, 1.2), -2, 1 + 3 * d)
+			local dz = versAxe()
+			local montee = dansBande(entre(-1.5, 1.5))
 			local partSerre = if precMobile then 0.5 else serre
 			local avant = recette:sub(i - 1, i - 1)
 			if avant == "R" then
@@ -265,7 +438,7 @@ return function(R, biblio)
 			if c == "d" then
 				local x, z = chaine.placer(dx, dz, videTenable(montee) * partSerre * entre(0.92, 1.05), hx, hz)
 				placee = dallePas(x, chaine.prec.haut + montee, z, hx, hz, accent)
-				chaine.ajouter(placee)
+				ajouter(placee)
 				precMobile = false
 			elseif c == "T" or c == "R" then
 				local x, z = chaine.placer(dx, dz, videTenable(montee) * math.min(partSerre, 0.6), 9, 2.8)
@@ -307,7 +480,7 @@ return function(R, biblio)
 					)
 				end
 				support(x, haut - 3.4, z, 9, 2.8)
-				chaine.ajouter(placee)
+				ajouter(placee)
 				precMobile = false
 			elseif c == "H" then
 				nbHelices += 1
@@ -348,9 +521,9 @@ return function(R, biblio)
 				cylindre(
 					dMachines,
 					"Axe",
-					haut - 2.4 - SOL,
+					haut - 2.4 - pied,
 					2.2,
-					CFrame.new(x, (haut - 2.4 + SOL) / 2, z) * biblio.DEBOUT,
+					CFrame.new(x, (haut - 2.4 + pied) / 2, z) * biblio.DEBOUT,
 					ACIER_SOMBRE,
 					Enum.Material.Metal
 				)
@@ -358,20 +531,20 @@ return function(R, biblio)
 					dMachines,
 					"Carter",
 					2,
-					6,
-					CFrame.new(x, SOL + 1, z) * biblio.DEBOUT,
+					-- Aux étages, le carter est près de l'hélice : il ne dépasse pas sa largeur (verifier-bords).
+					if pied > SOL then 5 else 6,
+					CFrame.new(x, pied + 1, z) * biblio.DEBOUT,
 					JAUNE,
 					Enum.Material.Metal
 				)
 				-- L'emprise est la même à chaque demi-tour : on repart de l'autre bout.
-				chaine.ajouter(placee)
+				ajouter(placee)
 				precMobile = true
-				phase = 0
 			elseif c == "M" then
 				local x, z = chaine.placer(dx, dz, videTenable(montee) * math.min(partSerre, 0.6), 10, 3.5)
 				local haut = chaine.prec.haut + montee
 				placee = dallePas(x, haut, z, 10, 3.5, ROUGE, Enum.Material.Metal)
-				chaine.ajouter(placee)
+				ajouter(placee)
 				-- Le marteau : axe dans le sens de la rangée, il balaie la passerelle en travers.
 				local pivot = Vector3.new(x, haut + 17, z)
 				-- La tête (bloc posé par son dessus) passe de 2 à 7 studs au-dessus de la passerelle : elle balaie le joueur.
@@ -393,9 +566,9 @@ return function(R, biblio)
 							dMachines,
 							"Montant",
 							1,
-							haut + 18 - SOL,
+							haut + 18 - pied,
 							1,
-							CFrame.new(x + sx * 4.5, (haut + 18 + SOL) / 2, z + sz * 8),
+							CFrame.new(x + sx * 4.5, (haut + 18 + pied) / 2, z + sz * 8),
 							JAUNE,
 							Enum.Material.Metal
 						)
@@ -417,7 +590,7 @@ return function(R, biblio)
 				local x, z = chaine.placer(dx, dz, videTenable(montee) * math.min(partSerre, 0.6), 4, 3.5)
 				local haut = chaine.prec.haut + montee
 				placee = dallePas(x, haut, z, 4, 3.5, ROUGE, Enum.Material.Metal)
-				chaine.ajouter(placee)
+				ajouter(placee)
 				local haute, basse = Vector3.new(x, haut + 11, z), Vector3.new(x, haut + 1, z)
 				local laser =
 					fantome(bloc(dObstacles, "Laser", 0.4, 0.4, 7, x, haut + 11.2, z, ROUGE, Enum.Material.Neon))
@@ -459,7 +632,7 @@ return function(R, biblio)
 				placee:SetAttribute("DelaiChute", 0.5)
 				placee:SetAttribute("DelaiRetour", 4)
 				etiqueter(placee, "Effondrable")
-				chaine.ajouter(placee)
+				ajouter(placee)
 				precMobile = false
 			elseif c == "A" then
 				local longueur = 14 + 4 * d
@@ -483,39 +656,34 @@ return function(R, biblio)
 					ACIER_SOMBRE,
 					Enum.Material.Metal
 				)
-				chaine.ajouter(placee, { x = x + deplacement.X, z = z, haut = haut, hx = 4, hz = 4 })
-				precMobile, phase = true, 0
+				ajouter(placee, { x = x + deplacement.X, z = z, haut = haut, hx = 4, hz = 4 })
+				precMobile = true
 			end
 		end
-		-- Fin de rangée : une passerelle de caillebotis vers la rangée suivante, puis le checkpoint.
-		local zSuivante = CZ + e * ECART_RANGEES
+		-- Fin d'étape : le checkpoint, dans le sens de l'étage ; au bout de l'étage, l'escalier qui monte au suivant.
 		local hb = if e == NB then 9 else 6
-		while e < NB and zSuivante - chaine.prec.z > chaine.prec.hz + hb + 9 do
-			local x, z = chaine.placer(0, 1, 5 + 2 * d, 3, 3)
-			local p = dallePas(x, chaine.prec.haut + entre(-0.5, 1), z, 3, 3, accent, Enum.Material.DiamondPlate)
-			chaine.ajouter(p)
-			precMobile = false
-		end
-		-- Le checkpoint part déjà dans le sens de la rangée suivante : le virage se prend avant lui, pour que la
-		-- passerelle et la première pièce de la rangée suivante soient de part et d'autre (sinon on le saute).
-		local dzBalise = math.clamp((zSuivante - chaine.prec.z) * 0.08, -0.3, 0.3)
-		local x, z = chaine.placer(if e < NB then -sens else sens, if e < NB then dzBalise else 0, 5, hb, hb)
-		local montee = math.clamp(objectif - chaine.prec.haut, -1, 1.5)
-		chaine.ajouter(balise(e, x, chaine.prec.haut + montee, z, if e == NB then ARRIVEE else ETAPES[e + 1][1]))
+		local x, z = chaine.placer(sens, versAxe(0), 5, hb, hb)
+		ajouter(
+			balise(e, x, chaine.prec.haut + dansBande(entre(-0.5, 1)), z, if e == NB then ARRIVEE else ETAPES[e + 1][1])
+		)
 		precMobile = false
+		if rang == PAR_ETAGE - 1 and e < NB then
+			escalierDeService(sens, accent)
+		end
 	end
 
 	---------------------------------------------------------------------------------------------------------------
 	-- La halle, autour du chemin.
-	local x1, x2, z1, z2 = math.huge, -math.huge, math.huge, -math.huge
+	local x1, x2, z1, z2, plusHaut = math.huge, -math.huge, math.huge, -math.huge, -math.huge
 	for _, p in dChemin:GetChildren() do
 		if p:IsA("BasePart") and p.Name:match("^Pas") then
 			local pos = p.CFrame.Position
 			x1, x2 = math.min(x1, pos.X - 30), math.max(x2, pos.X + 30)
 			z1, z2 = math.min(z1, pos.Z - 30), math.max(z2, pos.Z + 30)
+			plusHaut = math.max(plusHaut, pos.Y)
 		end
 	end
-	local HAUT = SOL + 100
+	local HAUT = plusHaut + 45 -- au-dessus des portiques du dernier étage
 	local mx, mz = (x1 + x2) / 2, (z1 + z2) / 2
 	-- Sol de décor (sous la zone mortelle : on n'y marche jamais).
 	biblio.decor(
@@ -527,21 +695,97 @@ return function(R, biblio)
 	vide.CanCollide = false
 	vide.CanQuery = false
 	vide.CastShadow = false
-	-- Lignes jaunes au sol, le long des rangées.
-	for e = 0, NB - 1 do
-		local z = CZ + e * ECART_RANGEES
-		for _, s in { -1, 1 } do
+	-- Nappes mortelles des étages (voir l'en-tête) : toute la halle, sauf la boîte de l'escalier qui monte à l'étage.
+	-- Après « Vide » : la carte cassée « sans-vide » (outils/monde/casser-mondes.luau) retire la première zone mortelle.
+	local dPaliers = dossier("Paliers")
+	local function nappe(nom: string, ax1: number, ax2: number, az1: number, az2: number, dessus: number)
+		if ax2 - ax1 < 0.1 or az2 - az1 < 0.1 then
+			return
+		end
+		local n = etiqueter(
+			bloc(dPaliers, nom, ax2 - ax1, 1, az2 - az1, (ax1 + ax2) / 2, dessus, (az1 + az2) / 2, NOIR),
+			"Mortel"
+		)
+		n.Transparency = 1
+		n.CanCollide = false
+		n.CanQuery = false
+		n.CastShadow = false
+	end
+	for f = 2, ETAGES do
+		local t, dessus, nom = trous[f], baseEtage(f) - NAPPE, `Palier{f}`
+		local tx1, tx2 = math.max(x1, t.x1), math.min(x2, t.x2)
+		nappe(nom, x1, tx1, z1, z2, dessus)
+		nappe(nom, tx2, x2, z1, z2, dessus)
+		nappe(nom, tx1, tx2, z1, math.max(z1, t.z1), dessus)
+		nappe(nom, tx1, tx2, math.min(z2, t.z2), z2, dessus)
+	end
+	-- Vérifié à la génération : aucune pièce du chemin ne frôle une nappe hors de son trou (pieds au-dessus, ou
+	-- HAUTEUR_LIBRE_NAPPE de vide dessous, emprise balayée des hélices et course des chariots comprises).
+	for _, p in dChemin:GetChildren() do
+		if p:IsA("BasePart") and p.Name:match("^Pas") then
+			local pos, t = p.CFrame.Position, p.Size
+			local rx = if p:HasTag("Helice") then math.sqrt(t.X ^ 2 + t.Z ^ 2) / 2 else t.X / 2
+			local rz = if p:HasTag("Helice") then rx else t.Z / 2
+			local px1, px2, pz1, pz2 = pos.X - rx, pos.X + rx, pos.Z - rz, pos.Z + rz
+			local course = p:GetAttribute("Deplacement")
+			if course then
+				px1, px2 = math.min(px1, px1 + course.X), math.max(px2, px2 + course.X)
+			end
+			local haut = pos.Y + t.Y / 2
+			for f = 2, ETAGES do
+				local tr, dessus = trous[f], baseEtage(f) - NAPPE
+				local dansTrou = px1 >= tr.x1 and px2 <= tr.x2 and pz1 >= tr.z1 and pz2 <= tr.z2
+				assert(
+					dansTrou or haut - t.Y >= dessus + 0.5 or haut <= dessus - 1 - HAUTEUR_LIBRE_NAPPE,
+					`{p.Name} frôle la nappe Palier{f} (dessus {haut}, nappe {dessus})`
+				)
+			end
+		end
+	end
+	-- Lignes jaunes au sol, entre les axes des étages.
+	for f = 0, ETAGES do
+		piece(
+			dHalle,
+			"LigneSol",
+			x2 - x1 - 20,
+			0.05,
+			0.6,
+			CFrame.new(mx, SOL + 0.03, CZ - DZ / 2 + f * DZ),
+			JAUNE,
+			Enum.Material.Neon
+		).Transparency =
+			0.3
+	end
+	-- Mezzanines des étages : deux longerons sous le chemin, des traverses, des tirants jusqu'au toit.
+	for f = 2, ETAGES do
+		local ex, y, l = etendue[f], baseEtage(f) - 4, lane(f)
+		local ax1, ax2 = ex.x1 - 4, ex.x2 + 4
+		for _, s in { -12, 12 } do
 			piece(
 				dHalle,
-				"LigneSol",
-				x2 - x1 - 20,
-				0.05,
-				0.6,
-				CFrame.new(mx, SOL + 0.03, z + s * 16),
-				JAUNE,
-				Enum.Material.Neon
-			).Transparency =
-				0.3
+				"Longeron",
+				ax2 - ax1,
+				1.6,
+				1,
+				CFrame.new((ax1 + ax2) / 2, y, l + s),
+				ACIER_SOMBRE,
+				Enum.Material.Metal
+			)
+			for x = ax1 + 8, ax2 - 8, 48 do
+				piece(
+					dHalle,
+					"Tirant",
+					0.4,
+					HAUT - y,
+					0.4,
+					CFrame.new(x, (HAUT + y) / 2, l + s),
+					ACIER,
+					Enum.Material.Metal
+				)
+			end
+		end
+		for x = ax1 + 4, ax2 - 4, 16 do
+			piece(dHalle, "Traverse", 0.8, 0.8, 24, CFrame.new(x, y, l), JAUNE, Enum.Material.Metal)
 		end
 	end
 	-- Murs : soubassement de brique, tôle au-dessus, fenêtres hautes.
@@ -632,12 +876,22 @@ return function(R, biblio)
 		verriere.Transparency = 0.55
 		verriere.CastShadow = false
 	end
-	for e = 0, NB - 1 do
-		local z = CZ + e * ECART_RANGEES
-		for x = x1 + 25, x2 - 25, 45 do
-			piece(dEclairage, "Chaine", 0.3, 16, 0.3, CFrame.new(x, HAUT - 13, z + 14), ACIER, Enum.Material.Metal)
-			local lampe =
-				piece(dEclairage, "Lampe", 3, 1, 3, CFrame.new(x, HAUT - 21.5, z + 14), SODIUM, Enum.Material.Neon)
+	-- Lampes au sodium : accrochées sous la mezzanine du dessus (au toit pour le dernier étage), à côté du chemin.
+	for f = 1, ETAGES do
+		local z, y = lane(f) + 15, baseEtage(f) + 18.5
+		local accroche = if f < ETAGES then baseEtage(f + 1) - 4 else HAUT
+		for x = etendue[f].x1 + 10, etendue[f].x2 - 10, 45 do
+			piece(
+				dEclairage,
+				"Chaine",
+				0.3,
+				accroche - y,
+				0.3,
+				CFrame.new(x, (accroche + y) / 2, z),
+				ACIER,
+				Enum.Material.Metal
+			)
+			local lampe = piece(dEclairage, "Lampe", 3, 1, 3, CFrame.new(x, y, z), SODIUM, Enum.Material.Neon)
 			local spot = Instance.new("SpotLight")
 			spot.Face = Enum.NormalId.Bottom
 			spot.Angle = 75
@@ -662,6 +916,18 @@ return function(R, biblio)
 		end
 		for x = x1 + 30, x2 - 30, 60 do
 			vapeur(boule(dHalle, "Fuite", 1, x, SOL + 30, zMur, ACIER, Enum.Material.Metal), 4)
+		end
+		-- Une conduite par étage, à hauteur de mezzanine.
+		for f = 2, ETAGES do
+			cylindre(
+				dHalle,
+				"Conduite",
+				x2 - x1 - 8,
+				1.4,
+				CFrame.new(mx, baseEtage(f) + 10, zMur),
+				if f % 2 == 0 then ROUILLE else ACIER,
+				Enum.Material.Metal
+			)
 		end
 	end
 	for _, xMur in { x1 + 6, x2 - 6 } do
@@ -728,12 +994,13 @@ return function(R, biblio)
 	for k = 1, 6 do
 		local x = x1 + (x2 - x1) * k / 7
 		local z = if k % 2 == 0 then z1 - 30 else z2 + 30
+		local longueur = HAUT - SOL + 60 -- elles dépassent du toit
 		local c = cylindre(
 			dHalle,
 			"Cheminee",
-			160,
+			longueur,
 			12,
-			CFrame.new(x, SOL + 80, z) * biblio.DEBOUT,
+			CFrame.new(x, SOL + longueur / 2, z) * biblio.DEBOUT,
 			Color3.fromRGB(150, 70, 55),
 			Enum.Material.Brick
 		)
@@ -743,12 +1010,12 @@ return function(R, biblio)
 				"Bague",
 				2,
 				12.6,
-				CFrame.new(x, SOL + 130 + b * 20, z) * biblio.DEBOUT,
+				CFrame.new(x, SOL + longueur - 30 + b * 20, z) * biblio.DEBOUT,
 				ROUGE,
 				Enum.Material.Metal
 			)
 		end
-		vapeur(boule(dHalle, "Fumee", 2, x, SOL + 162, z, ACIER, Enum.Material.Metal), 8)
+		vapeur(boule(dHalle, "Fumee", 2, x, SOL + longueur + 2, z, ACIER, Enum.Material.Metal), 8)
 		c.CastShadow = true
 	end
 
