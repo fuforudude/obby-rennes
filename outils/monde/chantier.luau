@@ -7,7 +7,6 @@
 -- Lu par verifier-contrats.luau, verifier-mondes.luau et outils/tests/verifier-planchers.luau.
 local CHANTIER: { [string]: number } = {
 	ciel = 12, -- Ciel de la vague 1 (12 étapes en spirale), à refaire en zigzag à 24
-	jungle = -1,
 	glace = -1,
 }
 

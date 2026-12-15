@@ -19,6 +19,7 @@ local Reglages = {
 	MONDE_TEMPS_MIN_CLASSABLE = table.freeze({
 		ciel = 36,
 		usine = 84,
+		jungle = 35,
 		volcan = 51,
 	} :: { [string]: number }),
 

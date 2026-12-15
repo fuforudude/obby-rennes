@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 local Mondes = require(ReplicatedStorage.Partage.Mondes)
 
 local THEMES: { [string]: any } = {
+	jungle = require(ReplicatedStorage.Kit.Themes.Jungle.Ambiance),
 	volcan = require(ReplicatedStorage.Kit.Themes.Volcan.Ambiance),
 }
 

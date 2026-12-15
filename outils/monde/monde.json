@@ -40,5 +40,12 @@
     "auteur": "claude",
     "controle": "outils/monde/verifier-mondes.luau",
     "note": "Monde 7 « Volcan », le dernier (Monde = volcan, checkpoints 0..24) : la paroi d'un volcan gravie en lacets sur 7 étages en zigzag, en x 15000, jusqu'au bord du cratère (fin du jeu) ; thème Volcan du kit : lave qui monte, geysers, boules de feu, roches qui s'effondrent, plus radeaux, obsidienne qui disparaît et roues de basalte. Contrôle : outils/monde/verifier-mondes.luau."
+  },
+  "Jungle": {
+    "generateur": "outils/monde/Jungle.luau",
+    "sortie": "monde/Jungle.rbxm",
+    "auteur": "claude",
+    "controle": "outils/monde/verifier-mondes.luau",
+    "note": "Monde 5 « Jungle » (Monde = jungle, checkpoints 0..24) : un cénote au cœur d'un temple perdu, en x 9000 ; zigzag de 7 étages qui remonte du lac au sanctuaire (demi-tours par les marches d'un fromager ou d'une tour du temple). Thème Jungle du kit : radeaux qui coulent, troncs qui roulent, lances du temple, plateformes à lianes, plus roues, planches qui s'effondrent et pierres qui disparaissent. Contrôle : outils/monde/verifier-mondes.luau."
   }
 }
