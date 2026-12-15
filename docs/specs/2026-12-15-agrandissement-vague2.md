@@ -58,6 +58,7 @@ Données et classements
 | Records de Ciel et Usine | nouveau classement, garder | Nouveau classement (`_v2`), anciens archivés | Temps non comparables |
 | Records perso de Ciel et Usine | à zéro, ancien gardé à part | À zéro, progression gardée | Cohérent avec le classement |
 | Ordre des nouveaux mondes | Jungle-Glace-Volcan, Glace-Jungle-Volcan, Jungle-Volcan-Glace | Jungle, Glace, Volcan | Difficulté croissante, Volcan en final |
+| Quota de lecture des classements (9 panneaux) | mondes occupés, 90 s, à tour de rôle | Relire seulement les panneaux des mondes occupés (+ général) | Panneaux visibles à jour toutes les 60 s, quota respecté |
 | Copie des obstacles du jeu | passer au kit, garder les deux | Passer au kit | Un seul code à maintenir |
 
 ## Découpage
