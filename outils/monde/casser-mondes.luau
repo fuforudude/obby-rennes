@@ -207,9 +207,11 @@ local pannes: { [string]: () -> string } = {
 	["rouleau-checkpoint"] = function()
 		local cp = checkpoint(3)
 		local haut = cp.CFrame.Position.Y + cp.Size.Y / 2
-		local depart = cp.CFrame.Position + Vector3.new(-12, cp.Size.Y / 2 + 2, 0)
+		-- Il part 9 studs avant le bord du checkpoint et finit 9 studs après : le passage reste libre assez longtemps
+		-- (la seule faute est le checkpoint menacé), quelle que soit la taille du checkpoint.
+		local depart = cp.CFrame.Position + Vector3.new(-(cp.Size.X / 2 + 9), cp.Size.Y / 2 + 2, 0)
 		local r = bloc("Tronc", CFrame.new(Vector3.new(depart.X, haut + 2, depart.Z)), Vector3.new(8, 4, 4))
-		r:SetAttribute("Trajet", Vector3.new(24, 0, 0))
+		r:SetAttribute("Trajet", Vector3.new(cp.Size.X + 18, 0, 0))
 		r:AddTag("Rouleau")
 		return `un tronc qui roule sur {cp.Name} (checkpoint 3)`
 	end,

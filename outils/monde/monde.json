@@ -32,7 +32,7 @@
     "sortie": "monde/Usine.rbxm",
     "auteur": "claude",
     "controle": "outils/monde/verifier-mondes.luau",
-    "note": "Monde 4 « Usine » (Monde = usine, checkpoints 0..24) : zigzag de 8 étages qui montent dans une halle d'usine, en x 6000, 3 étapes par mezzanine, escaliers de service entre les étages, nappes mortelles sous chaque étage ; hélices, tapis roulants (dans le sens et à contre-sens), marteaux, lasers, effondrables, chariots. Contrôle : outils/monde/verifier-mondes.luau."
+    "note": "Monde 4 « Usine » (Monde = usine, checkpoints 0..24) : une aciérie de nuit, en x 6000 ; 9 étages du catalogue outils/monde/Etages.luau (quai en couloir, parc à bobines en îlots, tour de refroidissement, aiguillage en bifurcation sous la presse géante, spirale dans le haut-fourneau, chaîne de montage en couloir, entrepôt suspendu en îlots, grande cheminée en tour, combles en épingles pour le défi final), environ 7 600 studs de chemin, du quai de chargement à la fin de service. Tapis roulants (dans le sens et à contre-sens), hélices, chariots et monte-charges, presses (marteaux), lasers des soudeuses, plaques rouillées qui s'effondrent, trappes, souffleries, bobines qui roulent, pierres de coulée dans la fonte qui monte (thème Volcan du kit). Nappes mortelles invisibles sous les pièces d'où l'on retomberait loin en arrière. Contrôle : outils/monde/verifier-mondes.luau."
   },
   "Volcan": {
     "generateur": "outils/monde/Volcan.luau",
