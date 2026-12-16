@@ -64,6 +64,7 @@ Données et classements
 | Couleur de la lave du Volcan (rouge pur 255,0,0 sur l'aperçu) | juger en test, orange, garder | Orange incandescent (vers 255,110,30) | Choix de Titouan, assorti à la palette |
 | Niveaux répétitifs (vu sur les captures : mêmes obstacles, même forme d'étage, même rythme) | 5 mondes, 3 nouveaux | Repenser les étages des 5 mondes (voir « Vague 2b ») | Choix de Titouan, rien n'est encore en production |
 | Variété visée | formes, difficulté, rythme | Les trois : formes d'étage variées, courbe de difficulté, rythme avec pauses | Choix de Titouan |
+| Chute sur un tronçon déjà franchi (spirale, tour : pas la place pour une nappe) | règle stricte (refaire les tracés), tolérance | Tolérance : chute acceptée dans le même étage ou celui du checkpoint (perte d'un tour au plus) ; ailleurs, nappe de garde (`Etages.garder`) | Choix de Titouan, tracés gardés |
 
 ## Découpage
 Ordre : d'abord la tâche 1 (inclusion du kit, contrats des mondes), seule ; puis les mondes en parallèle (World), une
