@@ -62,6 +62,8 @@ Données et classements
 | Copie des obstacles du jeu | passer au kit, garder les deux | Passer au kit | Un seul code à maintenir |
 | Durée de Jungle, Glace, Volcan (QA : 8-10, 11-13, 11-13 min estimées) | essayer d'abord, accepter, rallonger | Rallonger avant la publication de test : chemin d'au moins ~6 000 studs (comme le Ciel), 24 étapes gardées | Choix de Titouan, 15 à 25 min visés |
 | Couleur de la lave du Volcan (rouge pur 255,0,0 sur l'aperçu) | juger en test, orange, garder | Orange incandescent (vers 255,110,30) | Choix de Titouan, assorti à la palette |
+| Niveaux répétitifs (vu sur les captures : mêmes obstacles, même forme d'étage, même rythme) | 5 mondes, 3 nouveaux | Repenser les étages des 5 mondes (voir « Vague 2b ») | Choix de Titouan, rien n'est encore en production |
+| Variété visée | formes, difficulté, rythme | Les trois : formes d'étage variées, courbe de difficulté, rythme avec pauses | Choix de Titouan |
 
 ## Découpage
 Ordre : d'abord la tâche 1 (inclusion du kit, contrats des mondes), seule ; puis les mondes en parallèle (World), une
@@ -72,6 +74,48 @@ seule tâche à la fois dans Studio pour les aperçus.
 2. **Ciel ×2** (World, opus). 3. **Usine ×2** (World, opus). 4. **Jungle**, 5. **Glace**, 6. **Volcan** (World, opus,
    un par monde). Durée estimée : 2 h 30 à 4 h chacun.
 7. **Relecture** (`socle:reviewer`) et **QA en jeu** (`roblox:qa`), puis publication sur la place de test.
+
+## Vague 2b : variété des étages (après la QA du 2026-12-16)
+La QA estime Jungle 8-10 min, Glace et Volcan 11-13 min, et Titouan trouve les niveaux répétitifs sur les captures.
+Les 5 mondes à parcours sont repensés ; le monde garde sa montée générale en zigzag, ses 24 étapes, son thème.
+
+Formes d'étage (un catalogue commun, `outils/monde/Etages.luau`) : chaque monde mélange **au moins 4 formes** parmi
+- couloir aller-retour (le zigzag actuel, au plus 2 étages d'affilée) ;
+- spirale autour d'un pilier ou d'un élément du décor ;
+- îlots dans le vide (plateformes éparses, sauts dans plusieurs directions) ;
+- tour à grimper (montée verticale serrée, sauts courts) ;
+- rampe en épingles (virages serrés qui montent) ;
+- bifurcation : deux chemins (un sûr et long, un risqué et court) qui se rejoignent avant le checkpoint suivant.
+Deux étages consécutifs n'ont jamais la même forme.
+
+Courbe de difficulté : chaque obstacle est **présenté seul** (facile, sans vide dessous si possible), puis
+**combiné** avec un autre (ex. saut au-dessus de la lave pendant le passage d'une boule de feu), puis **durci** en fin
+de monde. Aucun tronçon de plus de 3 sauts identiques (même obstacle, même écart) d'affilée.
+
+Rythme : une **zone de repos** à chaque checkpoint (plateforme large, sans obstacle) ; un **passage marquant** vers
+le milieu du monde (élément de décor spectaculaire traversé, ex. dans la gueule du volcan, sous la cascade, dans la
+grotte de glace) ; un **défi final** avant l'arrivée (l'étage le plus dur, combinaisons).
+
+Critères d'acceptation (en plus des 1 à 10)
+- [ ] 11. Chaque monde : au moins 4 formes d'étage, jamais deux fois la même d'affilée, une bifurcation au moins.
+- [ ] 12. Chaque monde : chemin d'au moins ~6 000 studs (méthode QA : longueur horizontale des `Pas`), soit 15 à
+  25 min estimées ; les contrôles de carte calculent et affichent cette longueur et l'imposent.
+- [ ] 13. Présentation, combinaison, durcissement : chaque obstacle du monde apparaît d'abord seul ; le contrôle de
+  carte signale plus de 3 sauts identiques d'affilée.
+- [ ] 14. Repos à chaque checkpoint, un passage marquant, un défi final (nommés dans la construction, visibles sur
+  les captures de la QA).
+- [ ] 15. Lave du Volcan orange incandescent (vers 255,110,30), plus de rouge pur.
+- [ ] 16. Les critères 5 à 10 restent vrais (contrôles de carte verts, sauvegarde v4, classements).
+
+Découpage de la vague 2b
+1. **Catalogue des formes** (World, opus) : `outils/monde/Etages.luau` (les 6 formes, le repos, l'assemblage), les
+   contrôles 11 à 13 (bifurcation comprise dans `verifier-mondes`, longueur du chemin, sauts identiques), et la
+   **Jungle** refaite avec, comme premier exemple. Durée estimée : 4 h à 6 h.
+2. En parallèle de 1 : **lave orange** dans le kit (World, sonnet), petite tâche. Durée estimée : 30 min à 1 h.
+3. Après 1 : **Ciel, Usine, Glace, Volcan** refaits avec le catalogue, un agent World (opus) par monde, en parallèle,
+   sans Studio. Durée estimée : 3 h à 5 h chacun.
+4. Planchers de temps (`MONDE_TEMPS_MIN_CLASSABLE`) recalculés par chaque agent pour son monde ; relecture
+   (`socle:reviewer`) et QA en jeu (`roblox:qa`), puis publication sur la place de test.
 
 ## Ce que Titouan doit faire
 - Créer un jeton GitHub en lecture seule sur `kit-roblox` et l'ajouter en secret au dépôt obby-rennes (nom donné par
