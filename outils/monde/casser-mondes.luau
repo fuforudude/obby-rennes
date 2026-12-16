@@ -29,6 +29,10 @@
 --   formes-affilee     l'étage 7 (couloir) marqué « tour » comme le 6 -> verifier-mondes : « d'affilée »
 --   formes-pauvres     les étages marqués couloir, îlots, spirale tour à tour -> verifier-mondes : « 3 formes d'étage »
 --   sauts-identiques   Pas009 à Pas012 alignés sur Pas008, même taille, même vide -> verifier-mondes : « sauts identiques »
+--   bifurcation-raccourci la dernière pièce Bis posée à la place du checkpoint suivant (0,2 stud dessous) -> verifier-mondes :
+--                      « checkpoint 12 (Pas218) sautable »
+--   chute-etage        les nappes de garde communes (dossier Gardes) retirées -> verifier-mondes : « chute sur un tronçon franchi »
+--   bis-vent           un vent de 13 studs/s sur Bis006 du chemin risqué -> verifier-mondes : « vent de 13 studs/s sur »
 -- Le fichier écrit est jetable ; on le passe en premier argument au contrôle.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -64,6 +68,9 @@ local SOURCES = {
 	["formes-affilee"] = "monde/Jungle.rbxm",
 	["formes-pauvres"] = "monde/Jungle.rbxm",
 	["sauts-identiques"] = "monde/Jungle.rbxm",
+	["bifurcation-raccourci"] = "monde/Jungle.rbxm",
+	["chute-etage"] = "monde/Jungle.rbxm",
+	["bis-vent"] = "monde/Jungle.rbxm",
 }
 local source = SOURCES[panne]
 assert(source, `panne « {panne} » inconnue (voir l'en-tête de ce fichier)`)
@@ -351,6 +358,45 @@ local pannes: { [string]: () -> string } = {
 			p.CFrame = a.CFrame + Vector3.new((n - 8) * (a.Size.X + ecart), 0, 0)
 		end
 		return string.format("Pas009 à Pas012 alignés sur Pas008, vide %.1f", ecart)
+	end,
+	["bifurcation-raccourci"] = function()
+		-- Le checkpoint qui suit la jonction : sautable si une pièce Bis le double (elles comptent dans le graphe).
+		local f = trouver(function(d)
+			return d.Name == "Bifurcation" and d:GetAttribute("Retour") ~= nil
+		end, "dossier Bifurcation")
+		local cp
+		for n = 1, 24 do
+			cp = checkpoint(n)
+			if tonumber(cp.Name:match("^Pas(%d+)$")) :: number > f:GetAttribute("Retour") then
+				break
+			end
+		end
+		local dernier
+		for _, d in f:GetDescendants() do
+			if d.Name:match("^Bis%d+$") and (not dernier or d.Name > dernier.Name) then
+				dernier = d
+			end
+		end
+		dernier.Size = cp.Size
+		dernier.CFrame = CFrame.new(0, -0.2, 0) * cp.CFrame
+		return `{dernier.Name} posée sous {cp.Name} (checkpoint {cp:GetAttribute("Numero")}), 0,2 stud plus bas`
+	end,
+	["chute-etage"] = function()
+		trouver(function(d)
+			return d.Name == "Gardes" and d:IsA("Folder")
+		end, "dossier Gardes"):Destroy()
+		return "nappes de garde communes retirées"
+	end,
+	["bis-vent"] = function()
+		local p = trouver(function(d)
+			return d.Name == "Bis006"
+		end, "Bis006")
+		local v = bloc("Vent", p.CFrame * CFrame.new(0, p.Size.Y / 2 + 4, 0), Vector3.new(p.Size.X, 8, p.Size.Z))
+		v.CanCollide, v.CanTouch, v.CanQuery, v.Transparency = false, false, false, 1
+		v:SetAttribute("Direction", Vector3.new(1, 0, 0)) -- dans le sens du chemin risqué
+		v:SetAttribute("Vitesse", 13)
+		v:AddTag("Vent")
+		return `un vent de 13 studs/s sur {p.Name}`
 	end,
 }
 

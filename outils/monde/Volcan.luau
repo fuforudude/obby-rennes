@@ -393,7 +393,7 @@ return function(R, biblio)
 
 	-- Une boule de feu tirée en travers de la dalle `p` : elle part d'un éperon de basalte d'un côté, passe 2,5 studs
 	-- au-dessus du milieu de la dalle et retombe sur un pilier de l'autre côté.
-	local function poserBoule(p, ctx, cote: number, periode: number, decalage: number)
+	local function poserBoule(_piece, ctx, cote: number, periode: number, decalage: number)
 		nb.F += 1
 		local c = Vector3.new(ctx.x, ctx.haut, ctx.z)
 		local tr = ctx.travers * cote
@@ -452,7 +452,6 @@ return function(R, biblio)
 			nuance(OBSIDIENNE:Lerp(BASALTE, 0.5), 0.05),
 			Enum.Material.Basalt
 		)
-		local _ = p
 	end
 
 	-- Radeau de basalte : genre de la pièce (A avance, C de côté, H monte).
@@ -972,7 +971,6 @@ return function(R, biblio)
 	local SAUT_LIBRE = Physique.HAUTEUR_DOUBLE + 5 + 0.6 -- envol du double saut, le corps, du jeu
 	local GEYSER_LIBRE = 24.5 + 5 + 1 -- levée du jet du geyser (verifier-mondes), le corps, du jeu
 	local gardes, sansGarde = 0, {}
-	local DEBUG_GARDE = false
 	local dGarde = dossier("Gardes", dLave)
 	for _, p in marches do
 		local r = p.rang or p.rangDepart
@@ -1009,9 +1007,6 @@ return function(R, biblio)
 			local gx = math.max(0, q.x1 - x2, x1 - q.x2)
 			local gz = math.max(0, q.z1 - z2, z1 - q.z2)
 			if gx * gx + gz * gz < 1 and q.haut < dessus + 2.5 and q.hautMax + SAUT_LIBRE > dessus - 0.6 then
-				if DEBUG_GARDE then
-					print("garde", p.part.Name, "gênée par", q.part.Name, dessus, q.haut, q.hautMax)
-				end
 				ok = false
 				break
 			end
@@ -1024,9 +1019,6 @@ return function(R, biblio)
 				and g.z < z2 + 3
 				and g.haut + GEYSER_LIBRE > dessus - 0.6
 			then
-				if DEBUG_GARDE then
-					print("garde", p.part.Name, "gênée par un geyser", dessus, g.haut)
-				end
 				ok = false
 			end
 		end
@@ -1693,6 +1685,10 @@ return function(R, biblio)
 	end
 	-- Tout le décor se traverse : rien ne sert de marchepied (verifier-mondes compte le décor fixe horizontal).
 	inerte(dDecor)
+
+	-- Nappes de garde communes là où les protections du monde ne couvrent pas une chute sur un tronçon déjà
+	-- franchi (Etages.garder, même règle que verifier-mondes.luau).
+	print(`Volcan : {Etages.garder(volcan, dGarde, { geysers = geysers })} nappes de garde communes`)
 
 	-- Statistiques de construction (lues dans la sortie de generer.luau).
 	local parties = 0

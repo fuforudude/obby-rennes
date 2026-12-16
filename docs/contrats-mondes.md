@@ -118,15 +118,19 @@ l'annonce en avertissement et n'y place personne (`Parcours.lireCheckpoints`), r
    chaque pièce du chemin.
 3. **Forme** : un zigzag d'au moins 6 étages qui montent (un demi-tour de 12 studs au moins sur l'axe principal du
    chemin, chaque étage au moins 4 studs plus haut que le précédent en moyenne).
-   **Monde refait avec le catalogue des étages** (`outils/monde/Etages.luau`, spec vague 2b ; liste `REFAITS` en tête
-   de `verifier-mondes.luau`, à compléter dans le commit qui refait le monde) : chaque pièce `Pas` est dans un dossier
+   **Monde refait avec le catalogue des étages** (`outils/monde/Etages.luau`, spec vague 2b ; reconnu dès qu'une pièce
+   `Pas` est dans un dossier à l'attribut `Forme`, donc tous les mondes à parcours) : chaque pièce `Pas` est dans un dossier
    d'étage à l'attribut `Forme` (une de `Etages.FORMES` : `couloir`, `spirale`, `ilots`, `tour`, `epingles`,
    `bifurcation`), parcouru d'un seul tenant ; au moins 4 formes, jamais deux étages de même forme d'affilée, au
    moins une bifurcation ; longueur à plat du chemin (centres des `Pas` successifs) d'au moins 6 000 studs ; jamais
    plus de 3 sauts identiques d'affilée (même obstacle à l'arrivée, même vide à 10 % près). **Bifurcation** : un
    dossier aux attributs `Depart` et `Retour` (rangs des `Pas` où le chemin court part et revient) contient les pièces
    `Bis<rang>` (1..m sans trou), jugées comme le chemin (sauts, menaces, zone mortelle, plafonds) ; aucun checkpoint
-   entre `Depart` et `Retour` ni sur une pièce `Bis`, et le chemin court l'est vraiment.
+   entre `Depart` et `Retour` ni sur une pièce `Bis`, et le chemin court l'est vraiment. **Chutes** : d'une pièce `Pas`
+   ou `Bis`, on ne tombe pas (à 6 studs à plat de son emprise) sur une pièce d'un tronçon déjà franchi (checkpoint plus
+   petit) d'un autre étage que le sien et que celui de son checkpoint, sans zone mortelle entre les deux ; une pièce
+   fixe du chemin entre les deux arrête la chute. `Etages.garder(racine, dossier)`, appelé en fin de construction, pose
+   les nappes de garde invisibles qui manquent (et fait échouer la génération si aucune ne tient).
 4. **Obstacles** : tags et attributs de `kit/docs/contrats-kit.md` ; `verifier-mondes.luau` les lit par les fonctions
    du kit. Un geyser se pose sur la pièce de départ du saut qu'il porte (pied de la colonne au ras de son dessus) ; un
    sol glissant à l'arrivée d'un saut doit être assez long pour s'y arrêter ; une plateforme qui coule se juge depuis

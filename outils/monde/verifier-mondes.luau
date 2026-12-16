@@ -41,11 +41,16 @@
 --   vraiment. Chaque chemin est jugé comme le chemin principal (sauts, obstacles, zone mortelle, plafonds) ; les
 --   pièces Bis comptent dans le graphe des balises qu'on saute.
 -- - Longueur du chemin (somme des distances à plat entre les centres des Pas successifs, méthode de la QA) : affichée
---   pour chaque monde, au moins LONGUEUR_MIN pour un monde refait avec le catalogue des étages (REFAITS).
+--   pour chaque monde, au moins LONGUEUR_MIN pour un monde refait avec le catalogue des étages (une pièce Pas dans un
+--   dossier à l'attribut Forme).
 -- - Variété (mondes refaits, spec vague 2b, critères 11 et 13) : chaque pièce Pas est dans un étage (dossier à
 --   l'attribut Forme, une forme d'Etages.FORMES), au moins FORMES_MIN formes, jamais deux étages de même forme
 --   d'affilée, au moins une bifurcation ; jamais plus de SAUTS_IDENTIQUES_MAX sauts identiques d'affilée (même
 --   obstacle à l'arrivée, même vide à ECART_IDENTIQUE près).
+-- - Chutes (mondes refaits, spec « Forme d'un monde ») : d'une pièce Pas ou Bis, on ne tombe pas sur une pièce du
+--   chemin d'un tronçon déjà franchi (checkpoint plus petit) d'un autre étage (que le sien et celui de son
+--   checkpoint), à moins de MARGE_CHUTE studs à plat,
+--   sans zone mortelle entre les deux (nappe de garde : Etages.garder).
 -- Code de sortie 1 au moindre défaut.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -86,11 +91,12 @@ local VITESSE_ARRIVEE = 16 * Reglages.COURSE_FACTEUR
 -- principal ; un étage monte d'au moins ETAGE_MONTEE studs (hauteur moyenne de ses pièces) au-dessus du précédent.
 local ETAGES_MIN, DEMI_TOUR, ETAGE_MONTEE = 6, 12, 4
 -- Variété des étages (spec 2026-12-15-agrandissement-vague2, « Vague 2b ») : imposée aux mondes refaits avec le
--- catalogue outils/monde/Etages.luau. Ajouter ici l'id d'un monde dans le commit qui le refait.
-local REFAITS: { [string]: boolean } = { jungle = true, ciel = true, usine = true, glace = true, volcan = true }
+-- catalogue outils/monde/Etages.luau, reconnus à leurs étages (une pièce Pas dans un dossier à l'attribut Forme).
 local LONGUEUR_MIN = 6000 -- studs : 15 à 25 min de jeu (critère 12)
 local FORMES_MIN = 4
 local SAUTS_IDENTIQUES_MAX, ECART_IDENTIQUE = 3, 0.1
+local MARGE_CHUTE = 6 -- studs à plat autour d'une pièce d'où l'on tombe (un saut debout manqué : CONTROLE_VIDE 6,5)
+local CORPS_CHUTE = 1 -- demi-largeur du tronc qui tombe (HumanoidRootPart, 2 studs) : il touche ce qui est à 1 stud
 local FORMES = require("./Etages")(roblox, require("./biblio")(roblox)).FORMES
 
 local MONTEE_MAX = Reglages.CONTROLE_MONTEE_DOUBLE
@@ -716,6 +722,7 @@ local function verifierCarte(fichier: string)
 	type Branche = { dossier: any, nom: string, pieces: { Piece } }
 	local branches: { Branche } = {}
 	local piecesBis: { Piece } = {}
+	local departBis: { [Piece]: number } = {} -- rang de la pièce Pas où part le chemin d'une pièce Bis
 	for nom, bifurcation in bisParDossier do
 		local dossierBis, parRangBis = bifurcation.dossier, bifurcation.pieces
 		local depart, retour = dossierBis:GetAttribute("Depart"), dossierBis:GetAttribute("Retour")
@@ -759,6 +766,7 @@ local function verifierCarte(fichier: string)
 			end
 			table.insert(liste, piece)
 			table.insert(piecesBis, piece)
+			departBis[piece] = depart
 		end
 		if not complet then
 			continue
@@ -788,7 +796,7 @@ local function verifierCarte(fichier: string)
 				m
 			)
 		)
-		if m == 0 or court >= long then
+		if court >= long then
 			defaut(
 				string.format(
 					"%s : le chemin risqué (%.0f studs) n'est pas plus court que le sûr (%.0f)",
@@ -1264,29 +1272,35 @@ local function verifierCarte(fichier: string)
 		end
 	end
 
-	-- Tapis à contre-sens et vents sur le chemin : le joueur avance encore à la marche.
+	-- Tapis à contre-sens et vents sur le chemin et ses bifurcations : le joueur avance encore à la marche.
+	local listes = { chemin }
+	for _, br in branches do
+		table.insert(listes, br.pieces)
+	end
 	local marche = Physique.vitesseSol(0)
-	for i, piece in chemin do
-		local t = tapis[piece.nom]
-		local suivante = chemin[i + 1]
-		if t and suivante then
-			local sens = centre(suivante.a(0)) - centre(piece.a(0))
-			sens = Vector3.new(sens.X, 0, sens.Z).Unit
-			local contre = -t.direction:Dot(sens) * t.vitesse
-			if contre > marche - 4 then
-				defaut(
-					string.format(
-						"%s : tapis à contre-sens à %.1f studs/s, on n'avance plus à la marche",
-						piece.nom,
-						contre
+	for _, liste in listes do
+		for i, piece in liste do
+			local t = tapis[piece.nom]
+			local suivante = liste[i + 1]
+			if t and suivante then
+				local sens = centre(suivante.a(0)) - centre(piece.a(0))
+				sens = Vector3.new(sens.X, 0, sens.Z).Unit
+				local contre = -t.direction:Dot(sens) * t.vitesse
+				if contre > marche - 4 then
+					defaut(
+						string.format(
+							"%s : tapis à contre-sens à %.1f studs/s, on n'avance plus à la marche",
+							piece.nom,
+							contre
+						)
 					)
-				)
+				end
 			end
 		end
 	end
 	for _, v in vents do
 		if v.p.vitesse > 0.75 * marche then
-			for _, piece in chemin do
+			for _, piece in toutes do
 				local f = piece.a(0)
 				if seCroisent(f, v.f) and v.mn.Y <= f.haut + HAUTEUR_CORPS and v.mx.Y >= f.haut then
 					defaut(
@@ -1304,10 +1318,6 @@ local function verifierCarte(fichier: string)
 	end
 
 	-- Sol glissant à l'arrivée d'un saut : assez long dans le sens du saut pour s'arrêter en freinant dès l'atterrissage.
-	local listes = { chemin }
-	for _, br in branches do
-		table.insert(listes, br.pieces)
-	end
 	for _, liste in listes do
 		for i = 2, #liste do
 			local piece = liste[i]
@@ -1410,6 +1420,22 @@ local function verifierCarte(fichier: string)
 		end
 	end
 
+	-- Monde refait avec le catalogue des étages : une pièce Pas au moins dans un étage (dossier à l'attribut Forme).
+	local function etageDe(part)
+		local a = part.Parent
+		while a and a ~= racine do
+			if a:GetAttribute("Forme") ~= nil then
+				return a
+			end
+			a = a.Parent
+		end
+		return nil
+	end
+	local refait = false
+	for _, piece in chemin do
+		refait = refait or etageDe(piece.part) ~= nil
+	end
+
 	-- Longueur du chemin (méthode de la QA : centres des Pas successifs, à plat).
 	local longueur = longueurPlat(chemin)
 	print(
@@ -1417,28 +1443,18 @@ local function verifierCarte(fichier: string)
 			"longueur du chemin : %.0f studs (%.1f min à la marche, sans les sauts ni l'attente)%s",
 			longueur,
 			longueur / 16 / 60,
-			if REFAITS[monde.id] then `, {LONGUEUR_MIN} au moins` else " (pas encore imposée : monde pas refait)"
+			if refait then `, {LONGUEUR_MIN} au moins` else " (pas encore imposée : monde pas refait)"
 		)
 	)
-	if REFAITS[monde.id] and longueur < LONGUEUR_MIN then
+	if refait and longueur < LONGUEUR_MIN then
 		defaut(string.format("longueur du chemin : %.0f studs, %d au moins (critère 12)", longueur, LONGUEUR_MIN))
 	end
 
 	-- Variété des étages (mondes refaits avec outils/monde/Etages.luau).
-	if REFAITS[monde.id] then
+	if refait then
 		local formeConnue = {}
 		for _, f in FORMES do
 			formeConnue[f] = true
-		end
-		local function etageDe(part)
-			local a = part.Parent
-			while a and a ~= racine do
-				if a:GetAttribute("Forme") ~= nil then
-					return a
-				end
-				a = a.Parent
-			end
-			return nil
 		end
 		local suite, vus, horsEtage = {}, {}, {}
 		for _, piece in chemin do
@@ -1527,6 +1543,137 @@ local function verifierCarte(fichier: string)
 				end
 			end
 		end
+
+		-- Chutes sur un tronçon franchi (spec, « Forme d'un monde ») : qui tombe d'une pièce P ne doit pas se poser sur
+		-- une pièce Q d'un tronçon déjà franchi (checkpoint plus petit) : il repartirait d'avant son checkpoint au lieu
+		-- d'y être renvoyé. Q est sous P, à moins de MARGE_CHUTE studs à plat de son emprise (un saut debout manqué,
+		-- CONTROLE_VIDE : on ne compte ni l'élan de la course ni le dash, hors modèle), et une zone mortelle (Mortel,
+		-- nappe de lave) dont le dessus est entre les deux doit couvrir tout ce bout de Q (points d'un stud : le corps,
+		-- de CORPS_CHUTE de demi-largeur, la touche), sauf là où une pièce fixe du chemin entre les deux arrête la chute
+		-- (c'est alors la paire P, R qui compte). Toléré :
+		-- Q de l'étage de P, ou de celui du checkpoint de P (la spire d'en dessous d'une spirale ou d'une tour, même
+		-- juste après le checkpoint qui la couronne : on retombe d'un tour au plus, une perte de temps).
+		local function tronconDe(rang: number): number
+			local t = -1
+			for k, r in rangDe do
+				if r <= rang and k > t then
+					t = k
+				end
+			end
+			return t
+		end
+		type Chute = {
+			piece: Piece,
+			troncon: number,
+			etage: any,
+			poses: { Forme },
+			bas: number,
+			haut: number,
+			arrete: boolean,
+		}
+		local chutes: { Chute } = {}
+		for _, piece in toutes do
+			local poses = {}
+			for k = 0, if piece.mobile then 11 else 0 do
+				table.insert(poses, (piece.a(piece.periode * k / 12)))
+			end
+			local bas, haut = math.huge, -math.huge
+			for _, f in poses do
+				bas, haut = math.min(bas, f.haut), math.max(haut, f.haut)
+			end
+			table.insert(chutes, {
+				piece = piece,
+				troncon = tronconDe(departBis[piece] or piece.rang),
+				etage = etageDe(piece.part),
+				poses = poses,
+				bas = bas,
+				haut = haut,
+				arrete = not (piece.mobile or piece.coule or piece.part:HasTag("Effondrable")),
+			})
+		end
+		local fonds = {}
+		for _, m in mortels do
+			table.insert(fonds, { f = forme(m.CFrame, m.Size), haut = m.CFrame.Position.Y + m.Size.Y / 2 })
+		end
+		local function boite(poses: { Forme }, marge: number)
+			local x1, x2, z1, z2 = math.huge, -math.huge, math.huge, -math.huge
+			for _, f in poses do
+				local a1, a2 = projeter(f.coins, Vector3.new(1, 0, 0))
+				local b1, b2 = projeter(f.coins, Vector3.new(0, 0, 1))
+				x1, x2, z1, z2 = math.min(x1, a1), math.max(x2, a2), math.min(z1, b1), math.max(z2, b2)
+			end
+			return x1 - marge, x2 + marge, z1 - marge, z2 + marge
+		end
+		local nbChutes = 0
+		for _, p in chutes do
+			local px1, px2, pz1, pz2 = boite(p.poses, MARGE_CHUTE)
+			for _, q in chutes do
+				if
+					q.troncon >= p.troncon
+					or q.etage == p.etage
+					or q.etage == etageDe(chemin[rangDe[p.troncon]].part)
+					or q.haut >= p.bas
+				then
+					continue
+				end
+				local qx1, qx2, qz1, qz2 = boite(q.poses, 0)
+				local x1, x2, z1, z2 = math.max(px1, qx1), math.min(px2, qx2), math.max(pz1, qz1), math.min(pz2, qz2)
+				if x1 > x2 or z1 > z2 then
+					continue
+				end
+				local trou = nil
+				for x = x1, x2 + 0.5, 1 do
+					for z = z1, z2 + 0.5, 1 do
+						local c = Vector3.new(math.min(x, x2), 0, math.min(z, z2))
+						local point: Forme = { coins = { c, c, c, c }, haut = 0, bas = 0 }
+						local surQ, presP, couvert = false, false, false
+						for _, f in q.poses do
+							surQ = surQ or vide(point, f) == 0
+						end
+						for _, f in p.poses do
+							presP = presP or vide(point, f) <= MARGE_CHUTE
+						end
+						for _, m in fonds do
+							couvert = couvert
+								or (m.haut > q.haut and m.haut <= p.bas and vide(point, m.f) <= CORPS_CHUTE)
+						end
+						for _, r in chutes do
+							if couvert then
+								break
+							end
+							couvert = r ~= p
+								and r.arrete
+								and r.haut > q.haut
+								and r.haut <= p.bas
+								and vide(point, r.poses[1]) <= CORPS_CHUTE
+						end
+						if surQ and presP and not couvert then
+							trou = c
+							break
+						end
+					end
+					if trou then
+						break
+					end
+				end
+				if trou then
+					nbChutes += 1
+					defaut(
+						string.format(
+							"chute sur un tronçon franchi : de %s (checkpoint %d) on tombe sur %s (checkpoint %d, %.0f studs plus bas, en %.0f, %.0f) sans zone mortelle entre les deux",
+							p.piece.nom,
+							p.troncon,
+							q.piece.part.Name,
+							q.troncon,
+							p.bas - q.haut,
+							trou.X,
+							trou.Z
+						)
+					)
+				end
+			end
+		end
+		print(`chutes sur un tronçon franchi : {nbChutes}`)
 	end
 
 	-- Durée : de quoi tenir 8 à 12 minutes (repère, pas un défaut).

@@ -1016,7 +1016,6 @@ return function(R, biblio)
 			local m = Instance.new("Model")
 			m.Name = `Racines{info.numero}`
 			m.Parent = dFormes
-			local def = info.params
 			local pts = info.pieces
 			for k = 2, #pts - 1 do
 				local a, b, c = pts[k - 1], pts[k], pts[k + 1]
@@ -1046,7 +1045,6 @@ return function(R, biblio)
 					Pieces.feuillage(m, Vector3.new(x, y, z), 4, 4, hasard(x, y, z, 2), Palette.feuillage)
 				end
 			end
-			local _ = def
 		elseif f == "bifurcation" then
 			-- La statue colossale de la fourche, dans la boucle du chemin sûr ; le chemin risqué passe à son pied.
 			local pts = info.pieces
@@ -1064,21 +1062,7 @@ return function(R, biblio)
 					loin, mx, mz = dd, e.x, e.z
 				end
 			end
-			local branche = {}
-			for _, d in info.branche:GetChildren() do
-				if d:IsA("BasePart") then
-					local p = d.CFrame.Position
-					table.insert(
-						branche,
-						{ x = p.X, z = p.Z, haut = p.Y + d.Size.Y / 2, hx = d.Size.X / 2, hz = d.Size.Z / 2 }
-					)
-				end
-			end
 			local sx, sz = (mx + cx / n) / 2, (mz + cz / n) / 2
-			local tous = table.clone(pts)
-			for _, b in branche do
-				table.insert(tous, b)
-			end
 			local m = Instance.new("Model")
 			m.Name = "StatueDeLaFourche"
 			m.Parent = dFormes
@@ -1105,7 +1089,6 @@ return function(R, biblio)
 					hasard(sx, info.bas, sz, 4)
 				)
 			end
-			local _ = tous
 		end
 	end
 
@@ -1917,6 +1900,10 @@ return function(R, biblio)
 			retires += 1
 		end
 	end
+
+	-- Nappes de garde communes là où les protections du monde ne couvrent pas une chute sur un tronçon déjà
+	-- franchi (Etages.garder, même règle que verifier-mondes.luau).
+	print(`Jungle : {Etages.garder(jungle, dossier("Gardes"))} nappes de garde communes`)
 
 	-- Statistiques de construction (lues dans la sortie de generer.luau).
 	local parties = 0

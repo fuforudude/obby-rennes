@@ -739,5 +739,301 @@ return function(R, biblio)
 		}
 	end
 
+	---------------------------------------------------------------------------------------------------------------
+	-- Nappes de garde communes (spec, « Forme d'un monde » ; contrôle « chute sur un tronçon franchi » de
+	-- verifier-mondes.luau, même règle) : de la pièce P, on ne doit pas tomber sur une pièce Q d'un tronçon déjà
+	-- franchi (checkpoint plus petit) d'un autre étage que celui de P et celui de son checkpoint, à moins de GARDE_MARGE
+	-- studs à plat de P, sans zone mortelle entre les deux. À appeler une fois la carte finie (pièces du chemin et zones
+	-- mortelles du monde posées) : pour chaque paire encore découverte, des bandes mortelles invisibles (« Garde »,
+	-- dans `parent`, mailles d'un stud) couvrent ce qui manque. Elles restent à GARDE_SAUT studs au-dessus du chemin
+	-- qu'elles couvrent (on ne les atteint pas d'en dessous ; une maille trop près d'une pièce plus basse est retirée,
+	-- le tronc touche alors la pièce ou la maille voisine), à 3 studs sous les pièces à hauteur de P à moins de 13 studs
+	-- (on en part, on y arrive), à 1,3 stud sous les pièces qu'elles frôlent, et loin du jet des geysers
+	-- (`options.geysers` : { { x, z, haut } }, jet de GARDE_GEYSER studs) ; sinon la génération échoue.
+	-- Aucun tirage aléatoire. Rend le nombre de bandes posées.
+	local GARDE_MARGE = 6 -- comme le contrôle
+	local GARDE_SAUT = 14.4 + 5 + 0.6 -- envol du double saut (outils/monde/physique.luau), le corps, du jeu
+	local GARDE_GEYSER = 24.5 + 5 + 1 -- levée d'un jet de geyser (verifier-mondes), le corps, du jeu
+	local GARDE_EPAISSEUR = 0.6
+	local GARDE_CORPS = 1 -- demi-largeur du tronc (comme le contrôle, CORPS_CHUTE)
+	local GARDE_PRES = 1.5 -- une pièce à moins d'1 stud du bord d'une maille (à son centre : 1 + 0,5), comme le Volcan
+	local function aabbY(cf, taille): (number, number)
+		local e = math.abs(cf.XVector.Y) * taille.X / 2
+			+ math.abs(cf.YVector.Y) * taille.Y / 2
+			+ math.abs(cf.ZVector.Y) * taille.Z / 2
+		return cf.Position.Y - e, cf.Position.Y + e
+	end
+	function Etages.garder(racine, parent, options: { geysers: { any }? }?): number
+		local pieces, mortels, checkpoints, etageCheckpoint = {}, {}, {}, {}
+		for _, d in racine:GetDescendants() do
+			if not d:IsA("BasePart") then
+				continue
+			end
+			if d:HasTag("Mortel") or d:HasTag("NiveauLave") then
+				local c, s = d.CFrame.Position, d.Size
+				table.insert(mortels, {
+					x1 = c.X - s.X / 2,
+					x2 = c.X + s.X / 2,
+					z1 = c.Z - s.Z / 2,
+					z2 = c.Z + s.Z / 2,
+					haut = c.Y + s.Y / 2,
+				})
+			end
+			local rang = tonumber(d.Name:match("^Pas(%d+)$") or "")
+			if not (rang or d.Name:match("^Bis%d+$")) then
+				continue
+			end
+			if not rang then
+				local f = d.Parent
+				while f and f:GetAttribute("Depart") == nil do
+					f = f.Parent
+				end
+				rang = (f :: any):GetAttribute("Depart")
+			end
+			local etage = d.Parent
+			while etage and etage:GetAttribute("Forme") == nil do
+				etage = etage.Parent
+			end
+			local cf, s = d.CFrame, d.Size
+			local c = cf.Position
+			local ex = math.abs(cf.XVector.X) * s.X / 2
+				+ math.abs(cf.YVector.X) * s.Y / 2
+				+ math.abs(cf.ZVector.X) * s.Z / 2
+			local ez = math.abs(cf.XVector.Z) * s.X / 2
+				+ math.abs(cf.YVector.Z) * s.Y / 2
+				+ math.abs(cf.ZVector.Z) * s.Z / 2
+			if d:HasTag("Helice") then
+				ex = math.sqrt(s.X * s.X + s.Z * s.Z) / 2
+				ez = ex
+			end
+			local haut = c.Y + s.Y / 2
+			local p = {
+				nom = d.Name,
+				rang = rang,
+				etage = etage,
+				x1 = c.X - ex,
+				x2 = c.X + ex,
+				z1 = c.Z - ez,
+				z2 = c.Z + ez,
+				hautMin = haut,
+				hautMax = haut,
+				bas = c.Y - s.Y / 2,
+				-- Fixe (ni ne bouge, ni ne disparaît, ni ne coule) : elle arrête la chute de qui tombe dessus.
+				arrete = if d:HasTag("Helice")
+						or d:HasTag("PlateformeMobile")
+						or d:HasTag("BlocRythme")
+						or d:HasTag("Effondrable")
+						or d:HasTag("Coulant")
+					then nil
+					else cf,
+				taille = s,
+			}
+			local dep = d:GetAttribute("Deplacement")
+			if dep and d:HasTag("PlateformeMobile") then
+				p.x1, p.x2 = math.min(p.x1, p.x1 + dep.X), math.max(p.x2, p.x2 + dep.X)
+				p.z1, p.z2 = math.min(p.z1, p.z1 + dep.Z), math.max(p.z2, p.z2 + dep.Z)
+				p.hautMin, p.hautMax = math.min(haut, haut + dep.Y), math.max(haut, haut + dep.Y)
+				p.bas = math.min(p.bas, p.bas + dep.Y)
+			end
+			table.insert(pieces, p)
+			if d:HasTag("Checkpoint") then
+				checkpoints[rang] = d:GetAttribute("Numero")
+				etageCheckpoint[d:GetAttribute("Numero")] = etage
+			end
+		end
+		-- Le tronçon d'une pièce : le dernier checkpoint au rang de son départ ou avant.
+		for _, p in pieces do
+			p.troncon = -1
+			for r, numero in checkpoints do
+				if r <= p.rang and numero > p.troncon then
+					p.troncon = numero
+				end
+			end
+		end
+		-- Distance à plat d'un point à une emprise : la pièce tournée si elle est fixe (ou une zone mortelle), sinon la
+		-- boîte de sa course.
+		local function distance(e, x: number, z: number): number
+			local dx, dz
+			local cf = e.arrete or e.cf
+			if cf then
+				local l = cf:PointToObjectSpace(Vector3.new(x, cf.Position.Y, z))
+				dx, dz = math.abs(l.X) - e.taille.X / 2, math.abs(l.Z) - e.taille.Z / 2
+			else
+				dx, dz = math.max(e.x1 - x, x - e.x2), math.max(e.z1 - z, z - e.z2)
+			end
+			dx, dz = math.max(0, dx), math.max(0, dz)
+			return math.sqrt(dx * dx + dz * dz)
+		end
+		local function ecart(a, b): number
+			local gx = math.max(0, a.x1 - b.x2, b.x1 - a.x2)
+			local gz = math.max(0, a.z1 - b.z2, b.z1 - a.z2)
+			return math.sqrt(gx * gx + gz * gz)
+		end
+		local geysers = options and options.geysers or {}
+		local nb = 0
+		for _, p in pieces do
+			for _, q in pieces do
+				if
+					q.troncon >= p.troncon
+					or q.etage == p.etage
+					or q.etage == etageCheckpoint[p.troncon]
+					or q.hautMax >= p.hautMin
+				then
+					continue
+				end
+				local zone = {
+					x1 = math.max(p.x1 - GARDE_MARGE, q.x1),
+					x2 = math.min(p.x2 + GARDE_MARGE, q.x2),
+					z1 = math.max(p.z1 - GARDE_MARGE, q.z1),
+					z2 = math.min(p.z2 + GARDE_MARGE, q.z2),
+				}
+				if zone.x1 > zone.x2 or zone.z1 > zone.z2 then
+					continue
+				end
+				-- Ce qui n'est pas encore couvert, point par point (un stud, comme le contrôle) : le corps (GARDE_CORPS de
+				-- demi-largeur) n'y touche ni une zone mortelle entre les deux, ni une pièce fixe du chemin entre les deux
+				-- (la chute s'y arrête : c'est une autre paire).
+				local function couvert(x: number, z: number): boolean
+					for _, m in mortels do
+						if m.haut > q.hautMax and m.haut <= p.hautMin and distance(m, x, z) <= GARDE_CORPS then
+							return true
+						end
+					end
+					for _, r in pieces do
+						if
+							r ~= p
+							and r.arrete
+							and r.hautMax > q.hautMax
+							and r.hautMax <= p.hautMin
+							and distance(r, x, z) <= GARDE_CORPS
+						then
+							return true
+						end
+					end
+					return false
+				end
+				local points = {}
+				local trou = { x1 = math.huge, x2 = -math.huge, z1 = math.huge, z2 = -math.huge }
+				for x = zone.x1, zone.x2 + 0.5, 1 do
+					x = math.min(x, zone.x2)
+					for z = zone.z1, zone.z2 + 0.5, 1 do
+						z = math.min(z, zone.z2)
+						if not couvert(x, z) then
+							table.insert(points, { x = x, z = z })
+							trou.x1, trou.x2 = math.min(trou.x1, x), math.max(trou.x2, x)
+							trou.z1, trou.z2 = math.min(trou.z1, z), math.max(trou.z2, z)
+						end
+					end
+				end
+				if #points == 0 then
+					continue
+				end
+				-- La hauteur du dessus de la nappe : sous les pièces à hauteur de P, loin au-dessus de celles qu'elle couvre.
+				local dessus = p.hautMin - 3
+				for _, r in pieces do
+					if ecart(r, trou) < 13 and r.hautMax >= p.hautMin - 6 then
+						dessus = math.min(dessus, r.hautMin - 3)
+					end
+				end
+				-- Une maille d'un stud par point. Une pièce à moins de GARDE_PRES d'une maille doit passer loin dessous
+				-- (GARDE_SAUT) ou au-dessus ; une pièce plus haute fait descendre la nappe, une plus basse retire la maille
+				-- (le corps touche alors cette pièce ou la maille voisine) ; Q elle-même trop près : impossible.
+				local gene = nil
+				local mailles
+				local refaire = true
+				while refaire and not gene do
+					refaire = false
+					mailles = {}
+					for _, pt in points do
+						local garder = true
+						for _, r in pieces do
+							if distance(r, pt.x, pt.z) >= GARDE_PRES then
+								continue
+							end
+							local dessous = r.hautMax + GARDE_SAUT <= dessus - GARDE_EPAISSEUR
+							local dessusR = r.bas - 1.3 >= dessus and r.hautMin - 3 >= dessus
+							if dessous or dessusR then
+								continue
+							elseif r == q then
+								gene = q.nom
+							elseif r.hautMin > q.hautMax + GARDE_SAUT + GARDE_EPAISSEUR + 3 then
+								dessus = math.min(r.bas - 1.3, r.hautMin - 3)
+								refaire = true
+							else
+								garder = false
+							end
+							break
+						end
+						if gene or refaire then
+							break
+						end
+						for _, g in geysers do
+							if
+								math.abs(g.x - pt.x) < 3
+								and math.abs(g.z - pt.z) < 3
+								and g.haut + GARDE_GEYSER > dessus - GARDE_EPAISSEUR
+							then
+								gene = "un geyser"
+							end
+						end
+						if garder then
+							table.insert(mailles, pt)
+						end
+					end
+				end
+				if not gene and dessus - GARDE_EPAISSEUR < q.hautMax + GARDE_SAUT then
+					gene = q.nom
+				end
+				-- Les mailles d'une même colonne qui se touchent forment une bande.
+				local bandes = {}
+				if not gene then
+					table.sort(mailles, function(u, v)
+						return if u.x == v.x then u.z < v.z else u.x < v.x
+					end)
+					for _, pt in mailles do
+						local b = bandes[#bandes]
+						if b and b.x == pt.x and pt.z - b.z2 <= 1.01 then
+							b.z2 = pt.z
+						else
+							table.insert(bandes, { x = pt.x, z1 = pt.z, z2 = pt.z })
+						end
+					end
+					for _, b in bandes do
+						local n = Instance.new("Part")
+						n.Name = "Garde"
+						n.Anchored, n.CanCollide, n.CanQuery, n.CastShadow = true, false, false, false
+						n.Transparency = 1
+						n.Size = Vector3.new(1, GARDE_EPAISSEUR, b.z2 - b.z1 + 1)
+						n.CFrame = R.CFrame.new(b.x, dessus - GARDE_EPAISSEUR / 2, (b.z1 + b.z2) / 2)
+						n:AddTag("Mortel")
+						n.Parent = parent
+						table.insert(mortels, { cf = n.CFrame, taille = n.Size, haut = dessus })
+						nb += 1
+					end
+					-- Ce que les mailles retirées laissent : le corps doit encore toucher une maille ou une pièce.
+					for _, pt in points do
+						if not couvert(pt.x, pt.z) then
+							gene = string.format("un trou en (%.0f, %.0f) près d'une pièce trop proche", pt.x, pt.z)
+							break
+						end
+					end
+				end
+				if gene then
+					error(
+						string.format(
+							"nappe de garde impossible sous %s (tronçon %d) au-dessus de %s (tronçon %d) : gênée par %s",
+							p.nom,
+							p.troncon,
+							q.nom,
+							q.troncon,
+							gene
+						)
+					)
+				end
+			end
+		end
+		return nb
+	end
+
 	return Etages
 end

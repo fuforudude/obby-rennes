@@ -2089,6 +2089,10 @@ return function(R, biblio)
 		end
 	end
 
+	-- Nappes de garde communes là où les protections du monde ne couvrent pas une chute sur un tronçon déjà
+	-- franchi (Etages.garder, même règle que verifier-mondes.luau).
+	print(`Glace : {Etages.garder(glace, dZones)} nappes de garde communes`)
+
 	-- Statistiques de construction (lues dans la sortie de generer.luau).
 	local parties = 0
 	for _, d in glace:GetDescendants() do
