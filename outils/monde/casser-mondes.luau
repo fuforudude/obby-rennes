@@ -15,7 +15,7 @@
 --   coulant-checkpoint Ciel : le checkpoint 3 coule                  -> verifier-mondes : « checkpoint sur une pièce qui bouge »
 --   coulant-profond    Ciel : Pas010 coule de 12 studs, le saut suivant part du fond -> verifier-mondes : « impossible »
 --   glace-courte       Ciel : Pas010 glissante, inertie 3            -> verifier-mondes : « sol glissant de »
---   zigzag             Ciel coupé après son checkpoint 14 (5 étages) -> verifier-mondes : « zigzag : 5 étages »
+--   zigzag             Ciel coupé après son checkpoint 10 (5 étages) -> verifier-mondes : « zigzag : 5 étages »
 --   checkpoint-sautable Ciel : copie sans tag du checkpoint 3, 0,2 stud sous lui -> verifier-mondes : « checkpoint 3 (…) sautable »
 --   helice-large       Usine : une hélice portée à 24 × 24 studs   -> verifier-mondes : « studs de rayon »
 --   tapis-vent         Usine : un vent posé sur un tapis roulant   -> verifier-mondes : « tapis roulant sous le vent »
@@ -257,8 +257,10 @@ local pannes: { [string]: () -> string } = {
 		return `{p.Name} glissante (inertie 3)`
 	end,
 	zigzag = function()
-		-- Le Ciel arrêté au checkpoint 14, sur son 5e étage : un étage de moins que le minimum, et pas d'arrivée.
-		local rang = tonumber(checkpoint(14).Name:match("^Pas(%d+)$"))
+		-- Le Ciel arrêté au checkpoint 10, au bout de sa bifurcation : 5 étages au sens du zigzag (les îlots, le couloir
+		-- prolongé par la 1re branche des épingles, les 2e et 3e branches, la 4e prolongée par la bifurcation), un de moins
+		-- que le minimum, et pas d'arrivée.
+		local rang = tonumber(checkpoint(10).Name:match("^Pas(%d+)$"))
 		local apres = {}
 		for _, d in modele:GetDescendants() do
 			local r = tonumber(d.Name:match("^Pas(%d+)$") or "")
@@ -269,7 +271,7 @@ local pannes: { [string]: () -> string } = {
 		for _, d in apres do
 			d:Destroy()
 		end
-		return "Ciel coupé après son checkpoint 14 (5 étages)"
+		return "Ciel coupé après son checkpoint 10 (5 étages)"
 	end,
 	["bifurcation-saut"] = function()
 		local p = trouver(function(d)

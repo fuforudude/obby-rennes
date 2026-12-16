@@ -225,7 +225,7 @@ const cassees = [
   ["casser-mondes", "preavis-court", "verifier-mondes", ["Geyser aux attributs refusés par le jeu"], "seul"],
   ["casser-mondes", "coulant-checkpoint", "verifier-mondes", ["checkpoint sur une pièce qui bouge"], "seul"],
   ["casser-mondes", "coulant-profond", "verifier-mondes", ["saut Pas010 -> Pas011 impossible"], "seul"],
-  ["casser-mondes", "glace-courte", "verifier-mondes", ["sol glissant de 9.5 studs dans le sens du saut"], "seul"],
+  ["casser-mondes", "glace-courte", "verifier-mondes", ["sol glissant de 15.8 studs dans le sens du saut"], "seul"],
   ["casser-mondes", "zigzag", "verifier-mondes", ["zigzag : 5 étages", "pas par le checkpoint 24"]],
   // Mondes refaits avec le catalogue des étages (outils/monde/Etages.luau, spec vague 2b) : la Jungle.
   ["casser-mondes", "bifurcation-saut", "verifier-mondes", ["saut Bis002 -> Bis003"]],

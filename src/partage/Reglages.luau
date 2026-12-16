@@ -17,7 +17,7 @@ local Reglages = {
 	-- outils/tests/verifier-planchers.luau (lancé par tout-verifier) : une carte qui change le fait échouer avec la valeur
 	-- à mettre ici. Un monde absent de cette table n'est jamais classé.
 	MONDE_TEMPS_MIN_CLASSABLE = table.freeze({
-		ciel = 66,
+		ciel = 75,
 		usine = 84,
 		glace = 48,
 		jungle = 65,
