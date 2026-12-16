@@ -21,7 +21,7 @@ local Reglages = {
 		usine = 84,
 		glace = 48,
 		jungle = 65,
-		volcan = 51,
+		volcan = 63,
 	} :: { [string]: number }),
 
 	-- Aura : la mécanique centrale. Chaque checkpoint rapporte AURA_BASE × la série (checkpoints enchaînés sans

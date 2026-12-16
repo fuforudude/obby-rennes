@@ -87,7 +87,7 @@ local VITESSE_ARRIVEE = 16 * Reglages.COURSE_FACTEUR
 local ETAGES_MIN, DEMI_TOUR, ETAGE_MONTEE = 6, 12, 4
 -- Variété des étages (spec 2026-12-15-agrandissement-vague2, « Vague 2b ») : imposée aux mondes refaits avec le
 -- catalogue outils/monde/Etages.luau. Ajouter ici l'id d'un monde dans le commit qui le refait.
-local REFAITS: { [string]: boolean } = { jungle = true }
+local REFAITS: { [string]: boolean } = { jungle = true, volcan = true }
 local LONGUEUR_MIN = 6000 -- studs : 15 à 25 min de jeu (critère 12)
 local FORMES_MIN = 4
 local SAUTS_IDENTIQUES_MAX, ECART_IDENTIQUE = 3, 0.1
