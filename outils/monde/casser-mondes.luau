@@ -21,6 +21,14 @@
 --   tapis-vent         Usine : un vent posé sur un tapis roulant   -> verifier-mondes : « tapis roulant sous le vent »
 --   course-solide      Ciel : un bloc fixe au bout de la course d'une plateforme mobile -> verifier-mondes : « sa course traverse »
 --   mur-mobile         Ciel : un mur en travers du saut vers une plateforme mobile -> verifier-mondes : « couloir rejoué »
+-- Mondes refaits avec le catalogue des étages (outils/monde/Etages.luau, spec vague 2b), sur monde/Jungle.rbxm :
+--   bifurcation-saut   Bis003 du chemin risqué montée de 20 studs  -> verifier-mondes : « saut Bis002 -> Bis003 »
+--   bifurcation-checkpoint la jonction reportée après le checkpoint suivant -> verifier-mondes : « entre la fourche et la jonction »
+--   sans-bifurcation   le dossier Bifurcation retiré               -> verifier-mondes : « aucune bifurcation »
+--   courte             Jungle coupée après son checkpoint 16       -> verifier-mondes : « longueur du chemin : »
+--   formes-affilee     l'étage 7 (couloir) marqué « tour » comme le 6 -> verifier-mondes : « d'affilée »
+--   formes-pauvres     les étages marqués couloir, îlots, spirale tour à tour -> verifier-mondes : « 3 formes d'étage »
+--   sauts-identiques   Pas009 à Pas012 alignés sur Pas008, même taille, même vide -> verifier-mondes : « sauts identiques »
 -- Le fichier écrit est jetable ; on le passe en premier argument au contrôle.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -49,6 +57,13 @@ local SOURCES = {
 	["coulant-profond"] = "monde/Ciel.rbxm",
 	["glace-courte"] = "monde/Ciel.rbxm",
 	zigzag = "monde/Ciel.rbxm",
+	["bifurcation-saut"] = "monde/Jungle.rbxm",
+	["bifurcation-checkpoint"] = "monde/Jungle.rbxm",
+	["sans-bifurcation"] = "monde/Jungle.rbxm",
+	courte = "monde/Jungle.rbxm",
+	["formes-affilee"] = "monde/Jungle.rbxm",
+	["formes-pauvres"] = "monde/Jungle.rbxm",
+	["sauts-identiques"] = "monde/Jungle.rbxm",
 }
 local source = SOURCES[panne]
 assert(source, `panne « {panne} » inconnue (voir l'en-tête de ce fichier)`)
@@ -255,6 +270,83 @@ local pannes: { [string]: () -> string } = {
 			d:Destroy()
 		end
 		return "Ciel coupé après son checkpoint 14 (5 étages)"
+	end,
+	["bifurcation-saut"] = function()
+		local p = trouver(function(d)
+			return d.Name == "Bis003"
+		end, "Bis003")
+		p.CFrame = p.CFrame + Vector3.new(0, 20, 0)
+		return `{p:GetFullName()} montée de 20 studs`
+	end,
+	["bifurcation-checkpoint"] = function()
+		local f = trouver(function(d)
+			return d.Name == "Bifurcation" and d:GetAttribute("Retour") ~= nil
+		end, "dossier Bifurcation")
+		local apres
+		for n = 1, 24 do
+			local cp = checkpoint(n)
+			local r = tonumber(cp.Name:match("^Pas(%d+)$")) :: number
+			if r > f:GetAttribute("Retour") then
+				apres = r
+				break
+			end
+		end
+		f:SetAttribute("Retour", apres + 1)
+		return `jonction de {f:GetFullName()} reportée à Pas{apres + 1}, après un checkpoint`
+	end,
+	["sans-bifurcation"] = function()
+		local f = trouver(function(d)
+			return d.Name == "Bifurcation" and d:GetAttribute("Retour") ~= nil
+		end, "dossier Bifurcation")
+		f:Destroy()
+		return "chemin risqué retiré"
+	end,
+	courte = function()
+		local rang = tonumber(checkpoint(16).Name:match("^Pas(%d+)$"))
+		local apres = {}
+		for _, d in modele:GetDescendants() do
+			local r = tonumber(d.Name:match("^Pas(%d+)$") or "")
+			if r and r > rang then
+				table.insert(apres, d)
+			end
+		end
+		for _, d in apres do
+			d:Destroy()
+		end
+		return "Jungle coupée après son checkpoint 16"
+	end,
+	["formes-affilee"] = function()
+		local e = trouver(function(d)
+			return d.Name == "Etage7" and d:GetAttribute("Forme") ~= nil
+		end, "Etage7")
+		e:SetAttribute("Forme", "tour")
+		return "Etage7 marqué « tour », comme Etage6"
+	end,
+	["formes-pauvres"] = function()
+		local cycle = { "couloir", "ilots", "spirale" }
+		for _, d in modele:GetDescendants() do
+			local n = tonumber(d.Name:match("^Etage(%d+)$") or "")
+			if n and d:GetAttribute("Forme") ~= nil then
+				d:SetAttribute("Forme", cycle[(n - 1) % 3 + 1])
+			end
+		end
+		return "étages marqués couloir, îlots, spirale tour à tour"
+	end,
+	["sauts-identiques"] = function()
+		local function pas(n: number)
+			local nom = string.format("Pas%03d", n)
+			return trouver(function(d)
+				return d.Name == nom
+			end, nom)
+		end
+		local a, b = pas(8), pas(9)
+		local ecart = math.abs(b.CFrame.Position.X - a.CFrame.Position.X) - (a.Size.X + b.Size.X) / 2
+		for n = 9, 12 do
+			local p = pas(n)
+			p.Size = a.Size
+			p.CFrame = a.CFrame + Vector3.new((n - 8) * (a.Size.X + ecart), 0, 0)
+		end
+		return string.format("Pas009 à Pas012 alignés sur Pas008, vide %.1f", ecart)
 	end,
 }
 

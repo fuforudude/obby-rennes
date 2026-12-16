@@ -1,31 +1,42 @@
--- Construction « Jungle » : le monde 5 (spec docs/specs/2026-12-15-agrandissement-vague2.md, critères 4 à 8 ; contrats
+-- Construction « Jungle » : le monde 5 (spec docs/specs/2026-12-15-agrandissement-vague2.md, critères 4 à 16 ; contrats
 -- docs/contrats-mondes.md, « Brancher un monde parcours »). `return function(R, biblio) … return modele end`, appelé par
--- outils/monde/generer.luau. Contrôle : outils/monde/verifier-mondes.luau.
+-- outils/monde/generer.luau. Le chemin est posé par le catalogue des formes d'étage (outils/monde/Etages.luau).
+-- Contrôle : outils/monde/verifier-mondes.luau.
 --
 -- Ambiance : un cénote, gouffre de la jungle au fond duquel dort un lac turquoise, au cœur d'un temple perdu, un
--- après-midi humide. Le chemin part du lac et remonte le gouffre en zigzag, sept étages de ruines suspendues, jusqu'au
--- sanctuaire. Thème Jungle du kit (kit/src/Themes/Jungle/) : palette, ambiance (posée par src/client/Ambiance.luau),
--- décors et obstacles habillés.
+-- après-midi humide. Le chemin part du lac et remonte le gouffre en dix étages de formes différentes jusqu'au
+-- sanctuaire, au ras de la canopée. Thème Jungle du kit (kit/src/Themes/Jungle/) : palette, ambiance (posée par
+-- src/client/Ambiance.luau), décors et obstacles habillés.
 -- Palette : grès doré (ce qui se marche), bois orangé (ce qui bouge), carmin (ce qui frappe), verts sourds du
 -- feuillage, pierre moussue, eau turquoise ; un accent par étage (jade, orchidée, or, lagon, corail).
--- Matières : grès, pavés, planches et bois (chemin) ; ardoise, roche, herbe, feuilles, boue, verre d'eau (décor).
+-- Matières : grès, pavés, planches, bois, herbe des îlots (chemin) ; ardoise, roche, herbe, feuilles, boue, verre d'eau.
 --
 -- Plan de détail (à trois échelles) :
--- - grand : parois du gouffre (110 studs) et leur bord planté de grands arbres, lac, trois fromagers géants et trois
---   tours du temple aux virages, le sanctuaire à l'arrivée, trois cascades, collines et volcan à l'horizon ;
+-- - grand : parois du gouffre et leur bord planté de grands arbres, lac, le fromager creux (passage marquant), deux tours
+--   du temple, deux rampes de racines, la statue colossale de la fourche, le sanctuaire à l'arrivée, trois cascades,
+--   collines et volcan à l'horizon ;
 -- - moyen : dessous de chaque dalle (roche renversée et racines, ou pilier noyé), totems, statues, colonnes et ruines
---   noyées, branches tendues au-dessus du vide, braseros des balises ;
+--   noyées, branches tendues au-dessus du vide, braseros des balises, vasques des radeaux suspendus ;
 -- - petit : lianes, nénuphars, roseaux, troncs flottants, champignons lumineux, fougères, papillons, lucioles, oiseaux.
 --
--- Le chemin (pièces « Pas<rang> ») : 24 étapes, 7 étages qui montent de 14 studs (étage 1 au ras du lac, puis demi-tour
--- par les marches d'un fromager ou d'une tour, et retour au-dessus, 36 studs plus au fond). Difficulté en dents de scie
--- (facile en début d'étage, plus dur à la fin ; chaque étage commence plus dur que le précédent).
---   d dalle · l poutre · R radeau qui coule (Coulant) · T dalle balayée par un tronc qui roule (Rouleau) · S dalle sous
---   les lances du temple (Marteau) · P plateforme à lianes (PlateformeMobile) · M roue qui tourne (Helice) · E planches
---   qui s'effondrent (Effondrable) · B pierre qui disparaît (BlocRythme) · ^ demi-tour qui monte à l'étage suivant
--- Checkpoints : tag « Checkpoint », attributs « Numero » (0..24) et « Monde » = « jungle », toujours sur une ligne droite.
--- Tout le décor se traverse (aucune prise hors du chemin : on ne court-circuite rien, une chute ramène au checkpoint) ;
--- rien de ce qui se traverse ne touche une pièce du chemin (1,2 stud de vide au moins, outils/monde/verifier-bords.luau).
+-- Les étages (24 étapes, Etages.luau ; « forme » = attribut Forme du dossier Etage<n>) :
+--   1 couloir      le lac, au ras de l'eau (radeau puis tronc, chacun seul)       étapes 1-3
+--   2 épingles     la rampe des racines (planches qui s'effondrent, pierres de lune) 4-5
+--   3 îlots        les îlots suspendus (plateformes à lianes, combinaisons)          6-8
+--   4 spirale      LE FROMAGER CREUX, passage marquant : on monte dans l'arbre        9-11
+--   5 bifurcation  la statue : tour long et sûr, ou tout droit sous les lances       12-13
+--   6 tour         la première tour du temple, sauts courts                          14-15
+--   7 couloir      la galerie des gardiens (lances et troncs combinés)               16-18
+--   8 épingles     les marches d'or                                                  19-20
+--   9 tour         la tour des singes                                                21-22
+--  10 îlots        DÉFI FINAL : les jardins du sanctuaire, tout combiné et durci     23-24
+-- Lettres des recettes : d dalle · l poutre · R radeau qui coule (Coulant) · T dalle balayée par un tronc qui roule
+-- (Rouleau) · S dalle sous les lances du temple (Marteau) · P plateforme à lianes (PlateformeMobile) · M roue qui tourne
+-- (Helice) · E planches qui s'effondrent (Effondrable) · B pierre qui disparaît (BlocRythme).
+-- Chaque obstacle paraît d'abord seul et facile (R 1, T 2, E 4, B 5, P 6, M 9, S 11), puis combiné, puis durci.
+-- Checkpoints : zones de repos (14 studs, sans obstacle), tag « Checkpoint », attributs « Numero » (0..24) et
+-- « Monde » = « jungle ». Tout le décor se traverse (aucune prise hors du chemin) ; rien de ce qui se traverse ne touche
+-- une pièce du chemin (1,2 stud de vide au moins, outils/monde/verifier-bords.luau).
 return function(R, biblio)
 	local Instance, Vector3, Color3, CFrame, Enum = R.Instance, R.Vector3, R.Color3, R.CFrame, R.Enum
 	local NumberRange, NumberSequence, ColorSequence, Vector2 =
@@ -33,8 +44,7 @@ return function(R, biblio)
 	local bloc, fantome, boule, cylindre, piece =
 		biblio.bloc, biblio.fantome, biblio.boule, biblio.cylindre, biblio.piece
 	local contour, etiqueter, etiquette, texte = biblio.contour, biblio.etiqueter, biblio.etiquette, biblio.texte
-	local Chaine = biblio.chaine
-	local videTenable = Chaine.videTenable
+	local Etages = require("./Etages")(R, biblio)
 
 	-- Le thème Jungle du kit, chargé comme le chargent les contrôles (outils/monde/physique.luau).
 	local Physique = require("./physique")
@@ -49,7 +59,7 @@ return function(R, biblio)
 		kit("Obstacles.RadeauCoulant"),
 		kit("Obstacles.TroncRoulant")
 
-	math.randomseed(20261215)
+	math.randomseed(20261216)
 	local function entre(a: number, b: number): number
 		return a + (b - a) * math.random()
 	end
@@ -64,16 +74,14 @@ return function(R, biblio)
 	local ID = "jungle"
 	local CX, CZ = 9000, 0 -- loin du Ciel (x 3000), de l'Usine (6000), de la Glace (12000) et du Volcan (15000)
 	local EAU = 150 -- surface du lac
-	local BASE = EAU + 2.6 -- dessus des dalles de l'étage 1
-	local MONTEE_ETAGE, RECUL = 14, 36 -- un étage : 14 studs plus haut, 36 plus au fond (vers -Z)
-	local XA, XB = CX - 190, CX + 190 -- bouts des étages
-	local Z1 = CZ + 108
-	local BORD = EAU + 112 -- haut des parois du gouffre
-	local GX, GZ = 300, 232 -- demi-emprise intérieure du gouffre
+	local BASE = EAU + 2.6 -- dessus des dalles du premier étage
 
 	local CHEMIN, OBSTACLE, DANGER = Palette.chemin, Palette.obstacle, Palette.danger
 	local ACCENTS = Palette.accents
 	local OR = ACCENTS[3]
+	local function accentDe(etage: number?)
+		return ACCENTS[((etage or 1) - 1) % #ACCENTS + 1]
+	end
 
 	local jungle = Instance.new("Model")
 	jungle.Name = "Jungle"
@@ -84,11 +92,10 @@ return function(R, biblio)
 		f.Parent = parent or jungle
 		return f
 	end
-	local dChemin = dossier("Chemin")
-	local dObstacles = dossier("Obstacles")
+	local dChemin = dossier("Chemin") -- les étages (Etage<n>) et leurs pièces
 	local dDecor = dossier("Decor")
 	local dDessous = dossier("Dessous", dDecor)
-	local dTournants = dossier("Tournants", dDecor)
+	local dFormes = dossier("Formes", dDecor)
 	local dGouffre = dossier("Gouffre", dDecor)
 	local dLac = dossier("Lac", dDecor)
 	local dVie = dossier("Vie", dDecor)
@@ -125,19 +132,6 @@ return function(R, biblio)
 	end
 	local function hasard(x: number, y: number, z: number, n: number)
 		return Pieces.hasard(CFrame.new(x, y, z), n)
-	end
-
-	-- Les emprises du chemin (pour garder le décor à distance).
-	local emprises = {}
-	local function loinDuChemin(x: number, y: number, z: number, marge: number): boolean
-		for _, e in emprises do
-			local gx = math.max(0, math.abs(x - e.x) - e.hx)
-			local gz = math.max(0, math.abs(z - e.z) - e.hz)
-			if gx * gx + gz * gz < marge * marge and y > e.haut - 40 and y < e.haut + 30 then
-				return false
-			end
-		end
-		return true
 	end
 
 	---------------------------------------------------------------------------------------------------------------
@@ -209,51 +203,9 @@ return function(R, biblio)
 	end
 
 	---------------------------------------------------------------------------------------------------------------
-	-- Étapes : nom (vu par le joueur sur la balise), recette. Étages : nombre d'étapes de chacun.
-	local ETAPES = {
-		{ "Le gué", "ddddRdd" },
-		{ "Troncs à la dérive", "dldTdd" },
-		{ "Radeaux", "dRdRRdd" },
-		{ "Le grand fromager", "^dPdd" },
-		{ "Planches pourries", "dEdSdd" },
-		{ "Lianes", "dPdTdd" },
-		{ "L'escalier du temple", "^dBBd" },
-		{ "La vasque", "dRRRd" },
-		{ "Les lances", "dSdESd" },
-		{ "Pierres de lune", "dBBdd" },
-		{ "Les racines", "^dMdd" },
-		{ "Éboulis de troncs", "dTdPdTd" },
-		{ "Le pendule", "dSdSdBBd" },
-		{ "Le figuier", "^dPd" },
-		{ "Les bassins", "dRRd" },
-		{ "La roue", "dMEd" },
-		{ "Les gardiens", "dSdTSd" },
-		{ "La tour des singes", "^dBBBd" },
-		{ "Lianes folles", "dPPdEd" },
-		{ "Avalanche", "dTdTdTd" },
-		{ "Les marches d'or", "^dSd" },
-		{ "Radeaux maudits", "dRRPd" },
-		{ "Le couloir des lances", "dSdSBBd" },
-		{ "Le sanctuaire", "MdTdP" },
-	}
-	local ETAGES = { 3, 3, 4, 3, 4, 3, 4 }
-	local ARRIVEE = "Cœur du temple"
-	local NB = #ETAPES -- 24 = Mondes.obtenir("jungle").nbEtapes
-
-	local function zEtage(f: number): number
-		return Z1 - (f - 1) * RECUL
-	end
-	local function yEtage(f: number): number
-		return BASE + (f - 1) * MONTEE_ETAGE
-	end
-	local function sensEtage(f: number): number
-		return if f % 2 == 1 then 1 else -1
-	end
-
-	---------------------------------------------------------------------------------------------------------------
-	-- Le dessous d'une pièce : pilier noyé au ras du lac, sinon roche renversée et racines qui pendent ; toujours
-	-- 1,2 stud sous elle.
-	local function dessous(x: number, bas: number, z: number, hx: number, hz: number)
+	-- Le dessous d'une pièce : pilier noyé au ras du lac, sinon roche renversée et racines qui pendent (console de
+	-- champignon dans le fromager creux) ; toujours 1,2 stud sous elle.
+	local function dessous(x: number, bas: number, z: number, hx: number, hz: number, style: string?)
 		local y = bas - 1.2
 		local h = hasard(x, y, z, 7)
 		local yr = bas - 1.7 -- la roche penchée garde 1,2 stud de vide même à ses coins
@@ -281,7 +233,46 @@ return function(R, biblio)
 			)
 			return
 		end
+		if style == "tour" then
+			-- Corbeau de pierre sous la marche, dans son aplomb (les marches de la tour sont serrées).
+			piece(
+				dDessous,
+				"Corbeau",
+				hx * 1.6,
+				2.4,
+				hz * 1.6,
+				CFrame.new(x, yr - 1.2, z),
+				nuance(Palette.pierre[3], 0.06),
+				Enum.Material.Sandstone
+			)
+			return
+		end
+		if style == "spirale" then
+			-- Console de champignon géant, accrochée sous la marche.
+			cylindre(
+				dDessous,
+				"Console",
+				1.6,
+				math.max(hx, hz) * 2.2,
+				CFrame.new(x, yr - 0.6, z) * biblio.DEBOUT,
+				nuance(choisir(Palette.champignon), 0.08),
+				Enum.Material.Fabric
+			)
+			cylindre(
+				dDessous,
+				"Pied",
+				4,
+				1.4,
+				CFrame.new(x, yr - 3.2, z) * biblio.DEBOUT,
+				nuance(Palette.champignon[2], 0.06),
+				Enum.Material.Fabric
+			)
+			return
+		end
 		local l, p = hx * entre(1.4, 1.8), hz * entre(1.4, 1.8)
+		if style == "ilots" then
+			l, p = hx * entre(1.9, 2.3), hz * entre(1.9, 2.3) -- l'îlot : un gros rocher flottant
+		end
 		piece(
 			dDessous,
 			"Roche",
@@ -323,20 +314,26 @@ return function(R, biblio)
 		end
 	end
 
-	-- Dalle du chemin. `style` : « gres », « pave », « poutre ».
-	local accent = ACCENTS[1]
-	local function dalle(x: number, haut: number, z: number, hx: number, hz: number, style: string)
-		local materiau = if style == "pave"
-			then Enum.Material.Cobblestone
-			elseif style == "poutre" then Enum.Material.WoodPlanks
-			else Enum.Material.Sandstone
-		local couleur = if style == "poutre"
-			then CHEMIN:Lerp(Palette.ecorce[2], 0.3)
-			elseif style == "pave" then nuance(CHEMIN:Lerp(Palette.pierre[3], 0.25), 0.04)
-			else nuance(CHEMIN, 0.05)
-		local p = bloc(dChemin, "Pas", hx * 2, 1.2, hz * 2, x, haut, z, couleur, materiau)
-		contour(p, accent, 0.07)
-		dessous(x, haut - 1.2, z, hx, hz)
+	-- Dalle du chemin, au centre (ctx.x, ctx.z), dessus à ctx.haut, demi-tailles ctx.hx, ctx.hz. Matière selon la forme.
+	local function dalle(ctx, style: string?)
+		style = style or ctx.style
+		local materiau, couleur = Enum.Material.Sandstone, nuance(CHEMIN, 0.05)
+		if style == "poutre" then
+			materiau, couleur = Enum.Material.WoodPlanks, CHEMIN:Lerp(Palette.ecorce[2], 0.3)
+		elseif style == "ilots" then
+			materiau, couleur = Enum.Material.LeafyGrass, nuance(Palette.mousse:Lerp(CHEMIN, 0.35), 0.06)
+		elseif style == "spirale" then
+			materiau, couleur = Enum.Material.Wood, nuance(Palette.champignon[2]:Lerp(CHEMIN, 0.4), 0.05)
+		elseif style == "tour" then
+			materiau, couleur = Enum.Material.Slate, nuance(CHEMIN:Lerp(Palette.pierre[3], 0.45), 0.04)
+		elseif style == "epingles" then
+			materiau, couleur = Enum.Material.Wood, nuance(CHEMIN:Lerp(Palette.ecorce[2], 0.45), 0.05)
+		elseif style == "carrefour" or style == "jonction" or (ctx.indice or 0) % 3 == 0 then
+			materiau, couleur = Enum.Material.Cobblestone, nuance(CHEMIN:Lerp(Palette.pierre[3], 0.25), 0.04)
+		end
+		local p = bloc(ctx.dossier, "Pas", ctx.hx * 2, 1.2, ctx.hz * 2, ctx.x, ctx.haut, ctx.z, couleur, materiau)
+		contour(p, accentDe(ctx.etage), 0.07)
+		dessous(ctx.x, ctx.haut - 1.2, ctx.z, ctx.hx, ctx.hz, style)
 		return p
 	end
 
@@ -357,11 +354,13 @@ return function(R, biblio)
 		end
 	end
 
-	local function balise(numero: number, x: number, haut: number, z: number, nom: string)
-		local final = numero == NB
-		local h = if final or numero == 0 then 9 else 6
+	-- Checkpoint : zone de repos large, sans obstacle, socle de temple à gradins, quatre torches.
+	local torches = {}
+	local function balise(ctx)
+		local numero, h, x, haut, z = ctx.numero, ctx.hx, ctx.x, ctx.haut, ctx.z
+		local accent = accentDe(ctx.etage)
 		local p = bloc(
-			dChemin,
+			ctx.dossier,
 			"Pas",
 			h * 2,
 			1.4,
@@ -369,22 +368,22 @@ return function(R, biblio)
 			x,
 			haut,
 			z,
-			if final then OR else biblio.couleurs.checkpoint,
+			if ctx.final then OR else biblio.couleurs.checkpoint,
 			Enum.Material.Sandstone
 		)
-		p:SetAttribute("Numero", numero)
-		p:SetAttribute("Monde", ID)
-		etiqueter(p, "Checkpoint")
 		contour(p, OR, 0.12)
 		local marque =
-			fantome(bloc(dChemin, `Marque{numero}`, 4, 0.05, 4, x, haut + 0.05, z, Palette.lueur, Enum.Material.Neon))
+			fantome(bloc(p, `Marque{numero}`, 4, 0.05, 4, x, haut + 0.05, z, Palette.lueur, Enum.Material.Neon))
 		texte(Enum.NormalId.Top, tostring(numero), Color3.fromRGB(20, 40, 30), Color3.fromRGB(255, 255, 255)).Parent =
 			marque
-		etiquette(marque, if numero == 0 then nom else `{numero} · {nom}`, OR, 6, 300)
+		etiquette(marque, if numero == 0 then ctx.nom else `{numero} · {ctx.nom}`, OR, 6, 300)
 		for k, c in { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } } do
-			torche(x + c[1] * (h + 1.8), haut, z + c[2] * (h + 1.8), k % 2 == 1)
+			-- Posées après le chemin, là où elles ne frôlent aucune autre pièce.
+			table.insert(
+				torches,
+				{ x = x + c[1] * (h + 1.8), haut = haut, z = z + c[2] * (h + 1.8), eclaire = k % 2 == 1 }
+			)
 		end
-		-- Socle de temple à gradins, sous la balise.
 		for k = 1, 3 do
 			piece(
 				dDessous,
@@ -407,71 +406,49 @@ return function(R, biblio)
 			accent,
 			Enum.Material.Sandstone
 		)
-		Pieces.liane(
-			dDessous,
-			Vector3.new(x + h * 0.5, haut - 5, z - h * 0.4),
-			entre(6, 12),
-			0.3,
-			hasard(x, haut, z, 3)
-		)
+		if ctx.forme ~= "spirale" and ctx.forme ~= "tour" then
+			Pieces.liane(
+				dDessous,
+				Vector3.new(x + h * 0.5, haut - 5, z - h * 0.4),
+				entre(6, 12),
+				0.3,
+				hasard(x, haut, z, 3)
+			)
+		end
 		return p
 	end
 
 	---------------------------------------------------------------------------------------------------------------
-	-- Le chemin.
-	local chaine = Chaine.nouvelle()
-	local function ajouter(part, emprise: any?)
-		chaine.ajouter(part, emprise)
-		local e = chaine.prec
-		table.insert(emprises, { x = e.x, z = e.z, haut = e.haut, hx = e.hx, hz = e.hz })
-	end
-
-	local x0, z0 = XA, Z1
-	ajouter(balise(0, x0, yEtage(1), z0, "Jungle"))
-
-	local fC = 1 -- étage courant (direction, hauteur visée)
-	local phase = 0 -- instant où la pièce mobile précédente est au bout de sa course
-	local precMobile = false
-	local precCoule = 0 -- profondeur du radeau précédent (le saut qui en part se juge depuis son fond)
-	local decalageBloc = 0
+	-- Les obstacles (Etages.luau : taille, poser, réglages du saut).
 	local nb = { R = 0, T = 0, S = 0, P = 0, M = 0, E = 0, B = 0 }
-	local etagesX = {} -- bouts de chaque étage, pour le décor des virages
-
-	local function zCible(x: number, f: number): number
-		return zEtage(f) + 3.5 * math.sin((x - CX) * 0.03 + f * 1.7)
-	end
-	local function cap()
-		local s = sensEtage(fC)
-		local xs = chaine.prec.x + s * 16
-		return s, (zCible(xs, fC) - chaine.prec.z) / 16
-	end
-	local function monteeVers(): number
-		local cible = yEtage(fC) + 1.2 * math.sin((chaine.prec.x - CX) * 0.05 + fC)
-		local montee = math.clamp((cible - chaine.prec.haut) * 0.6 + entre(-0.6, 0.6), -1.5, 1.5)
-		if fC == 1 then
-			-- Au ras du lac, le dessous d'une dalle reste à plus d'un stud de l'eau (bords).
-			montee = math.max(montee, EAU + 2.5 - chaine.prec.haut)
+	-- Le vecteur `v` ramené à l'axe X ou Z le plus proche (les dalles sont alignées sur les axes : ce qui les balaie
+	-- aussi, sinon il en couvre la diagonale et laisse moins de temps pour passer).
+	local function aligner(v)
+		if math.abs(v.X) >= math.abs(v.Z) then
+			return Vector3.new(if v.X >= 0 then 1 else -1, 0, 0)
 		end
-		return montee
-	end
-	local function vide(montee: number, serre: number): number
-		return videTenable(montee + precCoule) * serre * entre(0.94, 1.04)
+		return Vector3.new(0, 0, if v.Z >= 0 then 1 else -1)
 	end
 
-	-- Un tronc qui roule en travers de la dalle `p` (du fond vers l'avant, 12 studs de chaque côté du centre).
-	local function poserTronc(p, d: number)
+	-- Un tronc qui roule en travers de la dalle `p`, de 12 studs d'un côté à 12 de l'autre (vers ctx.exterieur).
+	local function poserTronc(p, ctx)
 		nb.T += 1
+		local d = ctx.d
+		local ext = ctx.exterieur
+		local tr = if ctx.axe == "X"
+			then Vector3.new(0, 0, if ext.Z >= 0 then 1 else -1)
+			else Vector3.new(if ext.X >= 0 then 1 else -1, 0, 0)
 		local c = p.CFrame.Position
 		local haut = c.Y + p.Size.Y / 2
-		local hz = p.Size.Z / 2
-		local depart = Vector3.new(c.X, haut, c.Z - 12)
-		local pose = CFrame.lookAt(depart, depart + Vector3.new(0, 0, 1))
+		local travers = ctx.large -- demi-largeur de la dalle en travers
+		local depart = Vector3.new(c.X, haut, c.Z) - tr * 12
+		local pose = CFrame.lookAt(depart, depart + tr)
 		local periode = 5.6 - 1.8 * d
-		local f = dossier(`Tronc{nb.T}`, dObstacles)
+		local f = dossier(`Tronc{nb.T}`, ctx.dossier)
 		local tronc = Tronc.construire(f, pose, {
 			variante = if d < 0.5 then 1 else 2,
 			attributs = {
-				Trajet = Vector3.new(0, 0, 24),
+				Trajet = tr * 24,
 				Periode = periode,
 				Preavis = 1.5 - 0.5 * d,
 				Decalage = (nb.T * 1.3) % periode,
@@ -479,61 +456,68 @@ return function(R, biblio)
 		})
 		tronc.Name = "TroncRoulant"
 		-- Glissière du départ (traversable, à 1,5 stud de la dalle) et pile de troncs.
-		local long = 12 - hz - 1.5 + 4
+		local long = 12 - travers - 1.5 + 4
+		local rot = CFrame.lookAt(Vector3.zero, tr).Rotation
+		local cg = Vector3.new(c.X, haut, c.Z) - tr * (travers + 1.5 + long / 2)
 		piece(
 			f,
 			"Glissiere",
 			10.5,
 			0.6,
 			long,
-			CFrame.new(c.X, haut - 0.3, c.Z - hz - 1.5 - long / 2),
+			CFrame.new(cg.X, haut - 0.3, cg.Z) * rot,
 			Palette.ecorce[2],
 			Enum.Material.WoodPlanks
 		)
+		local cote = rot.RightVector
 		for _, s in { -1, 1 } do
+			local cr = cg + cote * (s * 5.4)
 			piece(
 				f,
 				"Rebord",
 				0.6,
 				1.6,
 				long,
-				CFrame.new(c.X + s * 5.4, haut + 0.2, c.Z - hz - 1.5 - long / 2),
+				CFrame.new(cr.X, haut + 0.2, cr.Z) * rot,
 				Palette.ecorce[1],
 				Enum.Material.Wood
 			)
+			local ce = Vector3.new(c.X, haut, c.Z) - tr * 14 + cote * (s * 4.6)
 			piece(
 				f,
 				"Etai",
 				0.8,
 				10,
 				0.8,
-				CFrame.new(c.X + s * 4.6, haut - 5.6, c.Z - 14) * CFrame.Angles(0.25, 0, 0),
+				CFrame.new(ce.X, haut - 5.6, ce.Z) * rot * CFrame.Angles(-0.25, 0, 0),
 				Palette.ecorce[3],
 				Enum.Material.Wood
 			)
 		end
 		for k = 1, 2 do
+			local cr = Vector3.new(c.X, haut, c.Z) - tr * (17 + (k - 1) * 0.6) + cote * entre(-0.4, 0.4)
 			cylindre(
 				f,
 				"Reserve",
 				10,
 				3.2,
-				CFrame.new(c.X + entre(-0.4, 0.4), haut + 1.6 + (k - 1) * 3, c.Z - 17 - (k - 1) * 0.6),
+				CFrame.new(cr.X, haut + 1.6 + (k - 1) * 3, cr.Z) * rot * CFrame.Angles(0, math.pi / 2, 0),
 				nuance(Palette.ecorce[2], 0.1),
 				Enum.Material.Wood
 			)
 		end
 	end
 
-	-- Les lances du temple au-dessus de la dalle `p` (le chemin la traverse dans le sens `s`).
-	local function poserLances(p, d: number, s: number)
+	-- Les lances du temple au-dessus de la dalle `p` (le chemin la traverse dans le sens `dir`).
+	local function poserLances(p, ctx)
 		nb.S += 1
+		local d = ctx.d
 		local c = p.CFrame.Position
 		local haut = c.Y + p.Size.Y / 2
 		local top = Vector3.new(c.X, haut, c.Z)
-		local pose = CFrame.lookAt(top, top + Vector3.new(s, 0, 0))
+		local pose = CFrame.lookAt(top, top + aligner(ctx.dir))
 		local pierre = d >= 0.45
-		local f = dossier(`Lances{nb.S}`, dObstacles)
+		local f = dossier(`Lances{nb.S}`, ctx.dossier)
 		local periode = if pierre then 4.4 - 0.8 * d else 4.6 - 0.6 * d
 		local ram = Lances.construire(f, pose, {
 			variante = if pierre then 2 else 1,
@@ -547,341 +531,842 @@ return function(R, biblio)
 		end
 	end
 
-	-- Le demi-tour : une dalle droite (la balise n'est jamais sur un virage), deux marches qui montent vers le fond,
-	-- puis la première dalle du nouvel étage.
-	local function virage(f: number)
-		local sensA = sensEtage(f - 1)
-		local p0 = chaine.prec
-		local hx, hz = 4, 4
-		local x, z = chaine.placer(sensA, 0, videTenable(0) * 0.42, hx, hz)
-		local h0 = p0.haut + math.clamp(yEtage(f - 1) - p0.haut, -1, 1)
-		ajouter(dalle(x, h0, z, hx, hz, "pave"))
-		table.insert(etagesX, { x = x, z = z, haut = h0, sens = sensA, etage = f - 1 })
-		local hzU, hxU, hzN = 3, 3.6, 4
-		local zArr = zEtage(f)
-		local g = (z - zArr - hz - 4 * hzU - hzN) / 3
-		local delta = (yEtage(f) - h0) / 3
-		local zc, hc = z, h0
-		local marches = {}
-		for k = 1, 2 do
-			zc -= (if k == 1 then hz else hzU) + g + hzU
-			hc += delta
-			local m = bloc(
-				dChemin,
-				"Pas",
-				hxU * 2,
-				1.2,
-				hzU * 2,
-				x,
-				hc,
-				zc,
-				if f % 2 == 0 then Palette.champignon[2]:Lerp(CHEMIN, 0.4) else nuance(CHEMIN, 0.05),
-				if f % 2 == 0 then Enum.Material.Wood else Enum.Material.Sandstone
-			)
-			contour(m, ACCENTS[(f - 1) % #ACCENTS + 1], 0.07)
-			ajouter(m)
-			table.insert(marches, m)
-		end
-		fC = f
-		accent = ACCENTS[(f - 1) % #ACCENTS + 1]
-		zc -= hzU + g + hzN
-		hc += delta
-		ajouter(dalle(x, hc, zc, hzN, hzN, "gres"))
-		precMobile, precCoule = false, 0
-		return marches
+	-- Plateforme à lianes : genre et variante de la prochaine (la taille est demandée avant la pose).
+	local function prochaineLiane(ctx)
+		local k = nb.P + 1
+		-- Un va-et-vient en travers (C) seulement en couloir : ailleurs, la pièce suivante change de direction.
+		local genres = if ctx.forme == "couloir" then { "A", "C", "H" } else { "A", "H" }
+		local genre = genres[(k - 1) % #genres + 1]
+		local variante = if k % 2 == 0 then 2 else 1
+		local phx, phz = if variante == 2 then 4 else 3.5, if variante == 2 then 3 else 3.5
+		return genre, variante, phx, phz
 	end
-	local virages = {}
 
-	local e = 0
-	for f, nbEtapes in ETAGES do
-		for k = 1, nbEtapes do
-			e += 1
-			local nom, recette = ETAPES[e][1], ETAPES[e][2]
-			local g = (e - 1) / (NB - 1)
-			local d = math.clamp(0.55 * g + 0.45 * (k - 1) / math.max(1, nbEtapes - 1), 0, 1)
-			accent = ACCENTS[(fC - 1) % #ACCENTS + 1]
-			local serre = 0.36 + 0.42 * d
-			local demi = 4.4 - 1.5 * d
-			local i = 0
-			local n = #recette
-			while i < n do
-				i += 1
-				local c = recette:sub(i, i)
-				if c == "^" then
-					table.insert(virages, { etage = f, marches = virage(f) })
-					continue
-				end
-				local dx, dz = cap()
-				local montee = monteeVers()
-				local hx, hz = demi * entre(0.9, 1.15), demi * entre(0.9, 1.15)
-				local partSerre = if precMobile then 0.5 else serre
-				if c == "d" or c == "l" then
-					local style = if c == "l" then "poutre" elseif (i + e) % 3 == 0 then "pave" else "gres"
-					if c == "l" then
-						hx, hz = entre(5.5, 7), entre(1.4, 1.7)
-					end
-					local x, z = chaine.placer(dx, dz, vide(montee, partSerre), hx, hz)
-					ajouter(dalle(x, chaine.prec.haut + montee, z, hx, hz, style))
-					precMobile, precCoule = false, 0
-				elseif c == "T" or c == "S" then
-					-- Dalle étroite sous un obstacle qui balaie en travers : longue dans le sens du chemin.
-					local lx, lz = if c == "T" then 5 else 5, if c == "T" then 3.4 else 2.5
-					local x, z = chaine.placer(dx, dz, vide(math.min(montee, 0.5), math.min(partSerre, 0.55)), lx, lz)
-					local p = dalle(x, chaine.prec.haut + math.min(montee, 0.5), z, lx, lz, "gres")
-					ajouter(p)
-					precMobile, precCoule = false, 0
-					if c == "T" then
-						poserTronc(p, d)
-					else
-						poserLances(p, d, sensEtage(fC))
-					end
-				elseif c == "R" then
-					-- Radeau : au ras de l'eau (le lac, ou une vasque suspendue).
-					nb.R += 1
-					local haut = if fC == 1 then EAU + 1.6 else chaine.prec.haut + math.min(montee, 0)
-					local x, z = chaine.placer(dx, dz, vide(haut - chaine.prec.haut, math.min(partSerre, 0.5)), 4, 4)
-					local profondeur = 3 + 1 * d
-					local radeau = Radeau.construire(dObstacles, CFrame.new(x, haut, z), {
-						variante = 1,
-						attributs = {
-							Profondeur = profondeur,
-							VitesseEnfoncement = 1.5 + 2.5 * d,
-							VitesseRemontee = 3,
-						},
-					})
-					conformer(radeau)
-					contour(radeau, accent, 0.07)
-					if fC > 1 then
-						-- Vasque suspendue : l'eau 1,6 stud sous le dessus, le bord à 3 studs du radeau.
-						local eau = cylindre(
-							dDessous,
-							"Eau",
-							0.4,
-							15,
-							CFrame.new(x, haut - 1.8, z) * biblio.DEBOUT,
-							Palette.eau,
-							Enum.Material.Glass
-						)
-						eau.Transparency = 0.25
-						eau.CastShadow = false
-						for b = 0, 9 do
-							local a = b * math.pi / 5
-							piece(
-								dDessous,
-								"Bord",
-								4.9,
-								2.2,
-								1.4,
-								CFrame.new(x + math.cos(a) * 8, haut - 2.75, z + math.sin(a) * 8)
-									* CFrame.Angles(0, -a + math.pi / 2, 0),
-								nuance(Palette.pierre[3], 0.06),
-								Enum.Material.Sandstone
-							)
-						end
-						cylindre(
-							dDessous,
-							"Cuve",
-							3,
-							16,
-							CFrame.new(x, haut - 4.3, z) * biblio.DEBOUT,
-							nuance(Palette.pierre[1], 0.06),
-							Enum.Material.Sandstone
-						)
-						cylindre(
-							dDessous,
-							"Pied",
-							6,
-							7,
-							CFrame.new(x, haut - 8.8, z) * biblio.DEBOUT,
-							nuance(Palette.pierre[2], 0.06),
-							Enum.Material.Slate
-						)
-						Pieces.liane(
-							dDessous,
-							Vector3.new(x + 3, haut - 11, z),
-							entre(5, 9),
-							0.3,
-							hasard(x, haut, z, 5)
-						)
-					end
-					ajouter(radeau)
-					precMobile, precCoule = false, profondeur
-				elseif c == "P" then
-					-- Plateforme à lianes : posée à sa pose de repos (bout proche), la pièce suivante part de l'autre bout.
-					nb.P += 1
-					local genre = ({ "A", "C", "H" })[(nb.P - 1) % 3 + 1]
-					local m = math.sqrt(dx * dx + dz * dz)
-					local ux, uz = dx / m, dz / m
-					local deplacement
-					if genre == "A" then
-						deplacement = Vector3.new(ux, 0, uz) * (12 + 4 * d)
-					elseif genre == "H" then
-						deplacement = Vector3.new(0, 8 + 3 * d, 0)
-					else
-						deplacement = Vector3.new(0, 0, 12 + 3 * d) -- vers l'avant du gouffre, loin de l'étage du dessus
-					end
-					local periode = 7 - 1.2 * d
-					local montee0 = if genre == "H" then math.min(montee, 0.5) else math.min(montee, 1)
-					local variante = if nb.P % 2 == 0 then 2 else 1
-					local phx, phz = if variante == 2 then 4 else 3.5, if variante == 2 then 3 else 3.5
-					local x, z = chaine.placer(dx, dz, videTenable(montee0 + precCoule) * 0.5, phx, phz)
-					local haut = chaine.prec.haut + montee0
-					local decalage = if precMobile then phase else (e * 1.7 + i) % periode
-					local plateforme = Lianes.construire(dObstacles, CFrame.new(x, haut, z), {
-						variante = variante,
-						attributs = { Deplacement = deplacement, Periode = periode, Decalage = decalage },
-					})
-					conformer(plateforme)
-					contour(plateforme, accent, 0.1)
-					ajouter(plateforme, {
-						x = x + deplacement.X,
-						z = z + deplacement.Z,
-						haut = haut + deplacement.Y,
-						hx = phx,
-						hz = phz,
-					})
-					phase = decalage + periode / 2
-					precMobile, precCoule = true, 0
-				elseif c == "M" then
-					-- Roue à aubes couchée : une poutre qui tourne sur son axe.
-					nb.M += 1
-					local montee0 = math.min(montee, 0.5)
-					local x, z = chaine.placer(dx, dz, videTenable(montee0 + precCoule) * 0.45, 10, 2.3)
-					local haut = chaine.prec.haut + montee0
-					local roue = bloc(dChemin, "Pas", 20, 1.2, 4.6, x, haut, z, OBSTACLE, Enum.Material.WoodPlanks)
-					contour(roue, accent, 0.09)
-					roue:SetAttribute("Vitesse", (if nb.M % 2 == 0 then -1 else 1) * (30 + 20 * d))
-					roue:SetAttribute("Decalage", 0)
-					etiqueter(roue, "Helice")
-					cylindre(
-						roue,
-						"Moyeu",
-						0.3,
-						3.2,
-						CFrame.new(x, haut + 0.15, z) * biblio.DEBOUT,
-						OR,
-						Enum.Material.Metal
+	local dernierBloc = { etape = -1, indice = -1, decalage = 0 }
+	local OBSTACLES = {
+		l = {
+			taille = function()
+				return entre(5.5, 7), entre(1.4, 1.7)
+			end,
+			poser = function(ctx)
+				return dalle(ctx, "poutre")
+			end,
+		},
+		T = {
+			taille = function()
+				return 5, 3.4
+			end,
+			monteeMax = 0.5,
+			serreMax = 0.55,
+			aligne = true,
+			poser = function(ctx)
+				local p = dalle(ctx)
+				poserTronc(p, ctx)
+				return p
+			end,
+		},
+		S = {
+			taille = function()
+				return 5, 2.5
+			end,
+			monteeMax = 0.5,
+			serreMax = 0.55,
+			aligne = true,
+			poser = function(ctx)
+				local p = dalle(ctx)
+				poserLances(p, ctx)
+				return p
+			end,
+		},
+		R = {
+			-- Radeau : au ras de l'eau (le lac, ou une vasque suspendue).
+			taille = function()
+				return 4, 4
+			end,
+			bouge = true,
+			monteeMax = 0,
+			serreMax = 0.5,
+			hauteur = function(_, haut)
+				return if haut - EAU < 7 then EAU + 1.6 else haut
+			end,
+			poser = function(ctx)
+				nb.R += 1
+				local x, haut, z, d = ctx.x, ctx.haut, ctx.z, ctx.d
+				local profondeur = 3 + 1 * d
+				local radeau = Radeau.construire(ctx.dossier, CFrame.new(x, haut, z), {
+					variante = 1,
+					attributs = {
+						Profondeur = profondeur,
+						VitesseEnfoncement = 1.5 + 2.5 * d,
+						VitesseRemontee = 3,
+					},
+				})
+				conformer(radeau)
+				contour(radeau, accentDe(ctx.etage), 0.07)
+				if haut - EAU > 5 then
+					-- Vasque suspendue : l'eau 1,6 stud sous le dessus, le bord à 3 studs du radeau.
+					local eau = cylindre(
+						dDessous,
+						"Eau",
+						0.4,
+						15,
+						CFrame.new(x, haut - 1.8, z) * biblio.DEBOUT,
+						Palette.eau,
+						Enum.Material.Glass
 					)
-					for _, s in { -1, 1 } do
-						fantome(
-							bloc(roue, "Bout", 1.6, 0.05, 4.6, x + s * 9.2, haut + 0.05, z, DANGER, Enum.Material.Neon)
+					eau.Transparency = 0.25
+					eau.CastShadow = false
+					for b = 0, 9 do
+						local a = b * math.pi / 5
+						piece(
+							dDessous,
+							"Bord",
+							4.9,
+							2.2,
+							1.4,
+							CFrame.new(x + math.cos(a) * 8, haut - 2.75, z + math.sin(a) * 8)
+								* CFrame.Angles(0, -a + math.pi / 2, 0),
+							nuance(Palette.pierre[3], 0.06),
+							Enum.Material.Sandstone
 						)
 					end
 					cylindre(
 						dDessous,
-						"Axe",
-						18,
-						2,
-						CFrame.new(x, haut - 1.2 - 1.2 - 9, z) * biblio.DEBOUT,
-						Palette.ecorce[1],
-						Enum.Material.Wood
+						"Cuve",
+						3,
+						16,
+						CFrame.new(x, haut - 4.3, z) * biblio.DEBOUT,
+						nuance(Palette.pierre[1], 0.06),
+						Enum.Material.Sandstone
 					)
+					cylindre(
+						dDessous,
+						"Pied",
+						6,
+						7,
+						CFrame.new(x, haut - 8.8, z) * biblio.DEBOUT,
+						nuance(Palette.pierre[2], 0.06),
+						Enum.Material.Slate
+					)
+					Pieces.liane(dDessous, Vector3.new(x + 3, haut - 11, z), entre(5, 9), 0.3, hasard(x, haut, z, 5))
+				end
+				return radeau, nil, { mobile = false, coule = profondeur, phase = 0 }
+			end,
+		},
+		P = {
+			-- Plateforme à lianes : posée à sa pose de repos (bout proche), la pièce suivante part de l'autre bout.
+			taille = function(ctx)
+				local _, _, phx, phz = prochaineLiane(ctx)
+				if math.abs(ctx.dir.X) >= math.abs(ctx.dir.Z) then
+					return phx, phz
+				end
+				return phz, phx
+			end,
+			bouge = true,
+			monteeMax = 0.5,
+			serreFixe = 0.5,
+			poser = function(ctx)
+				local genre, variante = prochaineLiane(ctx)
+				nb.P += 1
+				local d = ctx.d
+				local deplacement
+				if genre == "A" then
+					deplacement = ctx.dir * (12 + 4 * d)
+				elseif genre == "H" then
+					deplacement = Vector3.new(0, 8 + 3 * d, 0)
+				else
+					deplacement = ctx.exterieur * (12 + 3 * d)
+				end
+				local periode = 7 - 1.2 * d
+				local decalage = if ctx.prec.mobile then ctx.prec.phase else (ctx.etape * 1.7 + ctx.indice) % periode
+				local plateforme = Lianes.construire(ctx.dossier, CFrame.new(ctx.x, ctx.haut, ctx.z), {
+					variante = variante,
+					attributs = { Deplacement = deplacement, Periode = periode, Decalage = decalage },
+				})
+				conformer(plateforme)
+				contour(plateforme, accentDe(ctx.etage), 0.1)
+				local emprise = {
+					x = ctx.x + deplacement.X,
+					z = ctx.z + deplacement.Z,
+					haut = ctx.haut + deplacement.Y,
+					hx = ctx.hx,
+					hz = ctx.hz,
+				}
+				return plateforme, emprise, { mobile = true, coule = 0, phase = decalage + periode / 2 }
+			end,
+		},
+		M = {
+			-- Roue à aubes couchée : une poutre qui tourne sur son axe.
+			taille = function()
+				return 10, 2.3
+			end,
+			monteeMax = 0.5,
+			serreFixe = 0.45,
+			poser = function(ctx)
+				nb.M += 1
+				local x, haut, z, d = ctx.x, ctx.haut, ctx.z, ctx.d
+				local roue = bloc(
+					ctx.dossier,
+					"Pas",
+					ctx.hx * 2,
+					1.2,
+					ctx.hz * 2,
+					x,
+					haut,
+					z,
+					OBSTACLE,
+					Enum.Material.WoodPlanks
+				)
+				contour(roue, accentDe(ctx.etage), 0.09)
+				roue:SetAttribute("Vitesse", (if nb.M % 2 == 0 then -1 else 1) * (30 + 20 * d))
+				roue:SetAttribute("Decalage", 0)
+				etiqueter(roue, "Helice")
+				cylindre(
+					roue,
+					"Moyeu",
+					0.3,
+					3.2,
+					CFrame.new(x, haut + 0.15, z) * biblio.DEBOUT,
+					OR,
+					Enum.Material.Metal
+				)
+				for _, s in { -1, 1 } do
+					local bout = Vector3.new(x, 0, z) + aligner(ctx.dir) * (s * 9.2)
+					local bx = if ctx.axe == "X" then 1.6 else 2 * ctx.hx
+					local bz = if ctx.axe == "X" then 2 * ctx.hz else 1.6
+					fantome(bloc(roue, "Bout", bx, 0.05, bz, bout.X, haut + 0.05, bout.Z, DANGER, Enum.Material.Neon))
+				end
+				-- L'axe descend dans le vide (court dans les formes empilées : la spire du dessous n'est pas loin).
+				local empile = ctx.forme == "spirale" or ctx.forme == "tour"
+				local longAxe = if empile then 6 else 18
+				cylindre(
+					dDessous,
+					"Axe",
+					longAxe,
+					2,
+					CFrame.new(x, haut - 2.4 - longAxe / 2, z) * biblio.DEBOUT,
+					Palette.ecorce[1],
+					Enum.Material.Wood
+				)
+				if not empile then
 					cylindre(
 						dDessous,
 						"Socle",
 						3,
 						6,
-						CFrame.new(x, haut - 1.2 - 1.2 - 19.5, z) * biblio.DEBOUT,
+						CFrame.new(x, haut - 2.4 - 19.5, z) * biblio.DEBOUT,
 						Palette.pierre[1],
 						Enum.Material.Sandstone
 					)
-					ajouter(roue)
-					precMobile, precCoule = false, 0
-				elseif c == "B" then
-					nb.B += 1
-					local x, z = chaine.placer(dx, dz, vide(montee, math.min(partSerre, 0.62)), 2.6, 2.6)
-					local haut = chaine.prec.haut + montee
-					local pierre = bloc(
-						dChemin,
-						"Pas",
-						5.2,
-						1.2,
-						5.2,
-						x,
-						haut,
-						z,
-						CHEMIN:Lerp(accent, 0.45),
-						Enum.Material.Sandstone
-					)
-					contour(pierre, Palette.lueur, 0.08)
-					fantome(
-						bloc(pierre, "Glyphe", 2.2, 0.05, 2.2, x, haut + 0.05, z, Palette.lueur, Enum.Material.Neon)
-					)
-					local precBloc = recette:sub(i - 1, i - 1) == "B"
-					decalageBloc = if precBloc then decalageBloc + 1.4 else (e * 0.9) % 4.2
-					pierre:SetAttribute("Periode", 4.2)
-					pierre:SetAttribute("DureeAbsence", 1.4)
-					pierre:SetAttribute("Decalage", decalageBloc)
-					etiqueter(pierre, "BlocRythme")
-					ajouter(pierre)
-					precMobile, precCoule = false, 0
-				elseif c == "E" then
-					nb.E += 1
-					local x, z = chaine.placer(dx, dz, vide(montee, math.min(partSerre, 0.6)), 3.2, 3.2)
-					local planches = bloc(
-						dChemin,
-						"Pas",
-						6.4,
-						1,
-						6.4,
-						x,
-						chaine.prec.haut + montee,
-						z,
-						OBSTACLE:Lerp(Palette.ecorce[3], 0.35),
-						Enum.Material.WoodPlanks
-					)
-					contour(planches, DANGER, 0.06)
-					planches:SetAttribute("DelaiChute", 0.6 - 0.2 * d)
-					planches:SetAttribute("DelaiRetour", 4)
-					etiqueter(planches, "Effondrable")
-					ajouter(planches)
-					precMobile, precCoule = false, 0
+				end
+				return roue
+			end,
+		},
+		B = {
+			taille = function()
+				return 2.6, 2.6
+			end,
+			serreMax = 0.62,
+			poser = function(ctx)
+				nb.B += 1
+				local x, haut, z = ctx.x, ctx.haut, ctx.z
+				local accent = accentDe(ctx.etage)
+				local pierre = bloc(
+					ctx.dossier,
+					"Pas",
+					5.2,
+					1.2,
+					5.2,
+					x,
+					haut,
+					z,
+					CHEMIN:Lerp(accent, 0.45),
+					Enum.Material.Sandstone
+				)
+				contour(pierre, Palette.lueur, 0.08)
+				fantome(bloc(pierre, "Glyphe", 2.2, 0.05, 2.2, x, haut + 0.05, z, Palette.lueur, Enum.Material.Neon))
+				local suite = dernierBloc.etape == ctx.etape and dernierBloc.indice == ctx.indice - 1
+				local decalage = if suite then dernierBloc.decalage + 1.4 else (ctx.etape * 0.9) % 4.2
+				dernierBloc = { etape = ctx.etape, indice = ctx.indice, decalage = decalage }
+				pierre:SetAttribute("Periode", 4.2)
+				pierre:SetAttribute("DureeAbsence", 1.4)
+				pierre:SetAttribute("Decalage", decalage)
+				etiqueter(pierre, "BlocRythme")
+				dessous(x, haut - 1.2, z, 2.6, 2.6, ctx.style)
+				return pierre
+			end,
+		},
+		E = {
+			taille = function()
+				return 3.2, 3.2
+			end,
+			serreMax = 0.6,
+			poser = function(ctx)
+				nb.E += 1
+				local planches = bloc(
+					ctx.dossier,
+					"Pas",
+					6.4,
+					1,
+					6.4,
+					ctx.x,
+					ctx.haut,
+					ctx.z,
+					OBSTACLE:Lerp(Palette.ecorce[3], 0.35),
+					Enum.Material.WoodPlanks
+				)
+				contour(planches, DANGER, 0.06)
+				planches:SetAttribute("DelaiChute", 0.6 - 0.2 * ctx.d)
+				planches:SetAttribute("DelaiRetour", 4)
+				etiqueter(planches, "Effondrable")
+				return planches
+			end,
+		},
+	}
+
+	---------------------------------------------------------------------------------------------------------------
+	-- Le décor propre à chaque forme d'étage (appelé par Etages après l'étage).
+	local etagesConstruits = {}
+	local cheminProche = {} -- emprises du chemin, mises à jour après la construction
+	local function loinDe(liste, x: number, y: number, z: number, marge: number, bas: number?, haut: number?): boolean
+		for _, e in liste do
+			local gx = math.max(0, math.abs(x - e.x) - e.hx)
+			local gz = math.max(0, math.abs(z - e.z) - e.hz)
+			if gx * gx + gz * gz < marge * marge and y > e.haut - (bas or 40) and y < e.haut + (haut or 30) then
+				return false
+			end
+		end
+		return true
+	end
+
+	local function decorEtage(info)
+		table.insert(etagesConstruits, info)
+		local f = info.forme
+		local accent = accentDe(info.numero)
+		if f == "spirale" then
+			-- LE FROMAGER CREUX (passage marquant) : un tronc géant évidé, on monte en spirale sur ses consoles,
+			-- autour d'un cœur de racines lumineuses ; deux portes là où le chemin entre et sort.
+			local m = Instance.new("Model")
+			m.Name = "PassageMarquant_FromagerCreux"
+			m.Parent = dFormes
+			local c = info.centre
+			local rayonMur = info.rayon + 13
+			local bas, haut = EAU - 2, info.haut + 26
+			local bandes = math.ceil((haut - bas) / 18)
+			local secteurs = 32
+			for k = 0, secteurs - 1 do
+				local a = (k + 0.5) / secteurs * 2 * math.pi
+				local radial = Vector3.new(math.cos(a), 0, math.sin(a))
+				local px, pz = c.X + radial.X * rayonMur, c.Z + radial.Z * rayonMur
+				for b = 0, bandes - 1 do
+					local y = bas + (b + 0.5) * (haut - bas) / bandes
+					-- Porte : pas de mur là où passe le chemin.
+					local hb = (haut - bas) / bandes
+					if loinDe(cheminProche, px, y, pz, 7, hb / 2 + 3.2, hb / 2 + 8) then
+						piece(
+							m,
+							"Ecorce",
+							2 * math.pi * rayonMur / secteurs + 1.2,
+							(haut - bas) / bandes + 0.6,
+							3.2,
+							CFrame.lookAt(Vector3.new(px, y, pz), Vector3.new(c.X, y, c.Z))
+								* CFrame.Angles(0, 0, entre(-0.02, 0.02)),
+							nuance(Palette.ecorce[(k + b) % 3 + 1], 0.06),
+							Enum.Material.Wood
+						)
+					end
 				end
 			end
-			-- Dernière étape d'un étage : le chemin va jusqu'au bout de l'étage.
-			if k == nbEtapes then
-				local s = sensEtage(fC)
-				local bout = if s > 0 then XB - 24 else XA + 24
-				while (chaine.prec.x - bout) * s < 0 do
-					local dx, dz = cap()
-					local montee = monteeVers()
-					local hx, hz = 4 * entre(0.9, 1.1), 4 * entre(0.9, 1.1)
-					local x, z = chaine.placer(dx, dz, vide(montee, 0.4), hx, hz)
-					ajouter(dalle(x, chaine.prec.haut + montee, z, hx, hz, "gres"))
-					precMobile, precCoule = false, 0
+			-- Le cœur : racines tressées qui montent au milieu, veinées de lueur.
+			for k = 1, 5 do
+				local a = k * 2 * math.pi / 5
+				local pied = Vector3.new(c.X + math.cos(a) * 6, EAU - 2, c.Z + math.sin(a) * 6)
+				local tete = Vector3.new(c.X + math.cos(a + 1.2) * 4, haut - 8, c.Z + math.sin(a + 1.2) * 4)
+				Pieces.entre(
+					m,
+					"Racine",
+					pied,
+					tete,
+					entre(3.2, 4.2),
+					nuance(Palette.ecorce[2], 0.08),
+					Enum.Material.Wood
+				)
+			end
+			for k = 1, 10 do
+				local y = EAU + k * (haut - EAU) / 11
+				local veine = boule(
+					m,
+					"Lueur",
+					entre(1.2, 2),
+					c.X + math.cos(k * 2.3) * 5.5,
+					y,
+					c.Z + math.sin(k * 2.3) * 5.5,
+					Palette.lueur,
+					Enum.Material.Neon
+				)
+				veine.CastShadow = false
+				if k % 3 == 0 then
+					lumiere(veine, Palette.lueur, 24, 1)
 				end
 			end
-			-- Le checkpoint de fin d'étape (le dernier : l'arrivée), en ligne droite.
-			local dx, dz = cap()
-			local hb = if e == NB then 9 else 6
-			local montee = math.clamp(yEtage(fC) - chaine.prec.haut, -1, 1.5)
-			local x, z = chaine.placer(dx, dz, videTenable(montee + precCoule) * 0.5, hb, hb)
-			ajouter(balise(e, x, chaine.prec.haut + montee, z, if e == NB then ARRIVEE else ETAPES[e + 1][1]))
-			precMobile, precCoule = false, 0
+			-- Champignons lumineux sur la paroi intérieure, loin du chemin ; puits de lumière depuis le sommet.
+			for _ = 1, 16 do
+				local a = entre(0, 6.28)
+				local y = entre(EAU + 10, haut - 6)
+				local x, z = c.X + math.cos(a) * (rayonMur - 2.6), c.Z + math.sin(a) * (rayonMur - 2.6)
+				if loinDe(info.pieces, x, y, z, 5, 8, 8) then
+					local ch = cylindre(
+						m,
+						"Champignon",
+						0.8,
+						entre(3, 5),
+						CFrame.new(x, y, z) * biblio.DEBOUT,
+						Palette.champignon[3],
+						Enum.Material.Neon
+					)
+					ch.CastShadow = false
+					if math.random() < 0.4 then
+						lumiere(ch, Palette.champignon[3], 14, 0.7)
+					end
+				end
+			end
+			for k = 1, 3 do
+				local faisceau = piece(
+					m,
+					"Faisceau",
+					4,
+					haut - EAU,
+					4,
+					CFrame.new(c.X + math.cos(k * 2.1) * 12, (haut + EAU) / 2, c.Z + math.sin(k * 2.1) * 12)
+						* CFrame.Angles(0.06, k, 0),
+					Color3.fromRGB(255, 244, 200),
+					Enum.Material.Neon
+				)
+				faisceau.Transparency = 0.88
+				faisceau.CastShadow = false
+			end
+			-- La couronne au-dessus du tronc.
+			for _ = 1, 18 do
+				boule(
+					m,
+					"Canopee",
+					entre(22, 36),
+					c.X + entre(-30, 30),
+					haut + entre(6, 22),
+					c.Z + entre(-30, 30),
+					nuance(choisir(Palette.feuillage), 0.1),
+					Enum.Material.LeafyGrass
+				)
+			end
+			for _ = 1, 8 do
+				local a = entre(0, 6.28)
+				Pieces.liane(
+					m,
+					Vector3.new(c.X + math.cos(a) * (rayonMur + 2), haut, c.Z + math.sin(a) * (rayonMur + 2)),
+					entre(20, 50),
+					0.4,
+					hasard(c.X, haut, c.Z, 13)
+				)
+			end
+		elseif f == "tour" then
+			-- Tour du temple : un fût à gradins au milieu de la spirale, braseros et gardien au sommet.
+			local m = Instance.new("Model")
+			m.Name = `TourDuTemple{info.numero}`
+			m.Parent = dFormes
+			local c = info.centre
+			local rayon = info.rayon - 3.6 * 1.45 - 1.6
+			local bas, sommet = EAU - 24, info.haut + 4
+			local etages = 6
+			for k = 0, etages - 1 do
+				local ht = (sommet - bas) / etages
+				local r = rayon * (1 - k * 0.04)
+				cylindre(
+					m,
+					"Fut",
+					ht,
+					r * 2,
+					CFrame.new(c.X, bas + (k + 0.5) * ht, c.Z) * biblio.DEBOUT,
+					nuance(Palette.pierre[3], 0.05),
+					Enum.Material.Sandstone
+				)
+				cylindre(
+					m,
+					"Frise",
+					1.2,
+					r * 2 + 0.4,
+					CFrame.new(c.X, bas + (k + 1) * ht - 1.2, c.Z) * biblio.DEBOUT,
+					accent:Lerp(Palette.pierre[3], 0.5),
+					Enum.Material.Sandstone
+				)
+			end
+			decorKit("StatuePierre", m, CFrame.new(c.X, sommet, c.Z) * CFrame.Angles(0, entre(0, 6.28), 0), {
+				variante = 2,
+				taille = 1.2,
+			})
+			for _, a in { 0, math.pi } do
+				local bx, bz = c.X + math.cos(a) * (rayon - 2), c.Z + math.sin(a) * (rayon - 2)
+				local flamme = boule(m, "Flamme", 1.6, bx, sommet + 1.2, bz, Palette.flamme, Enum.Material.Neon)
+				flamme.CastShadow = false
+				lumiere(flamme, Palette.flamme, 24, 1.4)
+			end
+			-- (pas de lianes sur le fût : elles pendraient contre les marches)
+		elseif f == "epingles" then
+			-- Rampe des racines : de grosses racines qui plongent au lac depuis chaque épingle (au centre du virage, là
+			-- où il n'y a pas de dalle).
+			local m = Instance.new("Model")
+			m.Name = `Racines{info.numero}`
+			m.Parent = dFormes
+			local def = info.params
+			local pts = info.pieces
+			for k = 2, #pts - 1 do
+				local a, b, c = pts[k - 1], pts[k], pts[k + 1]
+				local u1 = Vector3.new(b.x - a.x, 0, b.z - a.z)
+				local u2 = Vector3.new(c.x - b.x, 0, c.z - b.z)
+				if u1.Magnitude > 0 and u2.Magnitude > 0 and u1.Unit:Dot(u2.Unit) < -0.2 then
+					-- Un demi-tour : la racine descend du centre du virage.
+					local centre = Vector3.new((a.x + c.x) / 2, b.haut - 6, (a.z + c.z) / 2)
+					if loinDe(pts, centre.X, centre.Y, centre.Z, 2.5, 30, 10) then
+						Pieces.entre(
+							m,
+							"Racine",
+							Vector3.new(centre.X + entre(-2, 2), EAU - 3, centre.Z + entre(-2, 2)),
+							centre,
+							entre(3.5, 5),
+							nuance(Palette.ecorce[2], 0.08),
+							Enum.Material.Wood
+						)
+					end
+				end
+			end
+			-- Des feuilles et des fleurs aux branches (au-dessus du vide, loin des dalles).
+			for _ = 1, 8 do
+				local e = choisir(pts)
+				local x, y, z = e.x + entre(-30, 30), e.haut + entre(10, 20), e.z + entre(-30, 30)
+				if loinDe(pts, x, y, z, 8, 30, 30) then
+					Pieces.feuillage(m, Vector3.new(x, y, z), 4, 4, hasard(x, y, z, 2), Palette.feuillage)
+				end
+			end
+			local _ = def
+		elseif f == "bifurcation" then
+			-- La statue colossale de la fourche, dans la boucle du chemin sûr ; le chemin risqué passe à son pied.
+			local pts = info.pieces
+			local cx, cz, n = 0, 0, 0
+			for _, e in pts do
+				cx += e.x
+				cz += e.z
+				n += 1
+			end
+			local mx, mz = 0, 0
+			local loin = -1
+			for _, e in pts do
+				local dd = (e.x - cx / n) ^ 2 + (e.z - cz / n) ^ 2
+				if dd > loin then
+					loin, mx, mz = dd, e.x, e.z
+				end
+			end
+			local branche = {}
+			for _, d in info.branche:GetChildren() do
+				if d:IsA("BasePart") then
+					local p = d.CFrame.Position
+					table.insert(
+						branche,
+						{ x = p.X, z = p.Z, haut = p.Y + d.Size.Y / 2, hx = d.Size.X / 2, hz = d.Size.Z / 2 }
+					)
+				end
+			end
+			local sx, sz = (mx + cx / n) / 2, (mz + cz / n) / 2
+			local tous = table.clone(pts)
+			for _, b in branche do
+				table.insert(tous, b)
+			end
+			local m = Instance.new("Model")
+			m.Name = "StatueDeLaFourche"
+			m.Parent = dFormes
+			piece(
+				m,
+				"Socle",
+				22,
+				info.bas - 14 - (EAU - 4),
+				22,
+				CFrame.new(sx, (info.bas - 14 + EAU - 4) / 2, sz),
+				nuance(Palette.pierre[1], 0.05),
+				Enum.Material.Sandstone
+			)
+			decorKit("StatuePierre", m, CFrame.new(sx, info.bas - 14, sz) * CFrame.Angles(0, math.pi / 2, 0), {
+				variante = 1,
+				taille = 2,
+			})
+			for _ = 1, 4 do
+				Pieces.liane(
+					m,
+					Vector3.new(sx + entre(-8, 8), info.bas - 16, sz + entre(-8, 8)),
+					entre(12, 30),
+					0.35,
+					hasard(sx, info.bas, sz, 4)
+				)
+			end
+			local _ = tous
 		end
 	end
-	local arrivee = chaine.prec
-	table.insert(etagesX, { x = arrivee.x, z = arrivee.z, haut = arrivee.haut, sens = 1, etage = #ETAGES })
+
+	---------------------------------------------------------------------------------------------------------------
+	-- Le chemin : dix étages, 24 étapes (Mondes.obtenir("jungle").nbEtapes).
+	local X, Z = Vector3.new(1, 0, 0), Vector3.new(0, 0, 1)
+	local ETAGES = {
+		{
+			forme = "couloir",
+			cap = X,
+			longueur = 760,
+			montee = 8,
+			etapes = {
+				{ nom = "Le gué", recette = "ddRddl", d = 0.05 },
+				{ nom = "Troncs à la dérive", recette = "dldTdd", d = 0.1 },
+				{ nom = "Radeaux", recette = "dRdldRd", d = 0.18 },
+			},
+		},
+		{
+			forme = "epingles",
+			largeur = 58,
+			branches = 4,
+			ecart = 24,
+			sens = -1,
+			montee = 50,
+			etapes = {
+				{ nom = "La rampe des racines", recette = "ddEdd", d = 0.2 },
+				{ nom = "Pierres de lune", recette = "dBddEd", d = 0.26 },
+			},
+		},
+		{
+			forme = "ilots",
+			cap = -X,
+			longueur = 760,
+			largeur = 28,
+			pas = 26,
+			montee = 10,
+			etapes = {
+				{ nom = "Les îlots", recette = "ddPdd", d = 0.3 },
+				{ nom = "Lianes", recette = "dBdPdBd", d = 0.34 },
+				{ nom = "Le saut du singe", recette = "dPdEdRd", d = 0.38 },
+			},
+		},
+		{
+			forme = "spirale",
+			role = "PassageMarquant",
+			rayon = 34,
+			tours = 3.5,
+			sens = 1,
+			montee = 66,
+			etapes = {
+				{ nom = "Le fromager creux", recette = "ddMdd", d = 0.4 },
+				{ nom = "Le cœur de l'arbre", recette = "dEdBdMd", d = 0.45 },
+				{ nom = "La couronne", recette = "dSdTdMd", d = 0.5 },
+			},
+		},
+		{
+			forme = "bifurcation",
+			cap = X,
+			longueur = 760,
+			corde = 150,
+			ampleur = 60,
+			sens = -1, -- la boucle passe côté -Z, loin des îlots, 70 studs plus bas
+			montee = 10,
+			risque = "SBSBS",
+			etapes = {
+				{ nom = "La fourche", recette = "dRdPd", d = 0.5 },
+				{ nom = "Les gardiens", recette = "dSdTdSd", d = 0.55 },
+			},
+		},
+		{
+			forme = "tour",
+			approche = 34,
+			rayon = 15,
+			tours = 2.25,
+			sens = -1,
+			montee = 42,
+			etapes = {
+				{ nom = "Le pied de la tour", recette = "dSd", d = 0.56 },
+				{ nom = "La tour du jaguar", recette = "dBdEdBd", d = 0.6 },
+			},
+		},
+		{
+			forme = "couloir",
+			cap = -X,
+			virage = 32, -- un large virage : la galerie passe loin au-dessus de la boucle de la fourche
+			longueur = 760,
+			montee = 8,
+			etapes = {
+				{ nom = "La galerie des gardiens", recette = "dSdTdS", d = 0.62 },
+				{ nom = "Éboulis de troncs", recette = "dTdPdTd", d = 0.66 },
+				{ nom = "Le pendule", recette = "dSdBBdM", d = 0.7 },
+			},
+		},
+		{
+			forme = "epingles",
+			largeur = 58,
+			branches = 4,
+			ecart = 24,
+			sens = 1,
+			montee = 50,
+			etapes = {
+				{ nom = "Les marches d'or", recette = "dEdBdS", d = 0.72 },
+				{ nom = "Lianes folles", recette = "dPdEdP", d = 0.76 },
+			},
+		},
+		{
+			forme = "tour",
+			approche = 34,
+			rayon = 15,
+			tours = 2.25,
+			sens = -1,
+			montee = 42,
+			etapes = {
+				{ nom = "La tour des singes", recette = "dTdS", d = 0.8 },
+				{ nom = "Les remparts", recette = "dBdEdBBd", d = 0.84 },
+			},
+		},
+		{
+			forme = "ilots",
+			role = "DefiFinal",
+			cap = X,
+			virage = 16,
+			longueur = 760,
+			largeur = 30,
+			pas = 24,
+			montee = 12,
+			etapes = {
+				{ nom = "Les jardins du sanctuaire", recette = "dRRPdSdMdT", d = 0.9 },
+				{ nom = "Le dernier gardien", recette = "dBBdSdPdTdMdS", d = 0.97 },
+			},
+		},
+	}
+	local ARRIVEE = "Cœur du temple"
+
+	local x0, z0 = CX - 400, CZ + 150
+	local res = Etages.construire({
+		racine = dChemin,
+		monde = ID,
+		nomDepart = "Jungle",
+		arrivee = ARRIVEE,
+		depart = Vector3.new(x0, BASE, z0),
+		cap = X,
+		theme = {
+			dalle = dalle,
+			balise = balise,
+			obstacles = OBSTACLES,
+		},
+		etages = ETAGES,
+	})
+	local emprises = res.emprises
+	cheminProche = emprises
+	-- Portiques des lances : dans les formes serrées, un pilier frôle parfois une autre pièce du chemin, dont il
+	-- semblerait prolonger le bord sans porter. Il est retiré (le portique reste lisible avec l'autre).
+	local marches = {}
+	for _, d in dChemin:GetDescendants() do
+		if d:IsA("BasePart") and (d.Name:match("^Pas%d+$") or d.Name:match("^Bis%d+$")) then
+			local mn, mx = boite(d)
+			table.insert(marches, { mn = mn, mx = mx })
+		end
+	end
+	local aRetirer = {}
+	for _, portique in dChemin:GetDescendants() do
+		if portique.Name ~= "PortiqueLances" then
+			continue
+		end
+		for _, c in portique:GetDescendants() do
+			if not c:IsA("BasePart") then
+				continue
+			end
+			local mn, mx = boite(c)
+			for _, b in marches do
+				if
+					mn.X <= b.mx.X + 3.5
+					and mx.X >= b.mn.X - 3.5
+					and mn.Z <= b.mx.Z + 3.5
+					and mx.Z >= b.mn.Z - 3.5
+					and mn.Y <= b.mx.Y + 6
+					and mx.Y >= b.mn.Y - 3
+				then
+					table.insert(aRetirer, c)
+					break
+				end
+			end
+		end
+	end
+	for _, c in aRetirer do
+		c.Parent = nil -- (ses enfants partent avec lui)
+		retires += 1
+	end
+	for _, info in res.etages do
+		decorEtage(info)
+	end
+	for _, t in torches do
+		local voisins = 0
+		for _, e in emprises do
+			local gx = math.max(0, math.abs(t.x - e.x) - e.hx)
+			local gz = math.max(0, math.abs(t.z - e.z) - e.hz)
+			if gx * gx + gz * gz < 2.6 * 2.6 and math.abs(e.haut - t.haut) < 12 then
+				voisins += 1
+			end
+		end
+		if voisins <= 1 then -- sa balise seulement
+			torche(t.x, t.haut, t.z, t.eclaire)
+		end
+	end
+	local arrivee = res.arrivee
+	local function loinDuChemin(x: number, y: number, z: number, marge: number): boolean
+		return loinDe(cheminProche, x, y, z, marge)
+	end
+
+	-- L'emprise du gouffre : celle du chemin, avec du jeu.
+	local minX, maxX, minZ, maxZ, plusHaut = math.huge, -math.huge, math.huge, -math.huge, -math.huge
+	for _, e in emprises do
+		minX, maxX = math.min(minX, e.x - e.hx), math.max(maxX, e.x + e.hx)
+		minZ, maxZ = math.min(minZ, e.z - e.hz), math.max(maxZ, e.z + e.hz)
+		plusHaut = math.max(plusHaut, e.haut)
+	end
+	for _, info in res.etages do
+		if info.centre then
+			local r = info.rayon + 18
+			minX, maxX = math.min(minX, info.centre.X - r), math.max(maxX, info.centre.X + r)
+			minZ, maxZ = math.min(minZ, info.centre.Z - r), math.max(maxZ, info.centre.Z + r)
+		end
+	end
+	local GCX, GCZ = (minX + maxX) / 2, (minZ + maxZ) / 2
+	local GX, GZ = (maxX - minX) / 2 + 40, (maxZ - minZ) / 2 + 40
+	local BORD = arrivee.haut + 2 -- le sanctuaire est au ras du bord du gouffre
 
 	---------------------------------------------------------------------------------------------------------------
 	-- Le gouffre : lac, zone mortelle, parois, bord planté.
-	local fond =
-		etiqueter(bloc(jungle, "Vide", GX * 2 + 40, 4, GZ * 2 + 40, CX, EAU - 4, CZ, Color3.fromRGB(0, 0, 0)), "Mortel")
+	local fond = etiqueter(
+		bloc(jungle, "Vide", GX * 2 + 40, 4, GZ * 2 + 40, GCX, EAU - 4, GCZ, Color3.fromRGB(0, 0, 0)),
+		"Mortel"
+	)
 	fond.Transparency = 1
 	fond.CanCollide = false
 	fond.CanQuery = false
 	fond.CastShadow = false
 
 	local lac =
-		fantome(bloc(dLac, "Surface", GX * 2 + 20, 1, GZ * 2 + 20, CX, EAU, CZ, Palette.eau, Enum.Material.Glass))
+		fantome(bloc(dLac, "Surface", GX * 2 + 20, 1, GZ * 2 + 20, GCX, EAU, GCZ, Palette.eau, Enum.Material.Glass))
 	lac.Transparency = 0.3
 	lac.CastShadow = false
 	fantome(
-		bloc(dLac, "Fond", GX * 2 + 20, 4, GZ * 2 + 20, CX, EAU - 26, CZ, Color3.fromRGB(40, 70, 60), Enum.Material.Mud)
+		bloc(
+			dLac,
+			"Fond",
+			GX * 2 + 20,
+			4,
+			GZ * 2 + 20,
+			GCX,
+			EAU - 26,
+			GCZ,
+			Color3.fromRGB(40, 70, 60),
+			Enum.Material.Mud
+		)
 	)
 	-- Nénuphars, troncs flottants et roseaux, loin des dalles du premier étage.
-	for _ = 1, 70 do
-		local x, z = CX + entre(-GX + 10, GX - 10), CZ + entre(-GZ + 10, GZ - 10)
+	for _ = 1, 110 do
+		local x, z = GCX + entre(-GX + 10, GX - 10), GCZ + entre(-GZ + 10, GZ - 10)
 		if not loinDuChemin(x, EAU, z, 7) then
 			continue
 		end
@@ -902,8 +1387,8 @@ return function(R, biblio)
 			end
 		end
 	end
-	for _ = 1, 12 do
-		local x, z = CX + entre(-GX + 20, GX - 20), CZ + entre(-GZ + 20, GZ - 20)
+	for _ = 1, 18 do
+		local x, z = GCX + entre(-GX + 20, GX - 20), GCZ + entre(-GZ + 20, GZ - 20)
 		if loinDuChemin(x, EAU, z, 10) then
 			cylindre(
 				dLac,
@@ -917,30 +1402,30 @@ return function(R, biblio)
 		end
 	end
 
-	-- Ruines noyées : colonnes, têtes colossales, pans de mur, à l'écart du premier étage.
+	-- Ruines noyées : colonnes, têtes colossales, pans de mur, à l'écart du chemin.
 	local function poserLoin(nom: string, n: number, marge: number, options)
 		local poses = 0
 		for _ = 1, n * 6 do
 			if poses >= n then
 				break
 			end
-			local x, z = CX + entre(-GX + 25, GX - 25), CZ + entre(-GZ + 25, GZ - 25)
+			local x, z = GCX + entre(-GX + 25, GX - 25), GCZ + entre(-GZ + 25, GZ - 25)
 			if loinDuChemin(x, EAU, z, marge) then
 				decorKit(nom, dLac, CFrame.new(x, EAU - 1.5, z) * CFrame.Angles(0, entre(0, 6.28), 0), options(poses))
 				poses += 1
 			end
 		end
 	end
-	poserLoin("ColonneEffondree", 8, 14, function(k)
+	poserLoin("ColonneEffondree", 12, 14, function(k)
 		return { variante = k % 2 + 1, taille = entre(1.2, 1.9) }
 	end)
-	poserLoin("StatuePierre", 3, 18, function(k)
+	poserLoin("StatuePierre", 4, 18, function(k)
 		return { variante = k % 2 + 1, taille = entre(1.4, 2) }
 	end)
-	poserLoin("RuinesTemple", 4, 18, function(k)
+	poserLoin("RuinesTemple", 6, 18, function(k)
 		return { variante = k % 3 + 1, taille = entre(1.2, 1.8) }
 	end)
-	poserLoin("RochersMousses", 10, 10, function(k)
+	poserLoin("RochersMousses", 14, 10, function(k)
 		return { variante = k % 3 + 1, taille = entre(1.2, 2) }
 	end)
 
@@ -949,10 +1434,11 @@ return function(R, biblio)
 		local yb = EAU - 24
 		local hauteur = BORD - yb
 		local rot = CFrame.lookAt(Vector3.new(x, 0, z), Vector3.new(x + nx, 0, z + nz))
-		for k = 0, 2 do
-			local ht = hauteur / 3 + 6
-			local saillie = 6 - k * 5 + entre(-3, 3) -- la base avance dans le gouffre, le haut recule
-			local cf = CFrame.new(x, yb + (k + 0.5) * hauteur / 3, z)
+		local couches = math.max(3, math.ceil(hauteur / 60))
+		for k = 0, couches - 1 do
+			local ht = hauteur / couches + 6
+			local saillie = 6 - k * 10 / couches + entre(-3, 3) -- la base avance dans le gouffre, le haut recule
+			local cf = CFrame.new(x, yb + (k + 0.5) * hauteur / couches, z)
 				* rot
 				* CFrame.new(entre(-3, 3), 0, 15 - saillie)
 				* CFrame.Angles(entre(-0.08, 0.08), entre(-0.15, 0.15), entre(-0.06, 0.06))
@@ -972,20 +1458,20 @@ return function(R, biblio)
 			dGouffre,
 			"Mousse",
 			largeur * entre(0.3, 0.6),
-			entre(20, 50),
+			entre(30, 80),
 			0.6,
-			CFrame.new(x, BORD - entre(15, 35), z) * rot * CFrame.new(entre(-largeur, largeur) * 0.3, 0, -3.5),
+			CFrame.new(x, BORD - entre(20, 60), z) * rot * CFrame.new(entre(-largeur, largeur) * 0.3, 0, -3.5),
 			nuance(Palette.mousse, 0.12),
 			Enum.Material.Grass
 		)
 		local h = hasard(x, BORD, z, 11)
 		if math.random() < 0.6 then
 			local p = CFrame.new(x, BORD - 1, z) * rot * CFrame.new(entre(-largeur, largeur) * 0.4, 0, -6)
-			Pieces.liane(dGouffre, p.Position, entre(12, 30), 0.35, h)
+			Pieces.liane(dGouffre, p.Position, entre(14, 40), 0.35, h)
 		end
 		if math.random() < 0.45 then
 			-- Corniche avec fougères et champignons.
-			local y = EAU + entre(15, 80)
+			local y = EAU + entre(15, BORD - EAU - 20)
 			local c = CFrame.new(x, y, z) * rot * CFrame.new(entre(-largeur, largeur) * 0.25, 0, -10)
 			piece(dGouffre, "Corniche", entre(8, 14), 2, 7, c, nuance(Palette.pierre[2], 0.08), Enum.Material.Slate)
 			local dessus = c * CFrame.new(0, 1, 0)
@@ -1005,26 +1491,26 @@ return function(R, biblio)
 			end
 		end
 	end
-	local PAS_PAN = 34
+	local PAS_PAN = 40
 	for k = 0, math.floor(2 * GX / PAS_PAN) do
-		local x = CX - GX + k * PAS_PAN
-		pan(x, CZ - GZ, 0, 1, PAS_PAN / 2 + 2)
-		pan(x, CZ + GZ, 0, -1, PAS_PAN / 2 + 2)
+		local x = GCX - GX + k * PAS_PAN
+		pan(x, GCZ - GZ, 0, 1, PAS_PAN / 2 + 2)
+		pan(x, GCZ + GZ, 0, -1, PAS_PAN / 2 + 2)
 	end
 	for k = 0, math.floor(2 * GZ / PAS_PAN) do
-		local z = CZ - GZ + k * PAS_PAN
-		pan(CX - GX, z, 1, 0, PAS_PAN / 2 + 2)
-		pan(CX + GX, z, -1, 0, PAS_PAN / 2 + 2)
+		local z = GCZ - GZ + k * PAS_PAN
+		pan(GCX - GX, z, 1, 0, PAS_PAN / 2 + 2)
+		pan(GCX + GX, z, -1, 0, PAS_PAN / 2 + 2)
 	end
 
 	-- Le bord du gouffre : quatre bandes d'herbe, grands arbres au ras du vide, forêt basse au-delà.
-	local LARGE = 220
+	local LARGE = 240
 	for _, b in
 		{
-			{ CX, CZ - GZ - 12 - LARGE / 2, GX * 2 + 2 * LARGE, LARGE },
-			{ CX, CZ + GZ + 12 + LARGE / 2, GX * 2 + 2 * LARGE, LARGE },
-			{ CX - GX - 12 - LARGE / 2, CZ, LARGE, GZ * 2 + 30 },
-			{ CX + GX + 12 + LARGE / 2, CZ, LARGE, GZ * 2 + 30 },
+			{ GCX, GCZ - GZ - 12 - LARGE / 2, GX * 2 + 2 * LARGE, LARGE },
+			{ GCX, GCZ + GZ + 12 + LARGE / 2, GX * 2 + 2 * LARGE, LARGE },
+			{ GCX - GX - 12 - LARGE / 2, GCZ, LARGE, GZ * 2 + 30 },
+			{ GCX + GX + 12 + LARGE / 2, GCZ, LARGE, GZ * 2 + 30 },
 		}
 	do
 		fantome(bloc(dGouffre, "Bord", b[3], 6, b[4], b[1], BORD, b[2], Palette.feuillage[2], Enum.Material.Grass))
@@ -1033,21 +1519,21 @@ return function(R, biblio)
 		-- Un point du bord (t de 0 à 1 sur le périmètre), et la normale vers l'extérieur.
 		local p = t * 2 * (2 * GX + 2 * GZ)
 		if p < 2 * GX then
-			return CX - GX + p, CZ - GZ - 14, 0, -1
+			return GCX - GX + p, GCZ - GZ - 14, 0, -1
 		end
 		p -= 2 * GX
 		if p < 2 * GZ then
-			return CX + GX + 14, CZ - GZ + p, 1, 0
+			return GCX + GX + 14, GCZ - GZ + p, 1, 0
 		end
 		p -= 2 * GZ
 		if p < 2 * GX then
-			return CX + GX - p, CZ + GZ + 14, 0, 1
+			return GCX + GX - p, GCZ + GZ + 14, 0, 1
 		end
 		p -= 2 * GX
-		return CX - GX - 14, CZ + GZ - p, -1, 0
+		return GCX - GX - 14, GCZ + GZ - p, -1, 0
 	end
-	for k = 1, 16 do
-		local x, z, nx, nz = surLeBord((k + entre(-0.3, 0.3)) / 16)
+	for k = 1, 24 do
+		local x, z, nx, nz = surLeBord((k + entre(-0.3, 0.3)) / 24)
 		local ecart = entre(4, 22)
 		decorKit(
 			"GrandArbre",
@@ -1056,8 +1542,8 @@ return function(R, biblio)
 			{ variante = k % 3 + 1, taille = entre(1.4, 2) }
 		)
 	end
-	for k = 1, 8 do
-		local x, z, nx, nz = surLeBord((k + 0.5) / 8)
+	for k = 1, 12 do
+		local x, z, nx, nz = surLeBord((k + 0.5) / 12)
 		local ecart = entre(2, 10)
 		decorKit(
 			"Fougeres",
@@ -1067,9 +1553,9 @@ return function(R, biblio)
 		)
 	end
 	-- Forêt basse au-delà (silhouettes simples) : tronc et trois boules de feuillage.
-	for k = 1, 70 do
-		local x, z, nx, nz = surLeBord(k / 70 + entre(-0.005, 0.005))
-		local ecart = entre(35, 190)
+	for k = 1, 90 do
+		local x, z, nx, nz = surLeBord(k / 90 + entre(-0.005, 0.005))
+		local ecart = entre(35, 210)
 		local px, pz = x + nx * ecart + entre(-10, 10), z + nz * ecart + entre(-10, 10)
 		local t = entre(0.8, 1.6)
 		piece(
@@ -1144,223 +1630,81 @@ return function(R, biblio)
 		source.Transparency = 1
 		embruns.Parent = source
 	end
-	cascade(CX - 120, CZ - GZ - 2, 0, 1, 26)
-	cascade(CX + 150, CZ - GZ - 2, 0, 1, 18)
-	cascade(CX + GX + 2, CZ + 40, -1, 0, 22)
-	decorKit("Cascade", dGouffre, CFrame.new(CX - GX + 30, EAU, CZ + 150) * CFrame.Angles(0, math.rad(-120), 0), {
-		variante = 1,
-		taille = 2,
-	})
+	cascade(GCX - GX * 0.3, GCZ - GZ - 2, 0, 1, 30)
+	cascade(GCX + GX * 0.35, GCZ - GZ - 2, 0, 1, 22)
+	cascade(GCX + GX * 0.1, GCZ + GZ + 2, 0, -1, 26)
+	for _ = 1, 20 do
+		local x, z = GCX + entre(-GX + 40, GX - 40), GCZ - GZ + 30
+		if loinDuChemin(x, EAU, z, 40) then
+			decorKit("Cascade", dGouffre, CFrame.new(x, EAU, z) * CFrame.Angles(0, math.rad(entre(-20, 20)), 0), {
+				variante = 1,
+				taille = 2,
+			})
+			break
+		end
+	end
 
-	---------------------------------------------------------------------------------------------------------------
-	-- Les virages : fromager géant (vers +X) ou tour du temple (vers -X), les marches à leur flanc.
-	for _, v in virages do
-		local marches = v.marches
-		local a, b = marches[1].CFrame.Position, marches[2].CFrame.Position
-		local x, zm = a.X, (a.Z + b.Z) / 2
-		local s = sensEtage(v.etage - 1)
-		local h = hasard(x, a.Y, zm, v.etage)
-		if s > 0 then
-			-- Fromager : tronc, contreforts dans l'eau, canopée au-dessus du bord, consoles de champignons.
-			local r = 8
-			local tx = x + 3.6 + 1.6 + r
-			local haut = BORD + 30 - EAU + 24
-			cylindre(
-				dTournants,
-				"Fromager",
-				haut,
-				r * 2,
-				CFrame.new(tx, EAU - 24 + haut / 2, zm) * biblio.DEBOUT,
-				nuance(Palette.ecorce[2], 0.06),
-				Enum.Material.Wood
-			)
-			for k = 1, 5 do
-				local y = EAU + k * 22 + entre(-4, 4)
-				cylindre(
-					dTournants,
-					"Ecorce",
-					1.2,
-					r * 2 + 0.6,
-					CFrame.new(tx, y, zm) * biblio.DEBOUT,
-					nuance(Palette.ecorce[1], 0.08),
+	-- Branches tendues au-dessus du vide, lianes qui pendent (jamais près d'une dalle).
+	local posees = 0
+	for _ = 1, 120 do
+		if posees >= 16 then
+			break
+		end
+		local xa, za = GCX + entre(-GX + 30, GX - 90), GCZ + entre(-GZ + 20, GZ - 20)
+		local yb = EAU + entre(30, BORD - EAU - 10)
+		local long = entre(40, 70)
+		local a, b2 = Vector3.new(xa, yb, za), Vector3.new(xa + long, yb + entre(-4, 4), za + entre(-8, 8))
+		local libre = true
+		for k = 0, 8 do
+			local p = a:Lerp(b2, k / 8)
+			libre = libre and loinDe(cheminProche, p.X, p.Y, p.Z, 10, 22, 12)
+		end
+		if libre then
+			posees += 1
+			inerte(
+				Pieces.entre(
+					dVie,
+					"Branche",
+					a,
+					b2,
+					entre(1.4, 2.2),
+					nuance(Palette.ecorce[1], 0.1),
 					Enum.Material.Wood
 				)
+			)
+			local h = hasard(xa, yb, za, posees)
+			for _ = 1, 4 do
+				Pieces.liane(dVie, a:Lerp(b2, entre(0.1, 0.9)), entre(6, 14), 0.25, h)
 			end
-			for k = 1, 5 do
-				local ang = (k - 3) * math.pi / 5 + entre(-0.1, 0.1) -- côté extérieur (+X), loin des marches
-				local w = Instance.new("WedgePart")
-				w.Name = "Contrefort"
-				w.Anchored = true
-				w.Size = Vector3.new(1.6, 14, 12)
-				w.CFrame = CFrame.new(tx + math.cos(ang) * (r + 5), EAU + 2, zm + math.sin(ang) * (r + 5))
-					* CFrame.Angles(0, -ang + math.pi / 2, 0)
-				w.Color = nuance(Palette.ecorce[2], 0.08)
-				w.Material = Enum.Material.Wood
-				w.Parent = dTournants
-				fantome(w)
-			end
-			for _ = 1, 14 do
-				boule(
-					dTournants,
-					"Canopee",
-					entre(18, 30),
-					tx + entre(-22, 22),
-					BORD + 30 + entre(-4, 10),
-					zm + entre(-22, 22),
-					nuance(choisir(Palette.feuillage), 0.1),
-					Enum.Material.LeafyGrass
-				)
-			end
-			for _ = 1, 6 do
-				local ang = entre(0, 6.28)
-				Pieces.liane(
-					dTournants,
-					Vector3.new(tx + math.cos(ang) * (r + 0.2), BORD + 24, zm + math.sin(ang) * (r + 0.2)),
-					entre(20, 45),
-					0.35,
-					h
-				)
-			end
-			-- Consoles de champignons sur le tronc (décor), loin des marches.
-			for _ = 1, 6 do
-				local y = EAU + entre(10, 100)
-				if math.abs(y - a.Y) > 8 and math.abs(y - b.Y) > 8 then
-					local ang = entre(math.pi * 0.2, math.pi * 1.8)
-					cylindre(
-						dTournants,
-						"Console",
-						0.8,
-						entre(4, 7),
-						CFrame.new(tx + math.cos(ang) * (r + 1), y, zm + math.sin(ang) * (r + 1)) * biblio.DEBOUT,
-						choisir(Palette.champignon),
-						Enum.Material.Fabric
-					)
-				end
-			end
-		else
-			-- Tour du temple : quatre gradins, frise, escalier, braseros, gardien jaguar au sommet.
-			local tx = x - 3.6 - 1.6 - 14
-			local base = EAU - 24
-			local hautTour = b.Y + 16 - base
-			for k = 0, 3 do
-				local larg = 28 - k * 5
-				local ht = hautTour / 4
-				local gradin = piece(
-					dTournants,
-					"Gradin",
-					larg,
-					ht,
-					larg + 6,
-					CFrame.new(tx - k * 1.5, base + (k + 0.5) * ht, zm),
-					nuance(Palette.pierre[3], 0.06),
-					Enum.Material.Sandstone
-				)
-				piece(
-					dTournants,
-					"Frise",
-					larg + 0.4,
-					1.2,
-					larg + 6.4,
-					CFrame.new(tx - k * 1.5, base + (k + 1) * ht - 1.5, zm),
-					accent:Lerp(Palette.pierre[3], 0.5),
-					Enum.Material.Sandstone
-				)
-				Pieces.mousse(dTournants, gradin, 0.4, h)
-			end
-			local sommet = base + hautTour
-			decorKit("StatuePierre", dTournants, CFrame.new(tx - 6, sommet, zm) * CFrame.Angles(0, math.pi / 2, 0), {
-				variante = 2,
-				taille = 1.6,
-			})
-			for _, dz in { -6, 6 } do
-				piece(
-					dTournants,
-					"Brasero",
-					2,
-					1.2,
-					2,
-					CFrame.new(tx - 1, sommet + 0.6, zm + dz),
-					Palette.pierre[2],
-					Enum.Material.Slate
-				)
-				local flamme =
-					boule(dTournants, "Flamme", 1.6, tx - 1, sommet + 1.8, zm + dz, Palette.flamme, Enum.Material.Neon)
-				flamme.CastShadow = false
-				lumiere(flamme, Palette.flamme, 22, 1.4)
-			end
-			for _ = 1, 5 do
-				Pieces.liane(
-					dTournants,
-					Vector3.new(tx + entre(-8, 4), sommet - 1, zm + entre(-14, 14)),
-					entre(10, 30),
-					0.3,
-					h
-				)
-			end
+			Pieces.feuillage(dVie, b2 + Vector3.new(0, 2, 0), 4, 4, h, Palette.feuillage)
 		end
-		-- Totem de l'étage, à la couleur de son accent : au sommet de la tour, ou au pied du fromager, dans l'eau.
-		local couleur = ACCENTS[(v.etage - 1) % #ACCENTS + 1]
-		local poseTotem = if s > 0
-			then CFrame.new(x + 13.2, EAU + 0.5, zm + 15) * CFrame.Angles(0, math.pi, 0)
-			else CFrame.new(x - 23, b.Y + 16, zm + 7) * CFrame.Angles(0, math.pi / 2, 0)
-		decorKit("Totem", dTournants, poseTotem, { variante = 1, taille = if s > 0 then 2 else 1.2, couleur = couleur })
 	end
 
-	-- Branches tendues au-dessus du vide entre deux étages, lianes qui pendent (jamais au-dessus d'une dalle).
-	for k = 1, 12 do
-		local f = (k - 1) % 6 + 1
-		local zb = (zEtage(f) + zEtage(f + 1)) / 2 + entre(-3, 3)
-		local yb = yEtage(f + 1) + entre(16, 24)
-		local xa = CX + entre(-170, 120)
-		local long = entre(40, 70)
-		local a, b2 =
-			Vector3.new(xa, yb, zb + entre(-6, 6)), Vector3.new(xa + long, yb + entre(-4, 4), zb + entre(-6, 6))
-		inerte(
-			Pieces.entre(dVie, "Branche", a, b2, entre(1.4, 2.2), nuance(Palette.ecorce[1], 0.1), Enum.Material.Wood)
-		)
-		local h = hasard(xa, yb, zb, k)
-		for _ = 1, 4 do
-			local p = a:Lerp(b2, entre(0.1, 0.9))
-			Pieces.liane(dVie, p, entre(6, 14), 0.25, h)
-		end
-		Pieces.feuillage(dVie, b2 + Vector3.new(0, 2, 0), 4, 4, h, Palette.feuillage)
-	end
-
-	-- Le sanctuaire, derrière l'arrivée : pyramide à degrés, porte du temple, idole d'or.
+	-- Le sanctuaire, derrière l'arrivée, sur le bord : pyramide à degrés, porte du temple, idole d'or.
 	do
 		local ax, ay, az = arrivee.x, arrivee.haut, arrivee.z
-		local sx = ax + 9 + 32
+		local sx = math.max(ax + 9 + 32, GCX + GX + 40)
 		for k = 0, 4 do
-			local larg = 50 - k * 9
+			local larg = 56 - k * 10
 			piece(
-				dTournants,
+				dFormes,
 				"Pyramide",
 				larg,
-				14,
+				10,
 				larg,
-				CFrame.new(sx, ay - 40 + k * 14 + 7, az),
+				CFrame.new(sx, BORD + k * 10 + 5, az),
 				nuance(Palette.pierre[3], 0.05),
 				Enum.Material.Sandstone
 			)
 		end
-		piece(
-			dTournants,
-			"Socle",
-			34,
-			ay - 40 - (EAU - 24),
-			34,
-			CFrame.new(sx, (ay - 40 + EAU - 24) / 2, az),
-			Palette.pierre[1],
-			Enum.Material.Sandstone
-		)
-		local idole = boule(dTournants, "Idole", 5, sx, ay + 34, az, OR, Enum.Material.Neon)
+		local idole = boule(dFormes, "Idole", 5, sx, BORD + 56, az, OR, Enum.Material.Neon)
 		lumiere(idole, OR, 40, 2)
-		decorKit("RuinesTemple", dTournants, CFrame.new(ax + 9 + 14, ay - 3, az) * CFrame.Angles(0, -math.pi / 2, 0), {
+		decorKit("RuinesTemple", dFormes, CFrame.new(ax + 9 + 14, ay - 3, az) * CFrame.Angles(0, -math.pi / 2, 0), {
 			variante = 2,
 			taille = 1.4,
 		})
 		for _, dz in { -16, 16 } do
-			decorKit("Totem", dTournants, CFrame.new(ax + 4, ay - 6, az + dz) * CFrame.Angles(0, -math.pi / 2, 0), {
+			decorKit("Totem", dFormes, CFrame.new(ax + 4, ay - 6, az + dz) * CFrame.Angles(0, -math.pi / 2, 0), {
 				variante = 2,
 				taille = 1.3,
 			})
@@ -1394,7 +1738,7 @@ return function(R, biblio)
 		biblio.tableau(
 			jungle,
 			x0 - 1,
-			yEtage(1),
+			BASE,
 			z0 + 15,
 			Enum.NormalId.Front,
 			"TableauTemps_jungle",
@@ -1407,9 +1751,9 @@ return function(R, biblio)
 				dLac,
 				"PoteauTableau",
 				0.8,
-				yEtage(1) + 16 - EAU,
+				BASE + 16 - EAU,
 				0.8,
-				CFrame.new(x0 - 1 + dx, (yEtage(1) + 16 + EAU) / 2, z0 + 17.2),
+				CFrame.new(x0 - 1 + dx, (BASE + 16 + EAU) / 2, z0 + 17.2),
 				Palette.ecorce[1],
 				Enum.Material.Wood
 			)
@@ -1420,14 +1764,14 @@ return function(R, biblio)
 	-- La vie : papillons, lucioles, oiseaux, au large du chemin.
 	local function auLarge(marge: number)
 		for _ = 1, 20 do
-			local x, y, z = CX + entre(-200, 200), EAU + entre(6, 100), CZ + entre(-130, 140)
+			local x, y, z = GCX + entre(-GX + 20, GX - 20), EAU + entre(6, BORD - EAU), GCZ + entre(-GZ + 20, GZ - 20)
 			if loinDuChemin(x, y, z, marge) then
 				return x, y, z
 			end
 		end
 		return nil
 	end
-	for k = 1, 30 do
+	for k = 1, 40 do
 		local x, y, z = auLarge(4)
 		if x then
 			local couleur = choisir(Palette.fleurs)
@@ -1453,8 +1797,8 @@ return function(R, biblio)
 			end
 		end
 	end
-	for _ = 1, 8 do
-		local x, y, z = CX + entre(-250, 250), BORD + entre(10, 50), CZ + entre(-200, 200)
+	for _ = 1, 10 do
+		local x, y, z = GCX + entre(-GX, GX), BORD + entre(10, 50), GCZ + entre(-GZ, GZ)
 		for o = 1, 5 do
 			local ox, oy, oz = x + o * 2.4, y + math.abs(o - 3) * 0.8, z + math.abs(o - 3) * 2
 			for _, sn in { -1, 1 } do
@@ -1473,24 +1817,24 @@ return function(R, biblio)
 	end
 
 	-- Horizon : collines boisées et un volcan lointain qui fume (le monde qui viendra).
-	for k = 1, 14 do
-		local a = (k / 14) * 2 * math.pi + entre(-0.1, 0.1)
-		local r = entre(900, 1300)
-		local t = entre(220, 420)
+	for k = 1, 16 do
+		local a = (k / 16) * 2 * math.pi + entre(-0.1, 0.1)
+		local r = entre(1100, 1500)
+		local t = entre(240, 440)
 		local colline = boule(
 			dHorizon,
 			"Colline",
 			t,
-			CX + r * math.cos(a),
+			GCX + r * math.cos(a),
 			BORD - t * 0.25,
-			CZ + r * math.sin(a),
+			GCZ + r * math.sin(a),
 			nuance(Palette.feuillage[4], 0.1),
 			Enum.Material.LeafyGrass
 		)
 		colline.CastShadow = false
 	end
 	do
-		local vx, vz = CX + 600, CZ - 1500
+		local vx, vz = GCX + 600, GCZ - 1700
 		for k = 0, 4 do
 			local c = cylindre(
 				dHorizon,
@@ -1519,6 +1863,61 @@ return function(R, biblio)
 		fumee.Parent = cratere
 	end
 
+	-- Dernier dégagement : un ornement traversable du décor qui frôle une pièce du chemin autre que la sienne (celle
+	-- sous laquelle il est) semblerait en prolonger le bord sans porter (verifier-bords) : il est retiré. Les formes
+	-- empilées (spirale, tour, épingles) rapprochent des pièces qui ne se suivent pas, d'où ce contrôle d'ensemble.
+	local degages = {}
+	for _, racineDecor in { dDecor, dChemin } do
+		for _, c in racineDecor:GetDescendants() do
+			if
+				not c:IsA("BasePart")
+				or c.CanCollide
+				or c.Transparency >= 0.95
+				or c.Name:match("^Pas%d+$")
+				or c.Name:match("^Bis%d+$")
+			then
+				continue
+			end
+			-- Les obstacles du kit (modèles tagués) ont leurs propres règles.
+			local a, kit = c.Parent, false
+			while a and a ~= jungle do
+				kit = kit or #a:GetTags() > 0
+				a = a.Parent
+			end
+			if kit or (racineDecor == dChemin and c.Name ~= "Rebord") then
+				continue
+			end
+			local mn, mx = boite(c)
+			local cc = c.CFrame.Position
+			for _, b in marches do
+				local sienne = c:IsDescendantOf(dDessous)
+					and cc.X >= b.mn.X - 0.5
+					and cc.X <= b.mx.X + 0.5
+					and cc.Z >= b.mn.Z - 0.5
+					and cc.Z <= b.mx.Z + 0.5
+					and mx.Y <= b.mx.Y + 0.45
+				local gx = math.max(0, b.mn.X - mx.X, mn.X - b.mx.X)
+				local gz = math.max(0, b.mn.Z - mx.Z, mn.Z - b.mx.Z)
+				if
+					not sienne
+					and gx * gx + gz * gz <= 1.4 * 1.4
+					and mx.Y >= b.mx.Y - 3
+					and mn.Y <= b.mx.Y + 6
+					and not (racineDecor == dChemin and gx + gz < 0.05)
+				then
+					table.insert(degages, c)
+					break
+				end
+			end
+		end
+	end
+	for _, c in degages do
+		if c.Parent then
+			c.Parent = nil
+			retires += 1
+		end
+	end
+
 	-- Statistiques de construction (lues dans la sortie de generer.luau).
 	local parties = 0
 	for _, d in jungle:GetDescendants() do
@@ -1526,15 +1925,22 @@ return function(R, biblio)
 			parties += 1
 		end
 	end
-	local etagesTexte = {}
-	for _, b in etagesX do
-		table.insert(etagesTexte, string.format("%d:x%.0f", b.etage, b.x - CX))
+	local formes = {}
+	for _, info in res.etages do
+		table.insert(
+			formes,
+			string.format("%d:%s(%.0f-%.0f)", info.numero, info.forme, info.bas - EAU, info.haut - EAU)
+		)
 	end
 	print(
 		string.format(
-			"Jungle : %d pièces, %d pas, radeaux %d, troncs %d, lances %d, plateformes %d, roues %d, effondrables %d, blocs %d, %d ornements retirés ; bouts %s",
+			"Jungle : %d pièces, %d pas, chemin %.0f studs, gouffre %.0f × %.0f, bord à %.0f ; radeaux %d, troncs %d, lances %d, plateformes %d, roues %d, effondrables %d, blocs %d, %d ornements retirés ; étages %s",
 			parties,
-			chaine.rang,
+			res.rang,
+			res.longueur,
+			GX * 2,
+			GZ * 2,
+			BORD - EAU,
 			nb.R,
 			nb.T,
 			nb.S,
@@ -1543,7 +1949,7 @@ return function(R, biblio)
 			nb.E,
 			nb.B,
 			retires,
-			table.concat(etagesTexte, " ")
+			table.concat(formes, " ")
 		)
 	)
 

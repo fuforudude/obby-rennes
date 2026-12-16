@@ -227,6 +227,14 @@ const cassees = [
   ["casser-mondes", "coulant-profond", "verifier-mondes", ["saut Pas010 -> Pas011 impossible"], "seul"],
   ["casser-mondes", "glace-courte", "verifier-mondes", ["sol glissant de 9.5 studs dans le sens du saut"], "seul"],
   ["casser-mondes", "zigzag", "verifier-mondes", ["zigzag : 5 étages", "pas par le checkpoint 24"]],
+  // Mondes refaits avec le catalogue des étages (outils/monde/Etages.luau, spec vague 2b) : la Jungle.
+  ["casser-mondes", "bifurcation-saut", "verifier-mondes", ["saut Bis002 -> Bis003"]],
+  ["casser-mondes", "bifurcation-checkpoint", "verifier-mondes", ["est entre la fourche et la jonction"]],
+  ["casser-mondes", "sans-bifurcation", "verifier-mondes", ["aucune bifurcation"]],
+  ["casser-mondes", "courte", "verifier-mondes", ["6000 au moins (critère 12)"]],
+  ["casser-mondes", "formes-affilee", "verifier-mondes", ["Etage6 et Etage7 de même forme « tour » d'affilée"], "seul"],
+  ["casser-mondes", "formes-pauvres", "verifier-mondes", ["3 formes d'étage, 4 au moins"], "seul"],
+  ["casser-mondes", "sauts-identiques", "verifier-mondes", ["4 sauts identiques d'affilée de Pas008 à Pas012"]],
   // Contrôle null : c'est la fabrique elle-même (la génération trafiquée) qui doit échouer avec le message.
   ["casser-ascension", "famille-inconnue", null, ["famille d'obstacle inconnue « Ascenseur »"]],
 ];

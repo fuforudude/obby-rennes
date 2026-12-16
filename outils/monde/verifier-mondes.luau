@@ -35,6 +35,17 @@
 --   saute ; sol glissant à l'arrivée d'un saut : assez long dans le sens du saut pour s'arrêter en freinant.
 -- - Forme (monde fini, hors chantier : outils/monde/chantier.luau) : un zigzag d'au moins ETAGES_MIN étages qui
 --   montent (spec 2026-12-15-agrandissement-vague2, critère 5).
+-- - Bifurcations (outils/monde/Etages.luau) : un dossier aux attributs Depart et Retour (rangs des pièces Pas où le
+--   chemin court part et revient) contient les pièces « Bis<rang> » (1..m sans trou) ; aucun checkpoint entre Depart
+--   et Retour (les deux chemins mènent au même checkpoint), aucun sur une pièce Bis, et le chemin court l'est
+--   vraiment. Chaque chemin est jugé comme le chemin principal (sauts, obstacles, zone mortelle, plafonds) ; les
+--   pièces Bis comptent dans le graphe des balises qu'on saute.
+-- - Longueur du chemin (somme des distances à plat entre les centres des Pas successifs, méthode de la QA) : affichée
+--   pour chaque monde, au moins LONGUEUR_MIN pour un monde refait avec le catalogue des étages (REFAITS).
+-- - Variété (mondes refaits, spec vague 2b, critères 11 et 13) : chaque pièce Pas est dans un étage (dossier à
+--   l'attribut Forme, une forme d'Etages.FORMES), au moins FORMES_MIN formes, jamais deux étages de même forme
+--   d'affilée, au moins une bifurcation ; jamais plus de SAUTS_IDENTIQUES_MAX sauts identiques d'affilée (même
+--   obstacle à l'arrivée, même vide à ECART_IDENTIQUE près).
 -- Code de sortie 1 au moindre défaut.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -74,6 +85,13 @@ local VITESSE_ARRIVEE = 16 * Reglages.COURSE_FACTEUR
 -- Zigzag : au moins ETAGES_MIN étages ; un demi-tour compte dès DEMI_TOUR studs parcourus à contre-sens sur l'axe
 -- principal ; un étage monte d'au moins ETAGE_MONTEE studs (hauteur moyenne de ses pièces) au-dessus du précédent.
 local ETAGES_MIN, DEMI_TOUR, ETAGE_MONTEE = 6, 12, 4
+-- Variété des étages (spec 2026-12-15-agrandissement-vague2, « Vague 2b ») : imposée aux mondes refaits avec le
+-- catalogue outils/monde/Etages.luau. Ajouter ici l'id d'un monde dans le commit qui le refait.
+local REFAITS: { [string]: boolean } = { jungle = true }
+local LONGUEUR_MIN = 6000 -- studs : 15 à 25 min de jeu (critère 12)
+local FORMES_MIN = 4
+local SAUTS_IDENTIQUES_MAX, ECART_IDENTIQUE = 3, 0.1
+local FORMES = require("./Etages")(roblox, require("./biblio")(roblox)).FORMES
 
 local MONTEE_MAX = Reglages.CONTROLE_MONTEE_DOUBLE
 local VIDE_PLAT = math.min(
@@ -420,6 +438,8 @@ local function verifierCarte(fichier: string)
 	end
 
 	local parRang: { [number]: any } = {}
+	-- Pièces Bis<rang> de chaque bifurcation, par nom complet du dossier (une instance relue n'est pas la même clé).
+	local bisParDossier: { [string]: { dossier: any, pieces: { [number]: any } } } = {}
 	local fixes = {} -- solides qui ne bougent pas (couloirs, plafonds)
 	local mortels = {}
 	local vents, tapis, marteaux, lasers = {}, {}, {}, {}
@@ -442,6 +462,20 @@ local function verifierCarte(fichier: string)
 				defaut(`deux pièces Pas{rang} : {parRang[n]:GetFullName()} et {d:GetFullName()}`)
 			end
 			parRang[n] = d
+		end
+		local rangBis = d.Name:match("^Bis(%d+)$")
+		if rangBis then
+			local dossierBis = d.Parent
+			while dossierBis and dossierBis ~= racine and dossierBis:GetAttribute("Depart") == nil do
+				dossierBis = dossierBis.Parent
+			end
+			if not dossierBis or dossierBis == racine then
+				defaut(`{d:GetFullName()} : pièce Bis hors d'un dossier de bifurcation (attributs Depart et Retour)`)
+			else
+				local cle = dossierBis:GetFullName()
+				bisParDossier[cle] = bisParDossier[cle] or { dossier = dossierBis, pieces = {} }
+				bisParDossier[cle].pieces[tonumber(rangBis) :: number] = d
+			end
 		end
 		if d:HasTag("Mortel") then
 			table.insert(mortels, d)
@@ -670,6 +704,108 @@ local function verifierCarte(fichier: string)
 		end
 	end
 
+	-- Bifurcations : chemin court de la pièce Pas<Depart> à la pièce Pas<Retour>, par les pièces Bis.
+	local function longueurPlat(liste: { Piece }): number
+		local l = 0
+		for i = 2, #liste do
+			local a, b = liste[i - 1].part.CFrame.Position, liste[i].part.CFrame.Position
+			l += math.sqrt((a.X - b.X) ^ 2 + (a.Z - b.Z) ^ 2)
+		end
+		return l
+	end
+	type Branche = { dossier: any, nom: string, pieces: { Piece } }
+	local branches: { Branche } = {}
+	local piecesBis: { Piece } = {}
+	for nom, bifurcation in bisParDossier do
+		local dossierBis, parRangBis = bifurcation.dossier, bifurcation.pieces
+		local depart, retour = dossierBis:GetAttribute("Depart"), dossierBis:GetAttribute("Retour")
+		if
+			typeof(depart) ~= "number"
+			or typeof(retour) ~= "number"
+			or not chemin[depart]
+			or not chemin[retour]
+			or depart >= retour
+		then
+			defaut(
+				`{nom} : bifurcation de Pas{tostring(depart)} à Pas{tostring(retour)} (deux rangs du chemin, le départ avant le retour)`
+			)
+			continue
+		end
+		local m = 0
+		for r in parRangBis do
+			m = math.max(m, r)
+		end
+		local liste: { Piece } = { chemin[depart] }
+		local complet = true
+		for r = 1, m do
+			local d = parRangBis[r]
+			if not d then
+				defaut(`{nom} : pièce Bis{r} absente (rangs 1..{m} sans trou)`)
+				complet = false
+				break
+			end
+			if not (d.CanCollide and d.CanQuery) or d:HasTag("Mortel") or d.Transparency >= 1 then
+				defaut(
+					`{d:GetFullName()} : pièce du chemin qui ne porte pas (collision, requête, transparence ou mortelle)`
+				)
+			end
+			if d:HasTag("Checkpoint") then
+				defaut(`{d:GetFullName()} : checkpoint sur un chemin de bifurcation (il n'en a pas)`)
+			end
+			local piece = lirePiece(d, 0)
+			if not piece then
+				complet = false
+				break
+			end
+			table.insert(liste, piece)
+			table.insert(piecesBis, piece)
+		end
+		if not complet then
+			continue
+		end
+		table.insert(liste, chemin[retour])
+		for rang = depart + 1, retour - 1 do
+			if chemin[rang].part:HasTag("Checkpoint") then
+				defaut(
+					`{nom} : le checkpoint {chemin[rang].part:GetAttribute("Numero")} ({chemin[rang].part.Name}) est entre la fourche et la jonction : les deux chemins doivent mener au même checkpoint`
+				)
+			end
+		end
+		local principal = {}
+		for rang = depart, retour do
+			table.insert(principal, chemin[rang])
+		end
+		local court, long = longueurPlat(liste), longueurPlat(principal)
+		print(
+			string.format(
+				"%s : Pas%03d -> Pas%03d, chemin sûr %.0f studs (%d pièces), chemin risqué %.0f studs (%d pièces)",
+				nom,
+				depart,
+				retour,
+				long,
+				#principal - 2,
+				court,
+				m
+			)
+		)
+		if m == 0 or court >= long then
+			defaut(
+				string.format(
+					"%s : le chemin risqué (%.0f studs) n'est pas plus court que le sûr (%.0f)",
+					nom,
+					court,
+					long
+				)
+			)
+		end
+		table.insert(branches, { dossier = dossierBis, nom = nom, pieces = liste })
+	end
+	-- Toutes les pièces où l'on pose les pieds : le chemin et les chemins de bifurcation.
+	local toutes: { Piece } = table.clone(chemin)
+	for _, piece in piecesBis do
+		table.insert(toutes, piece)
+	end
+
 	-- Dérive d'un saut a -> b : vents traversés, tapis de départ.
 	local barrages = {}
 	for _, d in fixes do
@@ -748,98 +884,115 @@ local function verifierCarte(fichier: string)
 		return { x1 = mnx, x2 = mxx, z1 = mnz, z2 = mxz, haut = f.haut }
 	end
 
-	-- Les sauts.
+	-- Les sauts, du chemin et de chaque bifurcation.
 	local plusSerre, nomSerre = math.huge, ""
-	for i = 1, #chemin - 1 do
-		local pa, pb = chemin[i], chemin[i + 1]
-		local intitule = `saut {pa.part.Name} -> {pb.part.Name}`
-		if pa.part:HasTag("Effondrable") and pb.part:HasTag("Effondrable") then
-			defaut(`{pa.nom} et {pb.nom} : deux pièces qui s'effondrent de suite`)
-		end
-		if not pa.mobile and not pb.mobile then
-			local fa, fb = pa.depart or pa.a(0), pb.a(0)
-			if not sautAvecDerive(fa, fb, pa) then
-				defaut(
+	local function verifierSauts(liste: { Piece })
+		for i = 1, #liste - 1 do
+			local pa, pb = liste[i], liste[i + 1]
+			local intitule = `saut {pa.part.Name} -> {pb.part.Name}`
+			if pa.part:HasTag("Effondrable") and pb.part:HasTag("Effondrable") then
+				defaut(`{pa.nom} et {pb.nom} : deux pièces qui s'effondrent de suite`)
+			end
+			if not pa.mobile and not pb.mobile then
+				local fa, fb = pa.depart or pa.a(0), pb.a(0)
+				if not sautAvecDerive(fa, fb, pa) then
+					defaut(
+						string.format(
+							"%s impossible : vide %.2f, montée %+.1f (tenable %.2f)%s",
+							intitule,
+							vide(fa, fb),
+							fb.haut - fa.haut,
+							videTenable(fb.haut - fa.haut),
+							if derive(fa, fb, pa) then ", avec la dérive d'un vent ou d'un tapis" else ""
+						)
+					)
+					continue
+				end
+				local part = Couloirs.partLibre(rect(fa), rect(fb), TOUTES, barrages, COULOIR_MIN)
+				if part < COULOIR_MIN then
+					defaut(string.format("%s barré : %.0f %% d'arcs libres seulement", intitule, part * 100))
+				elseif part < plusSerre then
+					plusSerre, nomSerre = part, intitule
+				end
+			else
+				local tranche = math.max(pa.periode, pb.periode) + 2
+				local possible = {}
+				for k = 0, math.floor(DUREE / PAS) do
+					local t = k * PAS
+					local fa, la = pa.a(t)
+					local fb, lb = pb.a(t)
+					possible[k + 1] = la and lb and sautAvecDerive(fa, fb, pa)
+				end
+				-- Couloir : aux instants où le saut tient, aucun solide fixe ne doit le barrer. Rejoué une fois par
+				-- seconde au plus (c'est cher), et seulement si un solide est à portée des courses des deux pièces.
+				local zone = {
+					x1 = math.huge,
+					x2 = -math.huge,
+					z1 = math.huge,
+					z2 = -math.huge,
+					bas = math.huge,
+					haut = -math.huge,
+				}
+				for k = 0, 24 do
+					for _, pc in { pa, pb } do
+						local r = rect((pc.a(tranche * k / 24)))
+						zone.x1, zone.x2 = math.min(zone.x1, r.x1), math.max(zone.x2, r.x2)
+						zone.z1, zone.z2 = math.min(zone.z1, r.z1), math.max(zone.z2, r.z2)
+						zone.bas, zone.haut = math.min(zone.bas, r.haut), math.max(zone.haut, r.haut)
+					end
+				end
+				local proches = {}
+				for _, s in barrages do
+					if
+						s.part ~= pa.part
+						and s.part ~= pb.part
+						and s.mn.X <= zone.x2 + 1
+						and s.mx.X >= zone.x1 - 1
+						and s.mn.Z <= zone.z2 + 1
+						and s.mx.Z >= zone.z1 - 1
+						and s.mn.Y <= zone.haut + Physique.HAUTEUR_DOUBLE + 6
+						and s.mx.Y >= zone.bas - 2
+					then
+						table.insert(proches, s)
+					end
+				end
+				if #proches > 0 then
+					local libre, dernier = true, -math.huge
+					for k, ok in possible do
+						if ok and (k - 1) * PAS - dernier >= 1 then
+							dernier = (k - 1) * PAS
+							local fa = pa.a(dernier)
+							local fb = pb.a(dernier)
+							libre = Couloirs.partLibre(rect(fa), rect(fb), TOUTES, proches, COULOIR_MIN) >= COULOIR_MIN
+						end
+						possible[k] = ok and libre
+					end
+				end
+				local garantie = fenetreGarantie(possible, tranche)
+				print(
 					string.format(
-						"%s impossible : vide %.2f, montée %+.1f (tenable %.2f)%s",
+						"%s : possible %.2f s d'affilée au moins par cycle%s",
 						intitule,
-						vide(fa, fb),
-						fb.haut - fa.haut,
-						videTenable(fb.haut - fa.haut),
-						if derive(fa, fb, pa) then ", avec la dérive d'un vent ou d'un tapis" else ""
+						garantie,
+						if #proches > 0 then ` ({#proches} solide(s) à portée, couloir rejoué)` else ""
 					)
 				)
-				continue
-			end
-			local part = Couloirs.partLibre(rect(fa), rect(fb), TOUTES, barrages, COULOIR_MIN)
-			if part < COULOIR_MIN then
-				defaut(string.format("%s barré : %.0f %% d'arcs libres seulement", intitule, part * 100))
-			elseif part < plusSerre then
-				plusSerre, nomSerre = part, intitule
-			end
-		else
-			local tranche = math.max(pa.periode, pb.periode) + 2
-			local possible = {}
-			for k = 0, math.floor(DUREE / PAS) do
-				local t = k * PAS
-				local fa, la = pa.a(t)
-				local fb, lb = pb.a(t)
-				possible[k + 1] = la and lb and sautAvecDerive(fa, fb, pa)
-			end
-			-- Couloir : aux instants où le saut tient, aucun solide fixe ne doit le barrer. Rejoué une fois par
-			-- seconde au plus (c'est cher), et seulement si un solide est à portée des courses des deux pièces.
-			local zone =
-				{ x1 = math.huge, x2 = -math.huge, z1 = math.huge, z2 = -math.huge, bas = math.huge, haut = -math.huge }
-			for k = 0, 24 do
-				for _, pc in { pa, pb } do
-					local r = rect((pc.a(tranche * k / 24)))
-					zone.x1, zone.x2 = math.min(zone.x1, r.x1), math.max(zone.x2, r.x2)
-					zone.z1, zone.z2 = math.min(zone.z1, r.z1), math.max(zone.z2, r.z2)
-					zone.bas, zone.haut = math.min(zone.bas, r.haut), math.max(zone.haut, r.haut)
+				if garantie < FENETRE_MIN then
+					defaut(
+						string.format(
+							"%s : possible %.2f s par cycle (%.1f s au moins)",
+							intitule,
+							garantie,
+							FENETRE_MIN
+						)
+					)
 				end
-			end
-			local proches = {}
-			for _, s in barrages do
-				if
-					s.part ~= pa.part
-					and s.part ~= pb.part
-					and s.mn.X <= zone.x2 + 1
-					and s.mx.X >= zone.x1 - 1
-					and s.mn.Z <= zone.z2 + 1
-					and s.mx.Z >= zone.z1 - 1
-					and s.mn.Y <= zone.haut + Physique.HAUTEUR_DOUBLE + 6
-					and s.mx.Y >= zone.bas - 2
-				then
-					table.insert(proches, s)
-				end
-			end
-			if #proches > 0 then
-				local libre, dernier = true, -math.huge
-				for k, ok in possible do
-					if ok and (k - 1) * PAS - dernier >= 1 then
-						dernier = (k - 1) * PAS
-						local fa = pa.a(dernier)
-						local fb = pb.a(dernier)
-						libre = Couloirs.partLibre(rect(fa), rect(fb), TOUTES, proches, COULOIR_MIN) >= COULOIR_MIN
-					end
-					possible[k] = ok and libre
-				end
-			end
-			local garantie = fenetreGarantie(possible, tranche)
-			print(
-				string.format(
-					"%s : possible %.2f s d'affilée au moins par cycle%s",
-					intitule,
-					garantie,
-					if #proches > 0 then ` ({#proches} solide(s) à portée, couloir rejoué)` else ""
-				)
-			)
-			if garantie < FENETRE_MIN then
-				defaut(
-					string.format("%s : possible %.2f s par cycle (%.1f s au moins)", intitule, garantie, FENETRE_MIN)
-				)
 			end
 		end
+	end
+	verifierSauts(chemin)
+	for _, b in branches do
+		verifierSauts(b.pieces)
 	end
 	if plusSerre < math.huge then
 		print(string.format("couloirs : le plus serré garde %.0f %% d'arcs libres (%s)", plusSerre * 100, nomSerre))
@@ -890,6 +1043,10 @@ local function verifierCarte(fichier: string)
 	for _, piece in chemin do
 		surChemin[piece.part] = true
 		ajouterNoeud(piece.part.Name, piece.rang, piece.mobile, piece.periode, piece.a)
+	end
+	for _, piece in piecesBis do
+		surChemin[piece.part] = true
+		ajouterNoeud(piece.part.Name, nil, piece.mobile, piece.periode, piece.a)
 	end
 	for _, d in fixes do
 		if not surChemin[d] and math.abs(d.CFrame.YVector.Y) >= 0.999 then
@@ -968,7 +1125,7 @@ local function verifierCarte(fichier: string)
 
 	-- Obstacles qui menacent une pièce du chemin : marteaux et lasers, fenêtre de passage libre.
 	-- `utile` : un obstacle qui ne menace aucune pièce est un défaut (sauf la lave, qui peut n'être qu'un fond mortel).
-	type Menace = { nom: string, periode: number, a: (number) -> (Vector3, Vector3), utile: boolean? }
+	type Menace = { nom: string, tag: string, periode: number, a: (number) -> (Vector3, Vector3), utile: boolean? }
 	local menaces: { [Piece]: { Menace } } = {}
 	local function corps(piece: Piece): (Vector3, Vector3)
 		local f = piece.a(0)
@@ -979,7 +1136,7 @@ local function verifierCarte(fichier: string)
 	end
 	local function menacer(m: Menace)
 		local touchees = 0
-		for _, piece in chemin do
+		for _, piece in toutes do
 			local mn, mx = corps(piece)
 			for k = 0, math.floor(m.periode / PAS) do
 				local a1, a2 = m.a(k * PAS)
@@ -1001,6 +1158,7 @@ local function verifierCarte(fichier: string)
 		local pose, taille = d.CFrame, d.Size
 		menacer({
 			nom = d:GetFullName(),
+			tag = z.tag,
 			periode = p.periode,
 			utile = z.tag ~= "NiveauLave",
 			a = function(t)
@@ -1017,6 +1175,7 @@ local function verifierCarte(fichier: string)
 		local pose, taille = d.CFrame, d.Size
 		menacer({
 			nom = d:GetFullName(),
+			tag = Rouleau.TAG,
 			periode = p.periode,
 			a = function(t)
 				if (Rouleau.etatRouleau(t, p)) ~= "roule" then
@@ -1032,13 +1191,14 @@ local function verifierCarte(fichier: string)
 		local nom = d:GetFullName()
 		menacer({
 			nom = nom,
+			tag = OM.TAG_MARTEAU,
 			periode = p.periode,
 			a = function(t)
 				return aabb(OM.poseMarteau(pose, t, p), taille)
 			end,
 		})
 		-- Il balaie le passage, sans entrer dans la pièce qu'il survole.
-		for _, piece in chemin do
+		for _, piece in toutes do
 			local f = piece.a(0)
 			local mnx, mxx = projeter(f.coins, Vector3.new(1, 0, 0))
 			local mnz, mxz = projeter(f.coins, Vector3.new(0, 0, 1))
@@ -1060,6 +1220,7 @@ local function verifierCarte(fichier: string)
 		end
 		menacer({
 			nom = d:GetFullName(),
+			tag = "Laser",
 			periode = p.periode,
 			a = function(t)
 				return aabb(CFrame.new(Pieges.positionLaser(t, p)) * rotation, taille)
@@ -1143,25 +1304,31 @@ local function verifierCarte(fichier: string)
 	end
 
 	-- Sol glissant à l'arrivée d'un saut : assez long dans le sens du saut pour s'arrêter en freinant dès l'atterrissage.
-	for i = 2, #chemin do
-		local piece = chemin[i]
-		local p = glissants[piece.part]
-		if p then
-			local sens = centre(piece.a(0)) - centre(chemin[i - 1].a(0))
-			sens = Vector3.new(sens.X, 0, sens.Z)
-			if sens.Magnitude > 0 then
-				local mn, mx = projeter(piece.a(0).coins, sens.Unit)
-				local besoin = freinage(VITESSE_ARRIVEE, VITESSE_ARRIVEE, p.inertie) + Physique.MARGE_BORD
-				if mx - mn < besoin then
-					defaut(
-						string.format(
-							"%s : sol glissant de %.1f studs dans le sens du saut, il en faut %.1f pour s'arrêter (Inertie %.1f)",
-							piece.nom,
-							mx - mn,
-							besoin,
-							p.inertie
+	local listes = { chemin }
+	for _, br in branches do
+		table.insert(listes, br.pieces)
+	end
+	for _, liste in listes do
+		for i = 2, #liste do
+			local piece = liste[i]
+			local p = glissants[piece.part]
+			if p then
+				local sens = centre(piece.a(0)) - centre(liste[i - 1].a(0))
+				sens = Vector3.new(sens.X, 0, sens.Z)
+				if sens.Magnitude > 0 then
+					local mn, mx = projeter(piece.a(0).coins, sens.Unit)
+					local besoin = freinage(VITESSE_ARRIVEE, VITESSE_ARRIVEE, p.inertie) + Physique.MARGE_BORD
+					if mx - mn < besoin then
+						defaut(
+							string.format(
+								"%s : sol glissant de %.1f studs dans le sens du saut, il en faut %.1f pour s'arrêter (Inertie %.1f)",
+								piece.nom,
+								mx - mn,
+								besoin,
+								p.inertie
+							)
 						)
-					)
+					end
 				end
 			end
 		end
@@ -1197,7 +1364,7 @@ local function verifierCarte(fichier: string)
 
 	-- Plafonds bas et zone mortelle.
 	local hauteurLibre = Reglages.CONTROLE_HAUTEUR_LIBRE
-	for _, piece in chemin do
+	for _, piece in toutes do
 		local f = piece.a(0)
 		for _, s in fixes do
 			if s == piece.part then
@@ -1226,10 +1393,10 @@ local function verifierCarte(fichier: string)
 		end
 	end
 	local plusBas = math.huge
-	for _, piece in chemin do
+	for _, piece in toutes do
 		plusBas = math.min(plusBas, piece.a(0).haut)
 	end
-	for _, piece in chemin do
+	for _, piece in toutes do
 		local c = centre(piece.a(0))
 		local dessous = false
 		for _, m in mortels do
@@ -1240,6 +1407,125 @@ local function verifierCarte(fichier: string)
 		end
 		if not dessous then
 			defaut(`{piece.nom} : aucune zone mortelle dessous (une chute doit ramener vite au checkpoint)`)
+		end
+	end
+
+	-- Longueur du chemin (méthode de la QA : centres des Pas successifs, à plat).
+	local longueur = longueurPlat(chemin)
+	print(
+		string.format(
+			"longueur du chemin : %.0f studs (%.1f min à la marche, sans les sauts ni l'attente)%s",
+			longueur,
+			longueur / 16 / 60,
+			if REFAITS[monde.id] then `, {LONGUEUR_MIN} au moins` else " (pas encore imposée : monde pas refait)"
+		)
+	)
+	if REFAITS[monde.id] and longueur < LONGUEUR_MIN then
+		defaut(string.format("longueur du chemin : %.0f studs, %d au moins (critère 12)", longueur, LONGUEUR_MIN))
+	end
+
+	-- Variété des étages (mondes refaits avec outils/monde/Etages.luau).
+	if REFAITS[monde.id] then
+		local formeConnue = {}
+		for _, f in FORMES do
+			formeConnue[f] = true
+		end
+		local function etageDe(part)
+			local a = part.Parent
+			while a and a ~= racine do
+				if a:GetAttribute("Forme") ~= nil then
+					return a
+				end
+				a = a.Parent
+			end
+			return nil
+		end
+		local suite, vus, horsEtage = {}, {}, {}
+		for _, piece in chemin do
+			local e = etageDe(piece.part)
+			if not e then
+				table.insert(horsEtage, piece.part.Name)
+			elseif #suite == 0 or suite[#suite]:GetFullName() ~= e:GetFullName() then
+				if vus[e:GetFullName()] then
+					defaut(`{e:GetFullName()} : le chemin y revient après en être sorti (un étage d'un seul tenant)`)
+				end
+				vus[e:GetFullName()] = true
+				table.insert(suite, e)
+			end
+		end
+		if #horsEtage > 0 then
+			defaut(
+				`{#horsEtage} pièce(s) du chemin hors de tout étage (dossier à l'attribut Forme), dont {horsEtage[1]}`
+			)
+		end
+		local distinctes, noms = {}, {}
+		local nbDistinctes = 0
+		for k, e in suite do
+			local f = e:GetAttribute("Forme")
+			table.insert(noms, `{e.Name}:{tostring(f)}`)
+			if not formeConnue[f] then
+				defaut(`{e:GetFullName()} : forme « {tostring(f)} » inconnue (Etages.FORMES)`)
+			elseif not distinctes[f] then
+				distinctes[f] = true
+				nbDistinctes += 1
+			end
+			if k > 1 and suite[k - 1]:GetAttribute("Forme") == f then
+				defaut(`étages {suite[k - 1].Name} et {e.Name} de même forme « {tostring(f)} » d'affilée`)
+			end
+			if f == "bifurcation" then
+				local a = false
+				for _, b in branches do
+					a = a or b.dossier:IsDescendantOf(e)
+				end
+				if not a then
+					defaut(
+						`{e:GetFullName()} : étage « bifurcation » sans chemin risqué valide (dossier Bifurcation)`
+					)
+				end
+			end
+		end
+		print(`formes : {nbDistinctes} différentes, {table.concat(noms, " ")}`)
+		if nbDistinctes < FORMES_MIN then
+			defaut(`{nbDistinctes} formes d'étage, {FORMES_MIN} au moins (critère 11)`)
+		end
+		if #branches == 0 then
+			defaut("aucune bifurcation (critère 11)")
+		end
+
+		-- Sauts identiques : même obstacle à l'arrivée (tags de la pièce et de ce qui la menace), même vide.
+		local function obstacle(piece: Piece): string
+			local tags = piece.part:GetTags()
+			for _, m in menaces[piece] or {} do
+				table.insert(tags, m.tag)
+			end
+			table.sort(tags)
+			return if #tags == 0 then "dalle" else table.concat(tags, "+")
+		end
+		for _, liste in listes do
+			local cle, ecart, debut, n = nil, 0, 1, 0
+			for i = 1, #liste - 1 do
+				local pa, pb = liste[i], liste[i + 1]
+				local e = vide(pa.depart or pa.a(0), pb.a(0))
+				local c = obstacle(pb)
+				if c == cle and math.abs(e - ecart) <= ECART_IDENTIQUE * math.max(ecart, e) then
+					n += 1
+				else
+					cle, ecart, debut, n = c, e, i, 1
+				end
+				if n == SAUTS_IDENTIQUES_MAX + 1 then
+					defaut(
+						string.format(
+							"%d sauts identiques d'affilée de %s à %s (%s, vide %.1f à %d %% près) : varier l'obstacle ou l'écart",
+							n,
+							liste[debut].part.Name,
+							pb.part.Name,
+							cle,
+							ecart,
+							ECART_IDENTIQUE * 100
+						)
+					)
+				end
+			end
 		end
 	end
 
