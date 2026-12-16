@@ -60,6 +60,8 @@ Données et classements
 | Ordre des nouveaux mondes | Jungle-Glace-Volcan, Glace-Jungle-Volcan, Jungle-Volcan-Glace | Jungle, Glace, Volcan | Difficulté croissante, Volcan en final |
 | Quota de lecture des classements (9 panneaux) | mondes occupés, 90 s, à tour de rôle | Relire seulement les panneaux des mondes occupés (+ général) | Panneaux visibles à jour toutes les 60 s, quota respecté |
 | Copie des obstacles du jeu | passer au kit, garder les deux | Passer au kit | Un seul code à maintenir |
+| Durée de Jungle, Glace, Volcan (QA : 8-10, 11-13, 11-13 min estimées) | essayer d'abord, accepter, rallonger | Rallonger avant la publication de test : chemin d'au moins ~6 000 studs (comme le Ciel), 24 étapes gardées | Choix de Titouan, 15 à 25 min visés |
+| Couleur de la lave du Volcan (rouge pur 255,0,0 sur l'aperçu) | juger en test, orange, garder | Orange incandescent (vers 255,110,30) | Choix de Titouan, assorti à la palette |
 
 ## Découpage
 Ordre : d'abord la tâche 1 (inclusion du kit, contrats des mondes), seule ; puis les mondes en parallèle (World), une
