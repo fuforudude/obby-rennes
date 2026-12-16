@@ -1,0 +1,39 @@
+{
+  "enabledPlugins": {
+    "backend@equipe": false
+  },
+  "permissions": {
+    "allow": [
+      "Bash(lourd node outils/tout-verifier.mjs*)",
+      "Bash(node --test .claude/hooks/*.test.mjs)",
+      "Bash(stylua*)",
+      "Bash(selene*)",
+      "Bash(lune run outils/monde/empreinte.luau*)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git add*)",
+      "Bash(git commit*)"
+    ],
+    "deny": [
+      "Read(.env*)",
+      "Read(**/secrets/**)",
+      "Bash(git reset --hard*)",
+      "Bash(git checkout -- *)",
+      "Bash(git worktree remove --force*)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/verif-luau.mjs\"",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}
