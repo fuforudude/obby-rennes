@@ -18,7 +18,7 @@ local Reglages = {
 	-- à mettre ici. Un monde absent de cette table n'est jamais classé.
 	MONDE_TEMPS_MIN_CLASSABLE = table.freeze({
 		ciel = 75,
-		usine = 61,
+		usine = 42,
 		glace = 42,
 		jungle = 42,
 		volcan = 63,

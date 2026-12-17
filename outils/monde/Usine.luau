@@ -18,16 +18,17 @@
 --   bassins de fonte, machines, camions du quai, cuves ;
 -- - petit : fûts, palettes, caisses, chevrons des tapis, gyrophares, lampes, panneaux de sécurité, vapeur, étincelles.
 --
--- Les étages (24 étapes, Etages.luau ; « forme » = attribut Forme du dossier Etage<n>) :
---   1 couloir      le quai de chargement, au ras du sol (tapis, palettes, chacun seul)        étapes 1-3
---   2 îlots        le parc à bobines (chariots, plaques rouillées, le pilon seul)            4-6
---   3 tour         la tour de refroidissement, sauts courts                                   7-8
---   4 bifurcation  l'aiguillage : tour long et sûr, ou tout droit sous la presse géante      9-10
---   5 spirale      LE HAUT-FOURNEAU, passage marquant : rigole de coulée, creuset, gueulard   11-13
---   6 couloir      la chaîne de montage (soudeuses, laminoir)                                14-16
---   7 îlots        l'entrepôt suspendu (monte-charge, souffleries)                           17-19
---   8 tour         la grande cheminée                                                         20-21
---   9 épingles     DÉFI FINAL : les combles, tout combiné et durci                           22-24
+-- Les étages (24 étapes, Etages.luau ; « forme » = attribut Forme du dossier Etage<n>) font le tour de la halle en
+-- montant (spec vague 2c : chaque étage long tourne, plan « S » ou en Z, aucune ligne droite de plus de 200 studs) :
+--   1 couloir      le quai de chargement, au ras du sol, mur sud (tapis, palettes, chacun seul) étapes 1-3
+--   2 îlots        le parc à bobines, mur sud (chariots, plaques rouillées, le pilon seul)      4-6
+--   3 tour         la tour de refroidissement, coin sud-est, sauts courts                      7-8
+--   4 bifurcation  l'aiguillage, mur est : tour long et sûr, ou tout droit sous la presse géante 9-10
+--   5 spirale      LE HAUT-FOURNEAU, coin nord-est, passage marquant : coulée, creuset, gueulard 11-13
+--   6 couloir      la chaîne de montage, mur nord (soudeuses, laminoir)                        14-16
+--   7 îlots        l'entrepôt suspendu, mur nord (monte-charge, souffleries)                   17-19
+--   8 tour         la grande cheminée, coin nord-ouest                                          20-21
+--   9 épingles     DÉFI FINAL : les combles, mur ouest, tout combiné et durci                  22-24
 -- Lettres des recettes : d dalle · p poutrelle · T tapis dans le sens · R tapis à contre-sens (TapisRoulant) · H hélice
 -- (Helice) · A chariot (PlateformeMobile) · U monte-charge (PlateformeMobile vertical) · M presse qui balaie
 -- (Marteau) · Z laser des soudeuses (Laser) · E plaque rouillée (Effondrable) · B trappe (BlocRythme) · V soufflerie
@@ -1109,14 +1110,19 @@ return function(R, biblio)
 
 	---------------------------------------------------------------------------------------------------------------
 	-- Le chemin : neuf étages, 24 étapes (Mondes.obtenir("usine").nbEtapes).
-	-- Caps légèrement penchés vers +Z : un demi-tour se prend toujours vers +Z (les étages s'écartent les uns des
-	-- autres sur des couloirs parallèles, on voit d'en haut ceux déjà faits sans tomber dessus).
-	local X, NX = Vector3.new(1, 0, 0.002), Vector3.new(-1, 0, 0.002)
+	-- Le tour de la halle (spec vague 2c) : les étages longs serpentent (plan « S » ou en Z) le long des murs, les formes
+	-- compactes tiennent les coins. Quai et parc à bobines vers +X le long du mur sud, tour de refroidissement au coin
+	-- sud-est, aiguillage vers +Z le long du mur est, haut-fourneau au coin nord-est, chaîne de montage et entrepôt vers
+	-- -X le long du mur nord, grande cheminée au coin nord-ouest, combles en épingles qui redescendent le mur ouest. On
+	-- voit à travers la halle les étages déjà faits, sans jamais passer au-dessus d'eux.
+	local X, NX, Z, NZ = Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0), Vector3.new(0, 0, 1), Vector3.new(0, 0, -1)
 	local ETAGES = {
 		{
 			forme = "couloir",
-			cap = X,
-			longueur = 760,
+			cap = Z,
+			plan = "S",
+			sensPlan = -1, -- avance vers +X
+			longueur = 700,
 			montee = 8,
 			etapes = {
 				{ nom = "Quai de chargement", recette = "ddTddpd", d = 0.05 },
@@ -1126,11 +1132,13 @@ return function(R, biblio)
 		},
 		{
 			forme = "ilots",
-			cap = NX,
-			virage = 30,
-			longueur = 740,
+			cap = NZ,
+			plan = "S",
+			sensPlan = 1, -- avance vers +X
+			longueur = 700,
 			largeur = 28,
 			pas = 26,
+			relief = 3,
 			montee = 12,
 			etapes = {
 				{ nom = "Le parc à bobines", recette = "ddAdd", d = 0.2 },
@@ -1143,7 +1151,7 @@ return function(R, biblio)
 			approche = 34,
 			rayon = 15,
 			tours = 2.25,
-			sens = -1,
+			sens = 1, -- ressort vers +Z
 			montee = 44,
 			etapes = {
 				{ nom = "Le pied de la tour", recette = "dBdEd", d = 0.31 },
@@ -1152,25 +1160,25 @@ return function(R, biblio)
 		},
 		{
 			forme = "bifurcation",
-			cap = X,
-			virage = 24,
-			longueur = 760,
+			cap = Z,
+			plan = { 200, 90, 100, -90, 110 }, -- en Z : décalé vers l'intérieur de la halle après l'aiguillage
 			corde = 150,
 			ampleur = 60,
-			sens = 1, -- la boucle passe côté +Z, loin du parc à bobines
+			sens = -1, -- la boucle sûre passe côté +X, le long du mur
 			montee = 10,
 			risque = "MBMBM",
 			etapes = {
-				{ nom = "L'aiguillage", recette = "dHdd", d = 0.38 },
+				{ nom = "L'aiguillage", recette = "ddHddd", d = 0.38 },
 				{ nom = "Le triage", recette = "dKdAdd", d = 0.42 },
 			},
 		},
 		{
 			forme = "spirale",
 			role = "PassageMarquant",
+			cap = NX,
 			rayon = 34,
 			tours = 3,
-			sens = 1,
+			sens = -1, -- autour d'un creuset au coin nord-est, hors de l'anneau
 			montee = 105, -- 35 studs par tour : une nappe tient entre deux spires
 			etapes = {
 				{ nom = "Le haut-fourneau", recette = "ddLLdd", d = 0.45 },
@@ -1180,9 +1188,10 @@ return function(R, biblio)
 		},
 		{
 			forme = "couloir",
-			cap = NX,
-			virage = 60, -- un large demi-tour : la chaîne passe loin du haut-fourneau
-			longueur = 760,
+			cap = NZ,
+			plan = "S",
+			sensPlan = -1, -- avance vers -X
+			longueur = 700,
 			montee = 14,
 			etapes = {
 				{ nom = "La chaîne de montage", recette = "dTdMdTd", d = 0.56 },
@@ -1192,11 +1201,13 @@ return function(R, biblio)
 		},
 		{
 			forme = "ilots",
-			cap = X,
-			virage = 46, -- un large demi-tour : on ne saute pas de la chaîne de montage à l'entrepôt
-			longueur = 740,
+			cap = Z,
+			plan = "S",
+			sensPlan = 1, -- avance vers -X
+			longueur = 660,
 			largeur = 30,
 			pas = 24,
+			relief = 3,
 			montee = 20,
 			etapes = {
 				{ nom = "Le monte-charge", recette = "ddUdd", d = 0.65 },
@@ -1208,9 +1219,9 @@ return function(R, biblio)
 			forme = "tour",
 			approche = 64,
 			rayon = 15,
-			tours = 2.5,
-			sens = 1,
-			montee = 50,
+			tours = 2.25,
+			sens = 1, -- ressort vers -Z
+			montee = 46,
 			etapes = {
 				{ nom = "Le pied de la cheminée", recette = "dEdBd", d = 0.76 },
 				{ nom = "La grande cheminée", recette = "dBdEdBBdEd", d = 0.8 },
@@ -1219,10 +1230,11 @@ return function(R, biblio)
 		{
 			forme = "epingles",
 			role = "DefiFinal",
+			cap = NZ,
 			largeur = 96,
 			branches = 6,
 			ecart = 24,
-			sens = 1,
+			sens = -1, -- les branches s'empilent vers -X, hors de l'anneau
 			montee = 70,
 			etapes = {
 				{ nom = "Les combles", recette = "dMdZdHdVd", d = 0.86 },
