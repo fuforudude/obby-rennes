@@ -3,9 +3,11 @@
 -- end`, appelé par outils/monde/generer.luau. Le chemin est posé par le catalogue des formes d'étage
 -- (outils/monde/Etages.luau). Contrôle : outils/monde/verifier-mondes.luau.
 --
--- Ambiance : un volcan en éruption au crépuscule, au milieu d'une mer de lave. On part de la grève, on remonte le flanc
--- sud du cône en longs lacets est-ouest, chacun plus haut et plus près du cratère, on grimpe dans une cheminée de
--- magma, et on finit par les lacets de la gueule, jusqu'au bord du cratère : la fin du jeu. Thème Volcan du kit (kit/docs/themes/volcan.md) :
+-- Ambiance : un volcan en éruption au crépuscule, au milieu d'une mer de lave. On part de la grève au sud et on fait
+-- le tour du cône en montant (sud, est, nord, ouest ; chaque étage tourne sur lui-même, en serpentin, en Z ou en U,
+-- sans longue ligne droite), on grimpe dans une cheminée de magma et l'orgue basaltique, on traverse au-dessus de la
+-- mer vers le cône, et on finit par les lacets de la gueule, jusqu'au bord du cratère : la fin du jeu. Thème Volcan du
+-- kit (kit/docs/themes/volcan.md) :
 -- palette, ambiance (posée par src/client/Ambiance.luau), décors et obstacles habillés.
 -- Palette : grès doré (ce qui se marche), soufre (ce qui bouge ou s'effondre), lave orange incandescent en Neon (ce qui
 -- tue, rien d'autre de cette couleur : Palette.danger et Palette.lave, jamais de rouge pur), basalte, obsidienne, roche
@@ -21,22 +23,25 @@
 --   lancent les boules de feu, piliers d'impact, cheminées, arbres calcinés, os géants, ponts de basalte ;
 -- - petit : braseros des balises, cristaux de soufre, fumerolles, scories, rochers d'obsidienne, braises.
 --
--- Les étages (24 étapes, Etages.luau ; « forme » = attribut Forme du dossier Etage<n>) :
---   1 îlots        la grève de feu : roche qui s'effondre puis lave qui monte, chacune seule, puis ensemble 1-3
---   2 couloir      la coulée figée : boule de feu seule, radeaux, puis combinés                          4-6
---   3 épingles     les lacets de cendre : geyser seul, obsidienne qui disparaît                           7-8
---   4 bifurcation  le crâne du dragon : tour long et sûr, ou tout droit sous les boules de feu         9-10
---   5 spirale      LA CHEMINÉE DE MAGMA, passage marquant : on monte autour de la colonne de magma     11-13
---   6 couloir      sous la coulée (l'aqueduc de lave), radeau qui monte, doubles boules de feu        14-16
---   7 tour         l'orgue basaltique, sauts courts sur l'obsidienne                                   17-18
---   8 îlots        les bombes, le lac de feu, les geysers : tout combiné                              19-21
---   9 épingles     DÉFI FINAL : la gueule du volcan, tout combiné et durci, jusqu'au bord du cratère  22-24
+-- Les étages (24 étapes, Etages.luau ; « forme » = attribut Forme du dossier Etage<n>), en anneau autour du cône
+-- (vague 2c : les étages longs suivent un plan, aucune ligne droite de plus de 200 studs, aucun étage étiré) :
+--   1 îlots        la grève de feu (sud, serpentin) : roche qui s'effondre, lave qui monte, chacune seule   1-3
+--   2 couloir      la coulée (est, serpentin) : boule de feu seule, radeaux, ponce qui coule seule         4-6
+--   3 épingles     les lacets de cendre (nord-est) : geyser seul, obsidienne qui disparaît                 7-8
+--   4 bifurcation  le crâne du dragon (nord, en Z) : tour long et sûr, ou tout droit sous les boules de feu 9-10
+--   5 spirale      LA CHEMINÉE DE MAGMA (nord-ouest), passage marquant : on monte autour de la colonne    11-13
+--   6 couloir      sous la coulée (ouest, en U) : radeau qui monte, doubles boules de feu, marée de lave 14-16
+--   7 tour         l'orgue basaltique (sud-ouest), sauts courts sur l'obsidienne                        17-18
+--   8 îlots        les bombes, le lac de feu, les geysers (au-dessus de la mer, serpentin) : combinés    19-21
+--   9 épingles     DÉFI FINAL : la gueule du volcan, tout combiné et durci, jusqu'au bord du cratère     22-24
 -- Lettres des recettes : d dalle · E roche qui s'effondre (Effondrable) · L pierre de gué dans la lave qui monte
 -- (NiveauLave) · F dalle sous une boule de feu (Projectile) · X sous deux boules de feu · G geyser (Geyser) qui porte
 -- sur J, la dalle d'arrivée du jet, 11 studs plus haut · A radeau de basalte qui avance, C de côté, H qui monte
--- (PlateformeMobile) · O obsidienne qui disparaît (BlocRythme) · R roue de basalte qui tourne (Helice).
--- Chaque obstacle paraît d'abord seul et facile (E 1, L 2, F 4, A 5, G 7, O 8, R 11, H 14, X 15), puis combiné, puis
--- durci. Checkpoints : zones de repos (14 studs, sans obstacle), tag « Checkpoint », attributs « Numero » (0..24) et
+-- (PlateformeMobile) · K radeau de ponce qui s'enfonce (Coulant) · O obsidienne qui disparaît (BlocRythme) · R roue
+-- de basalte qui tourne (Helice) : sept types d'obstacles du kit (critère 19 ; le geyser n'est pas compté, il n'est
+-- ni une pièce du chemin ni une menace).
+-- Chaque obstacle paraît d'abord seul et facile (E 1, L 2, F 4, A 5, K 6, G 7, O 8, R 11, H 14, X 15), puis combiné,
+-- puis durci. Checkpoints : zones de repos (14 studs, sans obstacle), tag « Checkpoint », attributs « Numero » (0..24) et
 -- « Monde » = « volcan » ; le dernier (l'arrivée, fin du jeu) au bord du cratère.
 -- Chutes : la mer de lave (« Mortel ») sous tout le monde ; et sous toute pièce qui surplombe une partie du chemin
 -- d'une étape déjà franchie, une nappe de garde (« Mortel ») qui renvoie au checkpoint au lieu de laisser tomber le
@@ -387,7 +392,7 @@ return function(R, biblio)
 
 	---------------------------------------------------------------------------------------------------------------
 	-- Les obstacles (Etages.luau : taille, poser, réglages du saut).
-	local nb = { E = 0, L = 0, F = 0, G = 0, A = 0, O = 0, R = 0 }
+	local nb = { E = 0, L = 0, F = 0, G = 0, A = 0, O = 0, R = 0, K = 0 }
 	local geysers = {} -- dessus des pièces à geyser : rien ne doit les surplomber à portée du jet
 	local hautGeyser = 0 -- dessus de la dernière pièce à geyser (la suivante, J, est 11 studs plus haut)
 
@@ -634,6 +639,55 @@ return function(R, biblio)
 		A = radeau("A"),
 		C = radeau("C"),
 		H = radeau("H"),
+		K = {
+			-- Radeau de ponce (Coulant) : il s'enfonce sous le joueur, remonte quand il est parti. Ses fissures (enfants)
+			-- le suivent ; le rocher qui le porte attend plus bas, sous sa course.
+			taille = function()
+				return 4, 4
+			end,
+			bouge = true,
+			monteeMax = 0,
+			serreMax = 0.5,
+			poser = function(ctx)
+				nb.K += 1
+				local x, haut, z, d = ctx.x, ctx.haut, ctx.z, ctx.d
+				local profondeur = 3 + 1 * d
+				local p = bloc(
+					ctx.dossier,
+					"Pas",
+					8,
+					1.2,
+					8,
+					x,
+					haut,
+					z,
+					nuance(CENDRE:Lerp(SOUFRE, 0.15), 0.05),
+					Enum.Material.Sand
+				)
+				contour(p, accentDe(ctx.etage), 0.07)
+				p:SetAttribute("Profondeur", profondeur)
+				p:SetAttribute("VitesseEnfoncement", 1.5 + 2.5 * d)
+				p:SetAttribute("VitesseRemontee", 3)
+				etiqueter(p, "Coulant")
+				for q = 0, 1 do
+					local fente = piece(
+						p,
+						"Fissure",
+						entre(3, 5.5),
+						0.05,
+						0.35,
+						CFrame.new(x + entre(-1.5, 1.5), haut + 0.03, z + entre(-1.5, 1.5))
+							* CFrame.Angles(0, q * 1.4 + entre(0, 0.8), 0),
+						LUEUR,
+						Enum.Material.Neon
+					)
+					fantome(fente)
+					fente.CastShadow = false
+				end
+				dessous(x, haut - 1.2 - profondeur, z, 4, 4, ctx.style)
+				return p, nil, { mobile = false, coule = profondeur, phase = 0 }
+			end,
+		},
 		O = {
 			taille = function()
 				return 2.6, 2.6
@@ -731,17 +785,21 @@ return function(R, biblio)
 
 	---------------------------------------------------------------------------------------------------------------
 	-- Le chemin : neuf étages, 24 étapes (Mondes.obtenir("volcan").nbEtapes).
-	local X, Z = Vector3.new(1, 0, 0), Vector3.new(0, 0, 1)
-	-- Le zigzag : chaque étage court le long de X, dans un sens puis dans l'autre, un peu plus loin vers le cône (-Z) et
-	-- plus haut que le précédent ; un demi-tour (`cap` presque opposé) recule vers -Z.
-	local RETOUR_MOINS_X, RETOUR_PLUS_X = Vector3.new(-1, 0, -0.1), Vector3.new(1, 0, -0.1)
+	-- Vague 2c : les étages font le tour du cône en montant (vue d'en haut : un anneau, sud, est, nord, ouest, puis
+	-- deux étages au-dessus de la mer, à l'intérieur de l'anneau, vers le cratère), et chaque étage long tourne :
+	-- serpentin (plan « S ») dont les tronçons vont et viennent en travers de l'anneau et qui avance le long de lui, Z de
+	-- la bifurcation, U de l'ouest. X et N (nord, +Z) : directions des caps.
+	local X, N = Vector3.new(1, 0, 0), Vector3.new(0, 0, 1)
 	local ETAGES = {
 		{
 			forme = "ilots",
-			cap = X,
-			longueur = 860,
+			cap = N,
+			plan = "S",
+			sensPlan = -1,
+			longueur = 960,
 			largeur = 28,
 			pas = 26,
+			relief = 3,
 			montee = 8,
 			etapes = {
 				{ nom = "Le rivage", recette = "ddEdd", d = 0.05 },
@@ -751,22 +809,24 @@ return function(R, biblio)
 		},
 		{
 			forme = "couloir",
-			cap = RETOUR_MOINS_X,
-			virage = 32,
-			longueur = 820,
+			cap = X,
+			plan = "S",
+			sensPlan = 1,
+			longueur = 960,
 			montee = 10,
 			etapes = {
 				{ nom = "Premières braises", recette = "ddFdd", d = 0.2 },
 				{ nom = "Radeaux de basalte", recette = "dAddFdAd", d = 0.24 },
-				{ nom = "La coulée figée", recette = "dLLdFdCdEd", d = 0.28 },
+				{ nom = "La ponce qui coule", recette = "ddKddKdd", d = 0.28 },
 			},
 		},
 		{
 			forme = "epingles",
+			cap = N,
 			largeur = 62,
-			branches = 4,
+			branches = 5,
 			ecart = 30,
-			sens = 1, -- les branches s'empilent vers -Z
+			sens = 1, -- les branches s'empilent vers le cône
 			montee = 48,
 			etapes = {
 				{ nom = "Jets de vapeur", recette = "ddGJdd", d = 0.3 },
@@ -775,11 +835,11 @@ return function(R, biblio)
 		},
 		{
 			forme = "bifurcation",
-			cap = X,
-			longueur = 860,
+			cap = -X,
+			plan = { 215, -90, 60, 90, 130, 90, 120 }, -- ouest (la fourche), nord, ouest, sud
 			corde = 160,
 			ampleur = 50,
-			sens = -1, -- le chemin sûr contourne côté -Z
+			sens = -1, -- le chemin sûr contourne côté mer
 			montee = 10,
 			risque = "FOLLOXO",
 			etapes = {
@@ -792,7 +852,7 @@ return function(R, biblio)
 			role = "PassageMarquant",
 			rayon = 36,
 			tours = 3,
-			sens = -1, -- autour d'un centre côté -Z
+			sens = 1, -- la cheminée est du côté du cône
 			montee = 96, -- 32 studs par tour : une nappe de garde tient entre deux spires
 			etapes = {
 				{ nom = "La cheminée de magma", recette = "ddRdd", d = 0.45 },
@@ -802,18 +862,18 @@ return function(R, biblio)
 		},
 		{
 			forme = "couloir",
-			cap = RETOUR_MOINS_X,
-			virage = 55,
-			longueur = 680,
+			cap = -X,
+			plan = { 130, 90, 130, 90, 130, -90, 130 }, -- ouest, sud, est, sud : vers l'orgue
 			montee = 18,
 			etapes = {
 				{ nom = "Sous la coulée", recette = "dHddLLdFd", d = 0.58 },
 				{ nom = "Pluie de feu", recette = "dXdAdXdEd", d = 0.62 },
-				{ nom = "Marée de lave", recette = "dLLLdGJdCd", d = 0.66 },
+				{ nom = "Marée de lave", recette = "dLLdKdGJdCd", d = 0.66 },
 			},
 		},
 		{
 			forme = "tour",
+			cap = X,
 			approche = 34,
 			rayon = 15,
 			tours = 2.25,
@@ -826,26 +886,28 @@ return function(R, biblio)
 		},
 		{
 			forme = "ilots",
-			cap = RETOUR_PLUS_X,
-			virage = 30,
-			longueur = 540,
+			cap = N,
+			plan = "S",
+			sensPlan = -1,
+			longueur = 600,
 			largeur = 26,
-			pas = 34,
+			pas = 30,
+			relief = 3,
 			montee = 12,
 			etapes = {
 				{ nom = "Les bombes", recette = "dXdAdFdEd", d = 0.75 },
-				{ nom = "Lac de feu", recette = "ddLLLdLLdHdd", d = 0.78 },
+				{ nom = "Lac de feu", recette = "dKdLLdKdHdd", d = 0.78 },
 				{ nom = "Les geysers", recette = "dGJdXdOOdEd", d = 0.82 },
 			},
 		},
 		{
 			forme = "epingles",
 			role = "DefiFinal",
-			cap = -Z,
-			largeur = 100,
+			cap = N,
+			largeur = 130,
 			branches = 5,
 			ecart = 30,
-			sens = 1, -- les branches s'empilent vers +X (loin des îlots) ; la dernière file vers le cratère (-Z)
+			sens = 1, -- les branches s'empilent vers l'ouest ; la dernière file vers le cratère
 			montee = 60,
 			etapes = {
 				{ nom = "La gueule du volcan", recette = "dFdOOdEdGJd", d = 0.88 },
@@ -856,7 +918,7 @@ return function(R, biblio)
 	}
 	local ARRIVEE = "Bord du cratère"
 
-	local x0, z0 = CX - 430, CZ + 380
+	local x0, z0 = CX - 450, CZ - 520
 	local res = Etages.construire({
 		racine = dChemin,
 		monde = ID,
