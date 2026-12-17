@@ -1,7 +1,8 @@
-# Contrats des mondes (vague 1)
+# Contrats des mondes (vagues 1 et 2)
 
-Les noms figés que se partagent les tâches 2 (progression), 3 (obstacles), 4 (World) et 5 (UI) de la spec
-`docs/specs/2026-12-14-agrandissement-vague1.md`. Un nom de cette page ne change pas sans prévenir les autres tâches.
+Les noms figés que se partagent les tâches de progression, d'obstacles, World et UI des specs
+`docs/specs/2026-12-14-agrandissement-vague1.md` et `docs/specs/2026-12-15-agrandissement-vague2.md`. Un nom de cette
+page ne change pas sans prévenir les autres tâches.
 Les textes vus par le joueur n'affichent jamais ces noms techniques (tags, attributs, unités).
 
 ## Les mondes : `src/partage/Mondes.luau`
@@ -10,10 +11,13 @@ Les textes vus par le joueur n'affichent jamais ces noms techniques (tags, attri
 |---|---|---|---|---|
 | 1 | `tuto` | Tuto | `Reglages.NB_ETAPES` (15) | `parcours` |
 | 2 | `tour` | L'Ascension | 6 | `tour` |
-| 3 | `ciel` | Ciel | 12 | `parcours` |
-| 4 | `usine` | Usine | 12 | `parcours` |
+| 3 | `ciel` | Ciel | 24 (vague 2 ; 12 en vague 1) | `parcours` |
+| 4 | `usine` | Usine | 24 (vague 2 ; 12 en vague 1) | `parcours` |
+| 5 | `jungle` | Jungle | 24 | `parcours` |
+| 6 | `glace` | Glace | 24 | `parcours` |
+| 7 | `volcan` | Volcan | 24 | `parcours` |
 
-- Checkpoints d'un monde : `0` (départ) à `nbEtapes` (arrivée du monde). HUD d'un `parcours` : « Ciel · 4/12 » (étape /
+- Checkpoints d'un monde : `0` (départ) à `nbEtapes` (arrivée du monde). HUD d'un `parcours` : « Ciel · 4/24 » (étape /
   nbEtapes) ; HUD de la `tour` : hauteur et chrono, comme aujourd'hui.
 - Tour : `0` = le pied, `1..5` = le début des tranches 2 à 6 (une par tranche), `6` = le sommet.
 - L'`id` est ce que gardent la sauvegarde, les attributs et les noms de classement. Un monde nouveau s'ajoute à la fin.
@@ -54,96 +58,23 @@ Chrono affiché = `workspace:GetServerTimeNow() - DebutMonde`. `EnAscension` (ex
 - `Arrivee` et `EtatAscension.recordSommet` restent envoyés tant que l'interface les lit ; la tâche 2 les retire quand
   l'interface est passée à `FinMonde`.
 
-## Obstacles : `src/partage/ObstaclesMondes.luau`
+## Obstacles : le kit (`kit/`, vague 2)
 
-Chaque tag se pose sur une **BasePart ancrée** dans sa pose de repos (sa position à l'instant `Decalage`). Ses BasePart
-enfants suivent le même déplacement rigide (décor). Temps = heure serveur `workspace:GetServerTimeNow()` ; un `Decalage`
-est une heure de ce temps-là modulo la période (0 convient, deux obstacles voisins décalés de 1,5 s : `Decalage = 1.5`).
-Les fonctions de position servent au client (animation de chaque image), au serveur (jugement) et aux contrôles de carte.
+Depuis la vague 2, les obstacles des mondes après la tour viennent du kit (sous-module `kit/`) : le cœur (`Helice`,
+`PlateformeMobile`, `TapisRoulant`, `Vent`, `BlocRythme`, `Marteau`, `Effondrable`) et les mécaniques des thèmes
+(`Chute`, `Rouleau`, `Coulant`, `NiveauLave`, `Geyser`, `Projectile`, `SolGlissant`). Le contrat (tags, attributs,
+défauts, bornes, fonctions de position) est **`kit/docs/contrats-kit.md`** ; les attributs du cœur n'ont pas changé
+depuis la vague 1. La copie du jeu (`src/partage/ObstaclesMondes.luau`, `src/client/ObstaclesMondes.luau`,
+`src/serveur/Obstacles/<Tag>.luau` de ces tags) est supprimée.
 
-Lecture : `xxxDepuisAttributs(piece:GetAttributes(), ObstaclesMondes.defauts())` rend les paramètres ou `nil`. Un
-attribut facultatif absent prend le défaut ; une valeur présente mais absurde ou hors borne **refuse** l'obstacle (le
-contrôle de carte doit échouer dessus). Seule la poussée du marteau est plafonnée au lieu d'être refusée.
+- Réglages : les défauts sont ceux du kit (`kit/src/Partage/Reglages.luau`) ; les écarts propres au jeu sont dans
+  `src/partage/ReglagesKit.luau` (monté sous `ReplicatedStorage.Kit.ReglagesJeu`) : `VENT_VITESSE_MAX` 15 (décision
+  du 2026-12-14). Les réglages du jeu qui doublaient ceux du kit (`HELICE_*`, `PLATEFORME_*`, `TAPIS_*`, `VENT_*`,
+  `BLOC_*`, `EFFONDRABLE_*`) sont retirés de `src/partage/Reglages.luau`.
+- Les anciens `Mobile`, `Tournant`, `Balancier`, `Laser`, `PiegeMur` restent ceux du jeu (tuto et tour).
+- Tags dans `TAGS_CONNUS` (`outils/monde/verifier-contrats.luau`), avec le fichier du kit qui les lit.
 
-| Tag | Attribut | Type, unité | Défaut | Bornes |
-|---|---|---|---|---|
-| `Helice` | `Vitesse` | number, degrés/s, signe = sens (positif = anti-horaire vu de dessus) | `HELICE_VITESSE` 45 | ≠ 0, \|v\| ≤ `HELICE_VITESSE_MAX` 90 |
-| | `Decalage` | number, s | 0 | fini |
-| | (taille) | rayon = demi-diagonale horizontale (`rayonHelice`) | | ≤ `HELICE_RAYON_MAX` 15 (au-delà : signalé par le serveur, risque de rappel par la surveillance) |
-| `PlateformeMobile` | `Deplacement` | Vector3, studs, de la pose à l'autre bout | obligatoire | non nul |
-| | `Periode` | number, s, un aller-retour | `PLATEFORME_PERIODE` 6 | > 0, et vitesse de pointe \|Deplacement\|·π/Periode ≤ `PLATEFORME_VITESSE_MAX` 12 |
-| | `Decalage` | number, s (instant où elle est à sa pose) | 0 | fini |
-| `TapisRoulant` | `Direction` | Vector3, ramenée à l'horizontale et à l'unité | obligatoire | composante horizontale non nulle |
-| | `Vitesse` | number, studs/s | `TAPIS_VITESSE` 10 | > 0, ≤ `TAPIS_VITESSE_MAX` 14 |
-| `Vent` | `Direction` | Vector3, ramenée à l'horizontale et à l'unité | obligatoire | composante horizontale non nulle |
-| | `Vitesse` | number, studs/s ajoutés au joueur dans la zone | `VENT_VITESSE` 12 | > 0, ≤ `VENT_VITESSE_MAX` 15 (décision du 2026-12-14) |
-| `BlocRythme` | `Periode` | number, s, un cycle | `BLOC_PERIODE` 4 | > 0 |
-| | `DureeAbsence` | number, s disparu | `BLOC_ABSENCE` 1,5 | > 0, et absence + clignotement < période |
-| | `Decalage` | number, s (instant où il disparaît) | 0 | fini |
-| `Marteau` | `Pivot` | Vector3, position absolue de l'axe | obligatoire | |
-| | `Axe` | Vector3, ramené à l'unité | obligatoire | non nul |
-| | `Amplitude` | number, degrés de part et d'autre de la pose | obligatoire | ]0, 180] |
-| | `Periode` | number, s, un aller-retour | obligatoire | > 0 |
-| | `Decalage` | number, s (pose, puis vers l'angle positif) | 0 | fini |
-| | `Poussee` | number, studs/s imposés au joueur touché | `PIEGE_POUSSEE` 60 | > 0, plafonnée à `PIEGE_POUSSEE_MAX` 65 |
-
-Bloc qui s'effondre sous les pieds (variante du critère 10) : le tag existant **`Effondrable`** (`DelaiChute`,
-`DelaiRetour`, défauts `EFFONDRABLE_DELAI` 0,5 s et `EFFONDRABLE_RETOUR` 4 s ; `src/partage/Pieges.luau`), inchangé.
-Les anciens `Mobile`, `Tournant` et `Balancier` restent tels quels pour les mondes 1 et 2 ; les nouveaux mondes
-utilisent les nouveaux tags.
-
-Fonctions à l'instant `t` :
-- Hélice : `angleHelice(t, p)` (degrés, [0, 360)), `poseHelice(pose, t, p)` (CFrame), `vitesseAngulaireHelice(p)` (rad/s).
-- Plateforme : `fractionPlateforme(t, p)` (0 à la pose, 1 à l'autre bout, sinusoïde sans à-coup),
-  `posePlateforme(pose, t, p)`, `vitessePlateforme(t, p)` (studs/s, dérivée exacte de la position).
-- Tapis, vent : constants ; vitesse donnée au joueur = `p.direction * p.vitesse`.
-- Bloc : `etatBloc(t, p)` → `"present"`, `"clignote"` (pendant `BLOC_CLIGNOTEMENT` = 1 s avant de disparaître ;
-  rythme visuel `EVENEMENT_CLIGNOTEMENT`) ou `"absent"`, et la progression 0..1 dans l'état. Solide sauf `"absent"`.
-- Marteau : `angleMarteau(t, p)` (degrés, même sinusoïde que `Horaires.angleBalancier`), `poseMarteau(pose, t, p)`,
-  `directionPoussee(t, p, point)` (horizontale unitaire, sens du passage ; au bout de la course, sens du retour). La
-  poussée passe par le mécanisme des poussoirs : `Pieges.vitesseApresPoussee` et la LinearVelocity `PousseePiege`
-  (`PIEGE_DUREE_POUSSEE`, `PIEGE_DELAI_POUSSEE`). Il ne tue pas.
-
-Exemple (générateur de carte) :
-
-```lua
--- `helice`, `plateforme`, `marteau` : BasePart ancrées, dans leur pose de repos
-helice:SetAttribute("Vitesse", -45) -- un demi-tour en 4 s, sens horaire
-helice:AddTag("Helice")
-
-plateforme:SetAttribute("Deplacement", Vector3.new(0, 0, 18)) -- va 18 studs vers +Z et revient
-plateforme:SetAttribute("Periode", 7)
-plateforme:SetAttribute("Decalage", 2)
-plateforme:AddTag("PlateformeMobile")
-
-marteau:SetAttribute("Pivot", Vector3.new(120, 60, -40))
-marteau:SetAttribute("Axe", Vector3.new(1, 0, 0))
-marteau:SetAttribute("Amplitude", 70)
-marteau:SetAttribute("Periode", 3)
-marteau:AddTag("Marteau")
-```
-
-Tags dans `TAGS_CONNUS` (`outils/monde/verifier-contrats.luau`) : les six nouveaux y sont, lus par
-`src/client/ObstaclesMondes.luau` (animation, transport, vent, bloc) et `src/serveur/Obstacles/<Tag>.luau`
-(vérification des attributs ; contact et poussée du marteau).
-
-Ce que fait le jeu (tâche 3) : le serveur laisse chaque pièce à sa pose de repos ; chaque client l'anime. Hélice et
-plateforme emportent le joueur par le moteur (vitesse donnée à la pièce), ou par script si
-`Reglages.TRANSPORT_SCRIPT_HELICE` / `TRANSPORT_SCRIPT_PLATEFORME` vaut `true` (repli). Le tapis reçoit sa vitesse
-(le moteur entraîne le joueur). Le vent décale le personnage local tant que son centre est dans la zone, et le client y
-ajoute des particules si la zone n'a pas de `ParticleEmitter`. Le bloc est invisible et traversable pendant
-`"absent"` (pièces et décalques enfants compris). Le marteau et ses pièces enfants sont rendus traversables : la pièce
-taguée est la zone qui frappe, et c'est la poussée du serveur qui écarte le joueur.
-
-## Réglages nouveaux : `src/partage/Reglages.luau`
-
-`TRANSITION_MONDE` (1,5 s), `HELICE_VITESSE` / `_MAX`, `PLATEFORME_PERIODE` / `PLATEFORME_VITESSE_MAX`,
-`TAPIS_VITESSE` / `_MAX`, `VENT_VITESSE` / `_MAX`, `BLOC_PERIODE`, `BLOC_ABSENCE`, `BLOC_CLIGNOTEMENT`. Réutilisés :
-`EFFONDRABLE_*` (variante effondrement), `PIEGE_POUSSEE*` (marteau), `EVENEMENT_CLIGNOTEMENT` (rythme du clignotement).
-Les plafonds de vitesse (hélice, plateforme) gardent la surveillance anti-triche dans sa marge : un joueur emporté se
-déplace plus vite que ses capacités seules.
-
-## Sauvegarde v3 (tâche 2, écrite : `src/partage/Regles.luau`)
+## Sauvegarde v3 (vague 1, `src/partage/Regles.luau`)
 
 Champs de `Regles.Donnees` :
 - `monde: string` : id du monde atteint (`"tuto"` pour un joueur neuf).
@@ -153,10 +84,66 @@ Champs de `Regles.Donnees` :
   changement de forme.
 - Migration v2 → v3 : `tutoFini` → `monde = "tour"`, `etape = 0` ; sinon `monde = "tuto"`, `etape` inchangée ;
   `recordsMondes = {}`. Aucun champ existant supprimé.
-- Classements des nouveaux mondes : OrderedDataStore `TempsMonde_<id>_v1` (par exemple `TempsMonde_ciel_v1`).
+- Classements des nouveaux mondes : OrderedDataStore `TempsMonde_<id>_v<n>` (`Regles.nomClassementMonde`, voir v4).
   Panneaux facultatifs : tag `TableauTemps_<id>` (même forme que `TableauClassement` ; à ajouter à `TAGS_CONNUS` avec
   `src/serveur/Classement.luau` pour lecteur le jour où une carte en pose).
 - Sauvegardé à l'arrivée d'un monde qui a un suivant (serveur arrêté pendant la transition) : le chargement le met au
   checkpoint 0 du suivant (`Regles.avancerSiArrivee`). À l'arrivée du dernier monde, le joueur y reste.
 - « Passer l'étape » : étape suivante du monde en cours, dans les mondes de type `parcours` seulement (jamais dans la
   tour), tant que l'arrivée n'est pas atteinte (`Regles.peutPasserEtape`, à confirmer).
+
+## Sauvegarde v4 (vague 2, `src/partage/Regles.luau`)
+
+- `VERSION_DONNEES = 4` : mêmes champs que la v3 ; un serveur v3 refuse une sauvegarde v4 au lieu de l'écraser.
+- Migration v3 → v4 : la progression est gardée (monde et checkpoint) ; Ciel et Usine sont doublés, mais leurs
+  checkpoints 0..11 gardent leur numéro (le checkpoint 7 du Ciel devient le checkpoint 7 du nouveau Ciel). Un joueur
+  sauvegardé à l'ancienne arrivée (checkpoint 12) de Ciel ou d'Usine a fini ce monde : il passe au départ du suivant
+  (Usine, ou Jungle). Les records perso de Ciel et Usine (`recordsMondes.ciel`, `.usine`) sont remis à zéro ; les
+  autres sont gardés.
+- Classements : `TempsMonde_ciel_v2`, `TempsMonde_usine_v2` (les `_v1` restent stockés et ne sont plus lus),
+  `TempsMonde_jungle_v1`, `TempsMonde_glace_v1`, `TempsMonde_volcan_v1` (table `VERSIONS_CLASSEMENT` de `Regles.luau`).
+  Panneaux : tag `TableauTemps_<id>` (déjà dans `TAGS_CONNUS` pour les 5 mondes).
+
+## Brancher un monde « parcours » (agents World)
+
+Un monde existe dans `src/partage/Mondes.luau` avant d'avoir sa carte : sans checkpoint sur la carte, le serveur
+l'annonce en avertissement et n'y place personne (`Parcours.lireCheckpoints`), rien ne casse. Pour lui donner sa carte :
+
+1. **Générateur** `outils/monde/<Nom>.luau` (`return function(R, biblio)`, outils et palettes de `biblio`), loin des
+   autres cartes (Ciel en x 3000, Usine en x 6000 : prendre un x libre). Racine avec l'attribut `Monde = "<id>"`.
+2. **Chemin** : pièces `Pas<rang>` (rangs 1..n sans trou), ancrées, horizontales ; checkpoints tag `Checkpoint`,
+   attributs `Monde = "<id>"` et `Numero` 0..`nbEtapes`, dans l'ordre du chemin, jamais sur un virage, ni sur une pièce
+   qui bouge, s'effondre ou coule, ni sous une menace (zone mortelle, rouleau, marteau, laser). Le chemin commence au
+   checkpoint 0 et finit sur le checkpoint `nbEtapes`. Une zone mortelle (`Mortel`, ou une nappe `NiveauLave`) sous
+   chaque pièce du chemin.
+3. **Forme** : un zigzag d'au moins 6 étages qui montent (un demi-tour de 12 studs au moins sur l'axe principal du
+   chemin, chaque étage au moins 4 studs plus haut que le précédent en moyenne).
+   **Monde refait avec le catalogue des étages** (`outils/monde/Etages.luau`, spec vague 2b ; reconnu dès qu'une pièce
+   `Pas` est dans un dossier à l'attribut `Forme`, donc tous les mondes à parcours) : chaque pièce `Pas` est dans un dossier
+   d'étage à l'attribut `Forme` (une de `Etages.FORMES` : `couloir`, `spirale`, `ilots`, `tour`, `epingles`,
+   `bifurcation`), parcouru d'un seul tenant ; au moins 4 formes, jamais deux étages de même forme d'affilée, au
+   moins une bifurcation ; longueur à plat du chemin (centres des `Pas` successifs) d'au moins 6 000 studs ; jamais
+   plus de 3 sauts identiques d'affilée (même obstacle à l'arrivée, même vide à 10 % près). **Bifurcation** : un
+   dossier aux attributs `Depart` et `Retour` (rangs des `Pas` où le chemin court part et revient) contient les pièces
+   `Bis<rang>` (1..m sans trou), jugées comme le chemin (sauts, menaces, zone mortelle, plafonds) ; aucun checkpoint
+   entre `Depart` et `Retour` ni sur une pièce `Bis`, et le chemin court l'est vraiment. **Chutes** : d'une pièce `Pas`
+   ou `Bis`, on ne tombe pas (à 6 studs à plat de son emprise) sur une pièce d'un tronçon déjà franchi (checkpoint plus
+   petit) d'un autre étage que le sien et que celui de son checkpoint, sans zone mortelle entre les deux ; une pièce
+   fixe du chemin entre les deux arrête la chute. `Etages.garder(racine, dossier)`, appelé en fin de construction, pose
+   les nappes de garde invisibles qui manquent (et fait échouer la génération si aucune ne tient).
+4. **Obstacles** : tags et attributs de `kit/docs/contrats-kit.md` ; `verifier-mondes.luau` les lit par les fonctions
+   du kit. Un geyser se pose sur la pièce de départ du saut qu'il porte (pied de la colonne au ras de son dessus) ; un
+   sol glissant à l'arrivée d'un saut doit être assez long pour s'y arrêter ; une plateforme qui coule se juge depuis
+   son fond. Tout autre tag : l'ajouter à `TAGS_CONNUS` avec le fichier qui le lit.
+5. **Registre** `outils/monde/monde.json` : `generateur`, `sortie` `monde/<Nom>.rbxm`, `auteur` `claude`,
+   `controle` `outils/monde/verifier-mondes.luau`, `note`.
+6. **Chantier** : retirer la ligne du monde dans `outils/monde/chantier.luau` dans le même commit que la carte. Tant
+   qu'elle y est, les contrôles jugent la carte actuelle (Ciel et Usine : 12 checkpoints de la vague 1) et n'exigent ni
+   zigzag ni plancher de temps.
+7. **`nbEtapes`** : 24 ± 2 selon la carte, figé dans `src/partage/Mondes.luau` (le changer décale l'entonnoir
+   d'analytique des mondes suivants : voir l'en-tête de `src/partage/Mesures.luau`).
+8. **Plancher de temps** : `lune run outils/tests/verifier-planchers.luau` donne la valeur à mettre dans
+   `Reglages.MONDE_TEMPS_MIN_CLASSABLE.<id>` (obligatoire pour un monde sorti du chantier).
+9. **Panneau** facultatif `TableauTemps_<id>`.
+10. `lune run outils/monde/generer.luau <Nom>`, puis `lourd node outils/tout-verifier.mjs` (contrats, sauts,
+    planchers, cartes cassées), et commiter le `.rbxm` avec le générateur.

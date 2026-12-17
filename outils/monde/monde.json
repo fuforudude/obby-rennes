@@ -25,13 +25,34 @@
     "sortie": "monde/Ciel.rbxm",
     "auteur": "claude",
     "controle": "outils/monde/verifier-mondes.luau",
-    "note": "Monde 3 « Ciel » (Monde = ciel, checkpoints 0..12) : spirale montante autour d'une île flottante, en x 3000 ; lignes droites, plateformes mobiles, vents, blocs qui disparaissent, effondrables. Contrôle : outils/monde/verifier-mondes.luau."
+    "note": "Monde 3 « Ciel » (Monde = ciel, checkpoints 0..24) : au-dessus d'une mer de nuages, en x 3000 ; 10 étages du catalogue outils/monde/Etages.luau (îlots, couloir, épingles, bifurcation, spirale dans l'œil du cyclone, tour du phare des nuages…), environ 8 000 studs de chemin jusqu'à l'île du château ; étages côte à côte (aucun au-dessus d'un autre), rideaux mortels là où une pièce a une pièce bien plus haute à portée de chute. Passerelles, nuages porteurs et montgolfières (plateformes mobiles), vents, blocs qui disparaissent, effondrables, moulins (hélices), courants-jets (tapis) et cloches (marteaux). Contrôle : outils/monde/verifier-mondes.luau."
   },
   "Usine": {
     "generateur": "outils/monde/Usine.luau",
     "sortie": "monde/Usine.rbxm",
     "auteur": "claude",
     "controle": "outils/monde/verifier-mondes.luau",
-    "note": "Monde 4 « Usine » (Monde = usine, checkpoints 0..12) : 12 rangées dans une halle d'usine, en x 6000 ; hélices, tapis roulants (dans le sens et à contre-sens), marteaux, lasers, effondrables, chariots. Contrôle : outils/monde/verifier-mondes.luau."
+    "note": "Monde 4 « Usine » (Monde = usine, checkpoints 0..24) : une aciérie de nuit, en x 6000 ; 9 étages du catalogue outils/monde/Etages.luau (quai en couloir, parc à bobines en îlots, tour de refroidissement, aiguillage en bifurcation sous la presse géante, spirale dans le haut-fourneau, chaîne de montage en couloir, entrepôt suspendu en îlots, grande cheminée en tour, combles en épingles pour le défi final), environ 7 600 studs de chemin, du quai de chargement à la fin de service. Tapis roulants (dans le sens et à contre-sens), hélices, chariots et monte-charges, presses (marteaux), lasers des soudeuses, plaques rouillées qui s'effondrent, trappes, souffleries, bobines qui roulent, pierres de coulée dans la fonte qui monte (thème Volcan du kit). Nappes mortelles invisibles sous les pièces d'où l'on retomberait loin en arrière. Contrôle : outils/monde/verifier-mondes.luau."
+  },
+  "Volcan": {
+    "generateur": "outils/monde/Volcan.luau",
+    "sortie": "monde/Volcan.rbxm",
+    "auteur": "claude",
+    "controle": "outils/monde/verifier-mondes.luau",
+    "note": "Monde 7 « Volcan », le dernier (Monde = volcan, checkpoints 0..24) : refait avec le catalogue des formes d'étage (outils/monde/Etages.luau), 9 étages de 6 formes (îlots, couloir, épingles, bifurcation au crâne du dragon, spirale, tour), environ 7 350 studs, en x 15000 : on remonte le flanc du volcan jusqu'au bord du cratère (fin du jeu). Passage marquant : la cheminée de magma (spirale autour d'une colonne de lave) ; défi final : la gueule du volcan (épingles, tout combiné et durci). Thème Volcan du kit : lave qui monte, geysers, boules de feu, roches qui s'effondrent, plus radeaux, obsidienne qui disparaît et roues de basalte ; nappes de garde sous les étages empilés. Contrôle : outils/monde/verifier-mondes.luau."
+  },
+  "Jungle": {
+    "generateur": "outils/monde/Jungle.luau",
+    "sortie": "monde/Jungle.rbxm",
+    "auteur": "claude",
+    "controle": "outils/monde/verifier-mondes.luau",
+    "note": "Monde 5 « Jungle » (Monde = jungle, checkpoints 0..24) : un cénote au cœur d'un temple perdu, en x 9000 ; 10 étages du catalogue outils/monde/Etages.luau (couloir, épingles, îlots, spirale dans le fromager creux, bifurcation, tour du temple…), environ 7 500 studs de chemin, du lac au sanctuaire. Thème Jungle du kit : radeaux qui coulent, troncs qui roulent, lances du temple, plateformes à lianes, plus roues, planches qui s'effondrent et pierres qui disparaissent. Nappes de garde invisibles (Etages.garder) sous les pièces d'où l'on retomberait sur un tronçon déjà franchi. Contrôle : outils/monde/verifier-mondes.luau."
+  },
+  "Glace": {
+    "generateur": "outils/monde/Glace.luau",
+    "sortie": "monde/Glace.rbxm",
+    "auteur": "claude",
+    "controle": "outils/monde/verifier-mondes.luau",
+    "note": "Monde 6 « Glace » (Monde = glace, checkpoints 0..24) : un fjord gelé au fond d'un cirque de falaises de glace, en x 12000 ; 10 étages du catalogue outils/monde/Etages.luau (îlots de banquise, couloir du front du glacier, spirale du grand sérac, épingles, tour de la grotte bleue en passage marquant, bifurcation du glacier fendu, épingles du mur de glace, spirale de l'aiguille du sommet en défi final), environ 7 000 studs de chemin, de la banquise au sommet. Obstacles du thème Glace du kit (blizzards, blocs qui fondent, dalles glissantes, stalactites sous des voûtes) et du cœur (plateformes mobiles et montantes, glace qui s'effondre) ; nappes mortelles invisibles entre les étages empilés. Contrôle : outils/monde/verifier-mondes.luau."
   }
 }

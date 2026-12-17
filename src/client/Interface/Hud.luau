@@ -1,6 +1,6 @@
 --!strict
 -- L'interface du parcours, réduite à l'essentiel : un seul petit groupe en haut au centre. Dans un monde « parcours »
--- (tuto, Ciel, Usine…), le nom du monde et l'étape (« Ciel · 4/12 ») et le chrono du monde. Dans la tour (monde de type
+-- (tuto, Ciel, Usine…), le nom du monde et l'étape (« Ciel · 4/24 ») et le chrono du monde. Dans la tour (monde de type
 -- « tour »), la hauteur (« 182 m ») et le chrono de l'ascension. Le monde, l'étape et le début du chrono viennent des
 -- attributs du joueur `Monde`, `EtapeMonde` et `DebutMonde` (partage/Mondes) ; tant que le serveur ne les pose pas
 -- (pas de `Monde`), le HUD reste celui d'avant : « 7/15 » et le chrono de EtatCourse, ou la hauteur pendant
@@ -64,7 +64,7 @@ function Hud.monter()
 	ecran = gui
 
 	-- Le groupe de course, en haut au centre : 240 à 340 px de large, 44 à 56 px de haut. L'étape à gauche (« Usine ·
-	-- 12/12 » y tient d'un trait, même à 568 x 320), le chrono à droite, rien d'autre.
+	-- 24/24 » y tient d'un trait, même à 568 x 320), le chrono à droite, rien d'autre.
 	local groupe = creer("Frame", {
 		Name = "Groupe",
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -84,7 +84,7 @@ function Hud.monter()
 	}, groupe)
 	local texteEtape = libelle(groupe, {
 		Name = "Etape",
-		Size = UDim2.fromScale(0.54, 1), -- « Ciel · 4/12 », « 7/15 », ou la hauteur « 182 m » dans la tour
+		Size = UDim2.fromScale(0.54, 1), -- « Ciel · 4/24 », « 7/15 », ou la hauteur « 182 m » dans la tour
 		Text = Textes.chargement,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = COULEURS.or_,
@@ -227,7 +227,7 @@ function Hud.monter()
 		)
 	end
 
-	-- À gauche du groupe : « Ciel · 4/12 » dans un monde « parcours » ; dans la tour, la hauteur « 182 m » ; sans
+	-- À gauche du groupe : « Ciel · 4/24 » dans un monde « parcours » ; dans la tour, la hauteur « 182 m » ; sans
 	-- attribut `Monde`, « 7/15 » comme avant.
 	local function afficherEtape()
 		majBoutonPasser() -- appelée à chaque changement de monde, d'étape ou d'état de la course

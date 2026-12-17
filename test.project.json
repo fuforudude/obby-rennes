@@ -6,6 +6,12 @@
       "Partage": {
         "$path": "src/partage"
       },
+      "Kit": {
+        "$path": "kit/src",
+        "ReglagesJeu": {
+          "$path": "src/partage/ReglagesKit.luau"
+        }
+      },
       "DevPackages": {
         "$path": "DevPackages"
       }
@@ -13,6 +19,9 @@
     "ServerScriptService": {
       "Serveur": {
         "$path": "src/serveur"
+      },
+      "Kit": {
+        "$path": "kit/serveur"
       },
       "ServerPackages": {
         "$path": "ServerPackages"

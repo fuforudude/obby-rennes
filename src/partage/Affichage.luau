@@ -1,5 +1,5 @@
 --!strict
--- Ce que l'interface affiche, en fonctions pures (testées) : l'étape (celle du tuto, et celle d'un monde « Ciel · 4/12 »),
+-- Ce que l'interface affiche, en fonctions pures (testées) : l'étape (celle du tuto, et celle d'un monde « Ciel · 4/24 »),
 -- le chrono, le résumé de la fin d'un monde (bandeau et écran de transition), et pour l'ascension : les capacités à
 -- montrer, l'annonce d'un déblocage et la hauteur. Aucune phrase
 -- française ici : elles sont dans src/client/Interface/Textes.luau ; ce module ne rend que des nombres mis en forme,
@@ -10,7 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Mondes = require(ReplicatedStorage.Partage.Mondes)
 local Regles = require(ReplicatedStorage.Partage.Regles)
 
--- Ce que montre le HUD dans un monde « parcours » : son nom et « 4/12 » (Textes.etapeMonde les assemble).
+-- Ce que montre le HUD dans un monde « parcours » : son nom et « 4/24 » (Textes.etapeMonde les assemble).
 export type EtapeMonde = {
 	nom: string,
 	etape: string,
@@ -74,7 +74,7 @@ function Affichage.recommencerDemandeConfirmation(debutMonde: any, etape: number
 	return Affichage.debutMonde(debutMonde) ~= nil or etape > 0
 end
 
---- Le HUD d'un monde « parcours » (« Ciel », « 4/12 ») ; `nil` pour la tour (hauteur et chrono à la place), pour un
+--- Le HUD d'un monde « parcours » (« Ciel », « 4/24 ») ; `nil` pour la tour (hauteur et chrono à la place), pour un
 --- identifiant inconnu et pour tout ce qui n'est pas une chaîne. `etape` vient d'un attribut du joueur : absent ou
 --- abîmé (pas un nombre, NaN), il vaut 0 ; hors bornes, il est ramené entre 0 et le dernier checkpoint du monde.
 function Affichage.etapeMonde(id: any, etape: any): EtapeMonde?

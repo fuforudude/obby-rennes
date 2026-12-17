@@ -4,7 +4,7 @@
 -- l'interface : détail dans docs/contrats-mondes.md.
 --
 -- Chaque monde a ses checkpoints numérotés de 0 (départ) à `nbEtapes` (arrivée du monde), comme le tuto (0..15) :
--- l'interface affiche « Ciel · 4/12 » (étape / nbEtapes). L'identifiant est stable : c'est lui que gardent la
+-- l'interface affiche « Ciel · 4/24 » (étape / nbEtapes). L'identifiant est stable : c'est lui que gardent la
 -- sauvegarde, l'attribut `Monde` du joueur, l'attribut `Monde` des checkpoints et les noms des classements. Il ne
 -- change jamais, même si le nom affiché change. Un nouveau monde s'ajoute à la fin de LISTE.
 --
@@ -33,8 +33,15 @@ local LISTE: { Monde } = {
 	{ numero = 1, id = "tuto", nom = "Tuto", nbEtapes = Reglages.NB_ETAPES, type = "parcours" },
 	-- La tour : 0 = le pied, 1..5 = le début des tranches 2 à 6 (une par tranche), 6 = le sommet.
 	{ numero = 2, id = "tour", nom = "L'Ascension", nbEtapes = 6, type = "tour" },
-	{ numero = 3, id = "ciel", nom = "Ciel", nbEtapes = 12, type = "parcours" },
-	{ numero = 4, id = "usine", nom = "Usine", nbEtapes = 12, type = "parcours" },
+	-- Mondes en zigzag qui monte (spec 2026-12-15-agrandissement-vague2) : ~24 étapes chacun, le nombre exact est figé ici
+	-- par la tâche qui construit la carte (± 2). Tant qu'une carte n'est pas construite, son monde est déclaré dans
+	-- outils/monde/chantier.luau (contrôles de carte) ; en jeu, un monde sans checkpoint sur la carte n'est pas jouable
+	-- (src/serveur/Parcours.luau le signale, le joueur n'est pas placé).
+	{ numero = 3, id = "ciel", nom = "Ciel", nbEtapes = 24, type = "parcours" },
+	{ numero = 4, id = "usine", nom = "Usine", nbEtapes = 24, type = "parcours" },
+	{ numero = 5, id = "jungle", nom = "Jungle", nbEtapes = 24, type = "parcours" },
+	{ numero = 6, id = "glace", nom = "Glace", nbEtapes = 24, type = "parcours" },
+	{ numero = 7, id = "volcan", nom = "Volcan", nbEtapes = 24, type = "parcours" },
 }
 
 local PAR_ID: { [string]: Monde } = {}

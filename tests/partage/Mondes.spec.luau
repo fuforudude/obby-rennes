@@ -7,14 +7,14 @@ return function()
 	local Reglages = require(ReplicatedStorage.Partage.Reglages)
 
 	describe("liste des mondes", function()
-		it("tuto, tour, ciel, usine, dans cet ordre (mondes à la suite)", function()
+		it("tuto, tour, ciel, usine, jungle, glace, volcan, dans cet ordre (critère 4)", function()
 			local ids = {}
 			for i, monde in Mondes.liste() do
 				expect(monde.numero).to.equal(i)
 				table.insert(ids, monde.id)
 			end
-			expect(table.concat(ids, ",")).to.equal("tuto,tour,ciel,usine")
-			expect(Mondes.nombre()).to.equal(4)
+			expect(table.concat(ids, ",")).to.equal("tuto,tour,ciel,usine,jungle,glace,volcan")
+			expect(Mondes.nombre()).to.equal(7)
 			expect(Mondes.premier().id).to.equal("tuto")
 		end)
 
@@ -32,14 +32,14 @@ return function()
 			expect(intermediaires >= 4 and intermediaires <= 6).to.equal(true)
 		end)
 
-		it("Ciel et Usine sont des parcours d'environ 12 checkpoints (critères 13 et 14)", function()
-			for _, id in { "ciel", "usine" } do
+		it("Ciel, Usine, Jungle, Glace et Volcan sont des parcours de 24 étapes, à 2 près (critère 4)", function()
+			local noms = { ciel = "Ciel", usine = "Usine", jungle = "Jungle", glace = "Glace", volcan = "Volcan" }
+			for id, nom in noms do
 				local monde = Mondes.obtenir(id) :: any
 				expect(monde.type).to.equal("parcours")
-				expect(monde.nbEtapes).to.equal(12)
+				expect(monde.nbEtapes >= 22 and monde.nbEtapes <= 26).to.equal(true)
+				expect(monde.nom).to.equal(nom)
 			end
-			expect((Mondes.obtenir("ciel") :: any).nom).to.equal("Ciel")
-			expect((Mondes.obtenir("usine") :: any).nom).to.equal("Usine")
 		end)
 
 		it("identifiants uniques et stables, noms non vides", function()
@@ -64,17 +64,20 @@ return function()
 			expect((Mondes.suivant("tuto") :: any).id).to.equal("tour")
 			expect((Mondes.suivant("tour") :: any).nom).to.equal("Ciel")
 			expect((Mondes.suivant("ciel") :: any).id).to.equal("usine")
+			expect((Mondes.suivant("usine") :: any).id).to.equal("jungle")
+			expect((Mondes.suivant("jungle") :: any).id).to.equal("glace")
+			expect((Mondes.suivant("glace") :: any).id).to.equal("volcan")
 		end)
 
 		it("pas de monde après le dernier", function()
-			expect(Mondes.suivant("usine")).never.to.be.ok()
+			expect(Mondes.suivant("volcan")).never.to.be.ok()
 		end)
 
 		it("refuse un identifiant inconnu ou qui n'est pas une chaîne", function()
-			expect(Mondes.obtenir("glace")).never.to.be.ok()
+			expect(Mondes.obtenir("lune")).never.to.be.ok()
 			expect(Mondes.obtenir(3)).never.to.be.ok()
 			expect(Mondes.obtenir(nil)).never.to.be.ok()
-			expect(Mondes.suivant("glace")).never.to.be.ok()
+			expect(Mondes.suivant("lune")).never.to.be.ok()
 		end)
 	end)
 
@@ -88,20 +91,20 @@ return function()
 		end)
 
 		it("refuse une étape hors du monde, décimale, NaN ou pas un nombre", function()
-			expect(Mondes.etapeValide("ciel", 13)).to.equal(false)
+			expect(Mondes.etapeValide("ciel", 25)).to.equal(false)
 			expect(Mondes.etapeValide("ciel", -1)).to.equal(false)
 			expect(Mondes.etapeValide("ciel", 2.5)).to.equal(false)
 			expect(Mondes.etapeValide("ciel", 0 / 0)).to.equal(false)
 			expect(Mondes.etapeValide("ciel", math.huge)).to.equal(false)
 			expect(Mondes.etapeValide("ciel", "3")).to.equal(false)
-			expect(Mondes.etapeValide("glace", 0)).to.equal(false)
+			expect(Mondes.etapeValide("lune", 0)).to.equal(false)
 		end)
 
 		it("l'arrivée d'un monde est son dernier checkpoint", function()
 			expect(Mondes.estArrivee("tuto", Reglages.NB_ETAPES)).to.equal(true)
-			expect(Mondes.estArrivee("ciel", 12)).to.equal(true)
-			expect(Mondes.estArrivee("ciel", 11)).to.equal(false)
-			expect(Mondes.estArrivee("glace", 12)).to.equal(false)
+			expect(Mondes.estArrivee("ciel", 24)).to.equal(true)
+			expect(Mondes.estArrivee("ciel", 12)).to.equal(false)
+			expect(Mondes.estArrivee("lune", 24)).to.equal(false)
 		end)
 	end)
 end

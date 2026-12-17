@@ -17,8 +17,11 @@ local Reglages = {
 	-- outils/tests/verifier-planchers.luau (lancé par tout-verifier) : une carte qui change le fait échouer avec la valeur
 	-- à mettre ici. Un monde absent de cette table n'est jamais classé.
 	MONDE_TEMPS_MIN_CLASSABLE = table.freeze({
-		ciel = 36,
-		usine = 37,
+		ciel = 75,
+		usine = 61,
+		glace = 57,
+		jungle = 65,
+		volcan = 63,
 	} :: { [string]: number }),
 
 	-- Aura : la mécanique centrale. Chaque checkpoint rapporte AURA_BASE × la série (checkpoints enchaînés sans
@@ -196,62 +199,17 @@ local Reglages = {
 	LASER_ECART_POSITION = 16,
 	LASER_TOLERANCE_RAYON = 1,
 	LASER_DELAI_MIN = 0.5,
-	-- Plateforme qui s'effondre : elle tombe EFFONDRABLE_DELAI secondes après le premier contact (le temps de la
-	-- traverser en courant), puis revient à sa place EFFONDRABLE_RETOUR secondes plus tard.
-	EFFONDRABLE_DELAI = 0.5,
-	EFFONDRABLE_RETOUR = 4,
-	-- Combien de temps la dalle tombe librement (secondes), avant d'être réancrée, invisible et traversable, jusqu'à
-	-- son retour. Pourquoi si peu : la gravité (196,2 studs/s2) la ferait descendre de 880 studs en 3 s, sous
-	-- Workspace.FallenPartsDestroyHeight (-500), et Roblox DÉTRUIRAIT la pièce : la dalle ne reviendrait jamais.
-	-- 1,5 s suffit pour que la chute se voie. Si DelaiRetour est plus court, la chute est raccourcie d'autant.
-	EFFONDRABLE_DUREE_CHUTE = 1.5,
 	-- Balancier : multiplicateur de force (attribut facultatif « Poussee », 1 par défaut) appliqué à la densité de
 	-- la pièce — une pancarte plus lourde emporte plus loin, sans changer sa trajectoire ni son horaire. Au-delà de
 	-- ce plafond la valeur est refusée : une densité absurde ferait traverser les murs aux joueurs.
 	BALANCIER_POUSSEE_MAX = 20,
 
-	-- Obstacles des nouveaux mondes (src/partage/ObstaclesMondes.luau, contrat : docs/contrats-mondes.md). Chaque
-	-- client les anime d'après l'heure du serveur. Les valeurs *_MAX sont des bornes : une carte qui les dépasse voit
-	-- l'obstacle refusé (le contrôle de carte échoue), pas ramené en douce. Les autres ne servent que quand la pièce
-	-- ne porte pas l'attribut.
-	-- Pourquoi ces plafonds : un joueur emporté par une hélice ou une plateforme se déplace plus vite que ses
-	-- capacités ; la surveillance (SURVEILLANCE_*) a de la marge sur le plan (57,5 studs/s contre 42,4 au mieux à la
-	-- main), une douzaine de studs/s de plus y tient.
-	-- Hélice : degrés par seconde (45 = un tour en 8 s, un demi-tour en 4 s). Au bord d'une hélice de 10 studs de
-	-- rayon, 45 °/s font 7,9 studs/s, 90 °/s en font 15,7.
-	HELICE_VITESSE = 45,
-	HELICE_VITESSE_MAX = 90,
-	-- Rayon maximal d'une hélice (studs, demi-diagonale horizontale : ObstaclesMondes.rayonHelice). Sur une fenêtre de
-	-- surveillance, une hélice emporte le joueur au plus d'un diamètre : 30 studs, sous la marge de la surveillance
-	-- (37,8 studs sur la fenêtre de 2,5 s), avec de quoi absorber l'élan gardé en sautant du bord. Une hélice plus
-	-- grande est signalée par le serveur (warn) ; testé dans tests/partage/ObstaclesMondes.spec.luau.
-	HELICE_RAYON_MAX = 15,
-	-- Plateforme mobile : un aller-retour en PLATEFORME_PERIODE secondes ; sa vitesse de pointe (longueur du trajet ×
-	-- π / période, au milieu du trajet) ne dépasse pas PLATEFORME_VITESSE_MAX studs/s (20 studs en 6 s : 10,5).
-	PLATEFORME_PERIODE = 6,
-	PLATEFORME_VITESSE_MAX = 12,
-	-- Transport du joueur sur l'hélice et la plateforme mobile (src/client/ObstaclesMondes.luau). false (par défaut) :
-	-- le moteur Roblox l'emporte, chaque client donnant à la pièce qu'il anime sa vitesse (AssemblyLinearVelocity /
-	-- AssemblyAngularVelocity). true : repli par script, le client décale à chaque image son personnage du
-	-- déplacement exact de la pièce sous ses pieds (et la pièce n'a plus de vitesse). À passer à true si, en jeu, le
-	-- joueur glisse sur l'hélice (ou sur la plateforme) ; aucun autre changement de code n'est nécessaire.
-	TRANSPORT_SCRIPT_HELICE = false,
-	TRANSPORT_SCRIPT_PLATEFORME = false,
-	-- Tapis roulant (studs/s) : sous la marche (16), on le remonte toujours à contre-sens, même sans courir.
-	TAPIS_VITESSE = 10,
-	TAPIS_VITESSE_MAX = 14,
-	-- Vent : vitesse horizontale ajoutée au joueur dans la zone (studs/s), toujours loin sous le dash (70). Plafond à 15
-	-- (décision de l'utilisateur, spec 2026-12-14) : aucun rappel injuste de la surveillance, quelle que soit la zone.
-	VENT_VITESSE = 12,
-	VENT_VITESSE_MAX = 15,
-	-- Bloc qui disparaît : un cycle de BLOC_PERIODE secondes, dont BLOC_ABSENCE disparu ; il clignote pendant les
-	-- BLOC_CLIGNOTEMENT secondes qui précèdent (au rythme de EVENEMENT_CLIGNOTEMENT). La variante qui s'effondre
-	-- sous les pieds est la plateforme Effondrable (EFFONDRABLE_DELAI = 0,5 s, EFFONDRABLE_RETOUR).
-	BLOC_PERIODE = 4,
-	BLOC_ABSENCE = 1.5,
-	BLOC_CLIGNOTEMENT = 1,
-	-- Marteau : il pousse comme les poussoirs (PIEGE_POUSSEE, PIEGE_POUSSEE_MAX, PIEGE_DUREE_POUSSEE,
-	-- PIEGE_DELAI_POUSSEE) : pas de réglage à part, même sensation.
+	-- Obstacles des mondes après la tour (Helice, PlateformeMobile, TapisRoulant, Vent, BlocRythme, Marteau, Effondrable
+	-- et les mécaniques des thèmes) : ils viennent du kit (sous-module kit/, contrat kit/docs/contrats-kit.md). Leurs
+	-- valeurs sont dans kit/src/Partage/Reglages.luau ; celles que le jeu décide lui-même (vent plafonné à 15…) dans
+	-- src/partage/ReglagesKit.luau, monté dans le kit sous le nom ReglagesJeu. La plateforme Effondrable de la tour est
+	-- aussi celle du kit. Le marteau du kit pousse comme les poussoirs (POUSSEE_* du kit = PIEGE_* ci-dessus, vérifié
+	-- par tests/partage/ReglagesKit.spec.luau) : même sensation.
 
 	-- Mode vol des testeurs (partage/Vol.luau, serveur/Vol.luau, client/Vol.luau). Touche F. Le serveur est seul juge :
 	-- un joueur dont l'identifiant n'est pas dans TESTEURS ne vole pas, même avec un client modifié.

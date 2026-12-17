@@ -4,7 +4,6 @@
 -- init.luau le saute en parcourant le dossier.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local ObstaclesMondes = require(ReplicatedStorage.Partage.ObstaclesMondes)
 local Pieges = require(ReplicatedStorage.Partage.Pieges)
 local Reglages = require(ReplicatedStorage.Partage.Reglages)
 
@@ -74,7 +73,7 @@ function Commun.tuerAuContact(part: BasePart)
 	end)
 end
 
---- Le coup d'un poussoir (pointe d'un PiegeMur, Marteau) : pendant PIEGE_DUREE_POUSSEE secondes, la vitesse horizontale
+--- Le coup d'un poussoir (pointe d'un PiegeMur ; le Marteau du kit fait de même, kit/serveur/Commun.luau) : pendant PIEGE_DUREE_POUSSEE secondes, la vitesse horizontale
 --- du joueur est imposée à `vitesse` (Pieges.vitesseApresPoussee ; la verticale reste libre). Elle ne tue jamais
 --- (c'est le vide qui tue) et reste rattrapable : voir Reglages.PIEGE_POUSSEE.
 --- Pourquoi une contrainte créée par le serveur plutôt qu'une vitesse écrite sur la racine : le personnage appartient
@@ -111,29 +110,6 @@ function Commun.pousser(racine: BasePart, vitesse: Vector3)
 	task.delay(Reglages.PIEGE_DUREE_POUSSEE + Reglages.PIEGE_MARGE_POUSSEE, function()
 		attache:Destroy()
 	end)
-end
-
---- Une famille des nouveaux mondes (docs/contrats-mondes.md) : le serveur ne fait que vérifier les attributs avec la
---- lecture du contrat (`lire`, par exemple ObstaclesMondes.heliceDepuisAttributs), signaler une pièce mal réglée, et
---- ancrer la pièce ; chaque client l'anime (src/client/ObstaclesMondes.luau). `apres`, s'il est donné, finit de la
---- préparer avec ses paramètres lus (et rend sa mise à jour si le serveur juge quelque chose à chaque image).
-function Commun.familleMonde(
-	tag: string,
-	lire: ({ [string]: any }, ObstaclesMondes.Defauts) -> any,
-	attributs: string,
-	apres: ((BasePart, any) -> Maj?)?
-): Famille
-	local function preparer(objet: Instance): Maj?
-		local part = objet :: BasePart
-		local parametres = lire(part:GetAttributes(), ObstaclesMondes.defauts())
-		if parametres == nil then
-			warn(`[Obstacles] {part:GetFullName()} ({tag}) : attributs {attributs} invalides, obstacle ignoré`)
-			return nil
-		end
-		part.Anchored = true
-		return if apres then apres(part, parametres) else nil
-	end
-	return { tag = tag, classe = "BasePart", preparer = preparer }
 end
 
 return Commun

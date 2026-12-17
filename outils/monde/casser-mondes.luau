@@ -7,11 +7,32 @@
 --   marteau            Usine : un marteau à 1,6 s de période       -> verifier-mondes : « passage libre »
 --   sans-vide          Usine : la zone mortelle retirée            -> verifier-mondes : « aucune zone mortelle dessous »
 --   sans-checkpoint-5  Ciel : le checkpoint 5 retiré               -> verifier-contrats : « monde ciel : aucun checkpoint de Numero 5 »
+-- Mécaniques du kit et forme des mondes (spec 2026-12-15-agrandissement-vague2, critère 5) :
+--   chute-checkpoint   Ciel : une stalactite au-dessus du checkpoint 3 -> verifier-mondes : « checkpoint menacé par »
+--   rouleau-checkpoint Usine : un tronc qui roule sur le checkpoint 3  -> verifier-mondes : « checkpoint menacé par »
+--   lave-haute         Usine : une nappe de lave qui recouvre le checkpoint 4 -> verifier-mondes : « checkpoint menacé par »
+--   preavis-court      Ciel : un geyser au préavis de 0,3 s         -> verifier-mondes : « Geyser aux attributs refusés »
+--   coulant-checkpoint Ciel : le checkpoint 3 coule                  -> verifier-mondes : « checkpoint sur une pièce qui bouge »
+--   coulant-profond    Ciel : Pas010 coule de 12 studs, le saut suivant part du fond -> verifier-mondes : « impossible »
+--   glace-courte       Ciel : Pas010 glissante, inertie 3            -> verifier-mondes : « sol glissant de »
+--   zigzag             Ciel coupé après son checkpoint 10 (5 étages) -> verifier-mondes : « zigzag : 5 étages »
 --   checkpoint-sautable Ciel : copie sans tag du checkpoint 3, 0,2 stud sous lui -> verifier-mondes : « checkpoint 3 (…) sautable »
 --   helice-large       Usine : une hélice portée à 24 × 24 studs   -> verifier-mondes : « studs de rayon »
 --   tapis-vent         Usine : un vent posé sur un tapis roulant   -> verifier-mondes : « tapis roulant sous le vent »
 --   course-solide      Ciel : un bloc fixe au bout de la course d'une plateforme mobile -> verifier-mondes : « sa course traverse »
 --   mur-mobile         Ciel : un mur en travers du saut vers une plateforme mobile -> verifier-mondes : « couloir rejoué »
+-- Mondes refaits avec le catalogue des étages (outils/monde/Etages.luau, spec vague 2b), sur monde/Jungle.rbxm :
+--   bifurcation-saut   Bis003 du chemin risqué montée de 20 studs  -> verifier-mondes : « saut Bis002 -> Bis003 »
+--   bifurcation-checkpoint la jonction reportée après le checkpoint suivant -> verifier-mondes : « entre la fourche et la jonction »
+--   sans-bifurcation   le dossier Bifurcation retiré               -> verifier-mondes : « aucune bifurcation »
+--   courte             Jungle coupée après son checkpoint 16       -> verifier-mondes : « longueur du chemin : »
+--   formes-affilee     l'étage 7 (couloir) marqué « tour » comme le 6 -> verifier-mondes : « d'affilée »
+--   formes-pauvres     les étages marqués couloir, îlots, spirale tour à tour -> verifier-mondes : « 3 formes d'étage »
+--   sauts-identiques   Pas009 à Pas012 alignés sur Pas008, même taille, même vide -> verifier-mondes : « sauts identiques »
+--   bifurcation-raccourci la dernière pièce Bis posée à la place du checkpoint suivant (0,2 stud dessous) -> verifier-mondes :
+--                      « checkpoint 12 (Pas218) sautable »
+--   chute-etage        les nappes de garde communes (dossier Gardes) retirées -> verifier-mondes : « chute sur un tronçon franchi »
+--   bis-vent           un vent de 13 studs/s sur Bis006 du chemin risqué -> verifier-mondes : « vent de 13 studs/s sur »
 -- Le fichier écrit est jetable ; on le passe en premier argument au contrôle.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -32,6 +53,24 @@ local SOURCES = {
 	["tapis-vent"] = "monde/Usine.rbxm",
 	["course-solide"] = "monde/Ciel.rbxm",
 	["mur-mobile"] = "monde/Ciel.rbxm",
+	["chute-checkpoint"] = "monde/Ciel.rbxm",
+	["rouleau-checkpoint"] = "monde/Usine.rbxm",
+	["lave-haute"] = "monde/Usine.rbxm",
+	["preavis-court"] = "monde/Ciel.rbxm",
+	["coulant-checkpoint"] = "monde/Ciel.rbxm",
+	["coulant-profond"] = "monde/Ciel.rbxm",
+	["glace-courte"] = "monde/Ciel.rbxm",
+	zigzag = "monde/Ciel.rbxm",
+	["bifurcation-saut"] = "monde/Jungle.rbxm",
+	["bifurcation-checkpoint"] = "monde/Jungle.rbxm",
+	["sans-bifurcation"] = "monde/Jungle.rbxm",
+	courte = "monde/Jungle.rbxm",
+	["formes-affilee"] = "monde/Jungle.rbxm",
+	["formes-pauvres"] = "monde/Jungle.rbxm",
+	["sauts-identiques"] = "monde/Jungle.rbxm",
+	["bifurcation-raccourci"] = "monde/Jungle.rbxm",
+	["chute-etage"] = "monde/Jungle.rbxm",
+	["bis-vent"] = "monde/Jungle.rbxm",
 }
 local source = SOURCES[panne]
 assert(source, `panne « {panne} » inconnue (voir l'en-tête de ce fichier)`)
@@ -162,6 +201,202 @@ local pannes: { [string]: () -> string } = {
 		local cp = checkpoint(5)
 		cp:RemoveTag("Checkpoint")
 		return `{cp.Name} n'est plus un checkpoint`
+	end,
+	["chute-checkpoint"] = function()
+		local cp = checkpoint(3)
+		local haut = cp.CFrame.Position.Y + cp.Size.Y / 2
+		local s =
+			bloc("Stalactite", CFrame.new(cp.CFrame.Position.X, haut + 20, cp.CFrame.Position.Z), Vector3.new(2, 4, 2))
+		s:SetAttribute("Hauteur", 20)
+		s:AddTag("Chute")
+		return `une stalactite au-dessus de {cp.Name} (checkpoint 3)`
+	end,
+	["rouleau-checkpoint"] = function()
+		local cp = checkpoint(3)
+		local haut = cp.CFrame.Position.Y + cp.Size.Y / 2
+		-- Il part 9 studs avant le bord du checkpoint et finit 9 studs après : le passage reste libre assez longtemps
+		-- (la seule faute est le checkpoint menacé), quelle que soit la taille du checkpoint.
+		local depart = cp.CFrame.Position + Vector3.new(-(cp.Size.X / 2 + 9), cp.Size.Y / 2 + 2, 0)
+		local r = bloc("Tronc", CFrame.new(Vector3.new(depart.X, haut + 2, depart.Z)), Vector3.new(8, 4, 4))
+		r:SetAttribute("Trajet", Vector3.new(cp.Size.X + 18, 0, 0))
+		r:AddTag("Rouleau")
+		return `un tronc qui roule sur {cp.Name} (checkpoint 3)`
+	end,
+	["lave-haute"] = function()
+		local cp = checkpoint(4)
+		local haut = cp.CFrame.Position.Y + cp.Size.Y / 2
+		local l = bloc(
+			"Lave",
+			CFrame.new(Vector3.new(cp.CFrame.Position.X, haut - 6, cp.CFrame.Position.Z)),
+			Vector3.new(cp.Size.X + 4, 1, cp.Size.Z + 4)
+		)
+		l.CanCollide = false
+		l:SetAttribute("Amplitude", 10)
+		l:AddTag("NiveauLave")
+		return `une nappe de lave qui monte au-dessus de {cp.Name} (checkpoint 4)`
+	end,
+	["preavis-court"] = function()
+		local cp = checkpoint(3)
+		local g = bloc("Geyser", cp.CFrame * CFrame.new(0, cp.Size.Y / 2 + 4, 0), Vector3.new(3, 8, 3))
+		g.CanCollide = false
+		g:SetAttribute("Preavis", 0.3)
+		g:AddTag("Geyser")
+		return `un geyser au préavis de 0,3 s sur {cp.Name}`
+	end,
+	["coulant-checkpoint"] = function()
+		local cp = checkpoint(3)
+		cp:AddTag("Coulant")
+		return `{cp.Name} (checkpoint 3) coule`
+	end,
+	["coulant-profond"] = function()
+		local p = trouver(function(d)
+			return d.Name == "Pas010"
+		end, "Pas010")
+		p:SetAttribute("Profondeur", 12)
+		p:SetAttribute("VitesseEnfoncement", 6)
+		p:AddTag("Coulant")
+		return `{p.Name} coule de 12 studs`
+	end,
+	["glace-courte"] = function()
+		local p = trouver(function(d)
+			return d.Name == "Pas010"
+		end, "Pas010")
+		p:SetAttribute("Inertie", 3)
+		p:AddTag("SolGlissant")
+		return `{p.Name} glissante (inertie 3)`
+	end,
+	zigzag = function()
+		-- Le Ciel arrêté au checkpoint 10, au bout de sa bifurcation : 5 étages au sens du zigzag (les îlots, le couloir
+		-- prolongé par la 1re branche des épingles, les 2e et 3e branches, la 4e prolongée par la bifurcation), un de moins
+		-- que le minimum, et pas d'arrivée.
+		local rang = tonumber(checkpoint(10).Name:match("^Pas(%d+)$"))
+		local apres = {}
+		for _, d in modele:GetDescendants() do
+			local r = tonumber(d.Name:match("^Pas(%d+)$") or "")
+			if r and r > rang then
+				table.insert(apres, d)
+			end
+		end
+		for _, d in apres do
+			d:Destroy()
+		end
+		return "Ciel coupé après son checkpoint 10 (5 étages)"
+	end,
+	["bifurcation-saut"] = function()
+		local p = trouver(function(d)
+			return d.Name == "Bis003"
+		end, "Bis003")
+		p.CFrame = p.CFrame + Vector3.new(0, 20, 0)
+		return `{p:GetFullName()} montée de 20 studs`
+	end,
+	["bifurcation-checkpoint"] = function()
+		local f = trouver(function(d)
+			return d.Name == "Bifurcation" and d:GetAttribute("Retour") ~= nil
+		end, "dossier Bifurcation")
+		local apres
+		for n = 1, 24 do
+			local cp = checkpoint(n)
+			local r = tonumber(cp.Name:match("^Pas(%d+)$")) :: number
+			if r > f:GetAttribute("Retour") then
+				apres = r
+				break
+			end
+		end
+		f:SetAttribute("Retour", apres + 1)
+		return `jonction de {f:GetFullName()} reportée à Pas{apres + 1}, après un checkpoint`
+	end,
+	["sans-bifurcation"] = function()
+		local f = trouver(function(d)
+			return d.Name == "Bifurcation" and d:GetAttribute("Retour") ~= nil
+		end, "dossier Bifurcation")
+		f:Destroy()
+		return "chemin risqué retiré"
+	end,
+	courte = function()
+		local rang = tonumber(checkpoint(16).Name:match("^Pas(%d+)$"))
+		local apres = {}
+		for _, d in modele:GetDescendants() do
+			local r = tonumber(d.Name:match("^Pas(%d+)$") or "")
+			if r and r > rang then
+				table.insert(apres, d)
+			end
+		end
+		for _, d in apres do
+			d:Destroy()
+		end
+		return "Jungle coupée après son checkpoint 16"
+	end,
+	["formes-affilee"] = function()
+		local e = trouver(function(d)
+			return d.Name == "Etage7" and d:GetAttribute("Forme") ~= nil
+		end, "Etage7")
+		e:SetAttribute("Forme", "tour")
+		return "Etage7 marqué « tour », comme Etage6"
+	end,
+	["formes-pauvres"] = function()
+		local cycle = { "couloir", "ilots", "spirale" }
+		for _, d in modele:GetDescendants() do
+			local n = tonumber(d.Name:match("^Etage(%d+)$") or "")
+			if n and d:GetAttribute("Forme") ~= nil then
+				d:SetAttribute("Forme", cycle[(n - 1) % 3 + 1])
+			end
+		end
+		return "étages marqués couloir, îlots, spirale tour à tour"
+	end,
+	["sauts-identiques"] = function()
+		local function pas(n: number)
+			local nom = string.format("Pas%03d", n)
+			return trouver(function(d)
+				return d.Name == nom
+			end, nom)
+		end
+		local a, b = pas(8), pas(9)
+		local ecart = math.abs(b.CFrame.Position.X - a.CFrame.Position.X) - (a.Size.X + b.Size.X) / 2
+		for n = 9, 12 do
+			local p = pas(n)
+			p.Size = a.Size
+			p.CFrame = a.CFrame + Vector3.new((n - 8) * (a.Size.X + ecart), 0, 0)
+		end
+		return string.format("Pas009 à Pas012 alignés sur Pas008, vide %.1f", ecart)
+	end,
+	["bifurcation-raccourci"] = function()
+		-- Le checkpoint qui suit la jonction : sautable si une pièce Bis le double (elles comptent dans le graphe).
+		local f = trouver(function(d)
+			return d.Name == "Bifurcation" and d:GetAttribute("Retour") ~= nil
+		end, "dossier Bifurcation")
+		local cp
+		for n = 1, 24 do
+			cp = checkpoint(n)
+			if tonumber(cp.Name:match("^Pas(%d+)$")) :: number > f:GetAttribute("Retour") then
+				break
+			end
+		end
+		local dernier
+		for _, d in f:GetDescendants() do
+			if d.Name:match("^Bis%d+$") and (not dernier or d.Name > dernier.Name) then
+				dernier = d
+			end
+		end
+		dernier.Size = cp.Size
+		dernier.CFrame = CFrame.new(0, -0.2, 0) * cp.CFrame
+		return `{dernier.Name} posée sous {cp.Name} (checkpoint {cp:GetAttribute("Numero")}), 0,2 stud plus bas`
+	end,
+	["chute-etage"] = function()
+		trouver(function(d)
+			return d.Name == "Gardes" and d:IsA("Folder")
+		end, "dossier Gardes"):Destroy()
+		return "nappes de garde communes retirées"
+	end,
+	["bis-vent"] = function()
+		local p = trouver(function(d)
+			return d.Name == "Bis006"
+		end, "Bis006")
+		local v = bloc("Vent", p.CFrame * CFrame.new(0, p.Size.Y / 2 + 4, 0), Vector3.new(p.Size.X, 8, p.Size.Z))
+		v.CanCollide, v.CanTouch, v.CanQuery, v.Transparency = false, false, false, 1
+		v:SetAttribute("Direction", Vector3.new(1, 0, 0)) -- dans le sens du chemin risqué
+		v:SetAttribute("Vitesse", 13)
+		v:AddTag("Vent")
+		return `un vent de 13 studs/s sur {p.Name}`
 	end,
 }
 

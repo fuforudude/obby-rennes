@@ -1,9 +1,9 @@
 --!strict
 -- Le panneau « Testeur » (testeurs seulement, `Reglages.TESTEURS`, spec 2026-12-14-agrandissement-vague1, critère 18) :
 -- une entrée « Testeur » à la fin du menu en coin (Hud.luau) qui déplie, à sa droite, un bouton par monde
--- (`Mondes.liste()` : Tuto, L'Ascension, Ciel, Usine). Un appui envoie l'intention `DemanderTeleportTesteur(idMonde)`
--- et referme le menu ; le serveur revérifie tout (testeur, monde, personnage vivant, cadence) et décide : l'interface
--- ne déplace personne. Pour un joueur hors liste, rien n'est créé (ni caché, ni vide). Si le remote n'est pas encore
+-- (`Mondes.liste()` : Tuto, L'Ascension, Ciel, Usine, Jungle, Glace, Volcan). Un appui envoie l'intention
+-- `DemanderTeleportTesteur(idMonde)` et referme le menu ; le serveur
+-- revérifie tout (testeur, monde, personnage vivant, cadence) et décide : l'interface ne déplace personne. Pour un joueur hors liste, rien n'est créé (ni caché, ni vide). Si le remote n'est pas encore
 -- déclaré (branche serveur pas fusionnée), les boutons sont là mais ne font rien.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

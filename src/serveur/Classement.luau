@@ -9,12 +9,16 @@
 --   « TempsAscension_v<VERSION_TOUR> » (Ascension.nomsClassementsTour : la tour 2 à checkpoints repart à vide),
 --   panneaux « TableauAscension » ;
 -- - meilleur temps de chaque monde après la tour (Ciel, Usine...), du checkpoint 0 au dernier (millisecondes),
---   « TempsMonde_<id>_v1 » (Regles.nomClassementMonde), panneaux « TableauTemps_<id> » (posés par monde/Ciel.rbxm et
---   monde/Usine.rbxm). Un monde nouveau de partage/Mondes a le sien sans rien changer ici (son tag est à ajouter à
---   TAGS_CONNUS).
+--   « TempsMonde_<id>_v<n> » (Regles.nomClassementMonde : _v2 pour Ciel et Usine doublés, dont les _v1 restent
+--   stockés sans être lus ; _v1 pour les autres), panneaux « TableauTemps_<id> » (posés par la carte du monde). Un monde
+--   nouveau de partage/Mondes a le sien sans rien changer ici (son tag est à ajouter à TAGS_CONNUS).
 -- Tous les temps passent par Classement.soumettreMonde, appelé par serveur/Parcours à l'arrivée d'une course classable
 -- (Regles.estClassable : d'une traite, sans « Passer l'étape », sans vol ni alerte de la surveillance, au-dessus du
 -- plancher du monde) qui bat le record du joueur.
+-- Relecture (toutes les DELAI_RAFRAICHIR_CLASSEMENT s) : l'aura et la hauteur, plus les panneaux des seuls mondes où se
+-- trouve un joueur (attribut « Monde »). Neuf lectures par minute dépasseraient le quota de GetSortedAsync (5 + 2 x
+-- joueurs) sur un serveur à un joueur ; un monde vide garde son dernier affichage et est relu au tour suivant l'entrée
+-- d'un joueur (Regles.classementARelire).
 -- Une valeur qui bouge sans arrêt (l'aura à chaque checkpoint, la hauteur à chaque relevé) n'est pas écrite à
 -- chaque fois : elle est notée dans `enAttente` et envoyée par lots, ou tout de suite au départ du joueur
 -- (budget DataStore). Un record rare (une arrivée, un sommet) est écrit au moment où il est soumis.
@@ -31,6 +35,9 @@ local Regles = require(ReplicatedStorage.Partage.Regles)
 type Tableau = {
 	store: OrderedDataStore?,
 	tag: string,
+	-- Le monde dont c'est le classement de temps, ou nil pour un classement général (aura, hauteur) : seuls les
+	-- classements de mondes où se trouve un joueur sont relus (Regles.classementARelire).
+	monde: string?,
 	croissant: boolean, -- true : le plus petit en tête (temps)
 	formater: (number) -> string,
 	vide: string,
@@ -41,6 +48,7 @@ type Tableau = {
 local tableauTemps: Tableau = {
 	store = nil,
 	tag = "TableauClassement",
+	monde = "tuto",
 	croissant = true,
 	formater = function(ms: number): string
 		return Regles.formaterTemps(ms / 1000)
@@ -69,6 +77,7 @@ local tableauHauteur: Tableau = {
 local tableauAscension: Tableau = {
 	store = nil,
 	tag = "TableauAscension",
+	monde = "tour",
 	croissant = true,
 	formater = function(ms: number): string
 		return Regles.formaterTemps(ms / 1000)
@@ -213,10 +222,18 @@ end
 
 local Classement = {}
 
---- Relit tous les classements et met les panneaux à jour.
+--- Relit les classements généraux et ceux des mondes où se trouve au moins un joueur, et met leurs panneaux à jour.
+--- Un monde vide garde son dernier affichage (quota de lecture : 5 + 2 x joueurs par minute, Regles.classementARelire).
 function Classement.rafraichir()
+	local valeurs = {}
+	for _, joueur in Players:GetPlayers() do
+		table.insert(valeurs, joueur:GetAttribute(Mondes.ATTRIBUT_MONDE))
+	end
+	local occupes = Regles.mondesOccupes(valeurs)
 	for _, tableau in tableaux do
-		rafraichirTableau(tableau)
+		if Regles.classementARelire(tableau.monde, occupes) then
+			rafraichirTableau(tableau)
+		end
 	end
 end
 
@@ -269,6 +286,7 @@ function Classement.demarrer()
 			local tableau: Tableau = {
 				store = ouvrir(Regles.nomClassementMonde(monde.id)),
 				tag = `TableauTemps_{monde.id}`,
+				monde = monde.id,
 				croissant = true,
 				formater = tableauTemps.formater,
 				vide = "Personne n'a encore fini ce monde.\nÀ toi de jouer.",

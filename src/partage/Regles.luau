@@ -56,7 +56,17 @@ export type EtatTransition = {
 }
 
 -- Version du schéma des données sauvegardées. La changer = ajouter la migration de l'ancienne version dans MIGRATIONS.
-local VERSION_DONNEES = 3
+local VERSION_DONNEES = 4
+
+-- Ancien dernier checkpoint (arrivée) de Ciel et Usine en v3, et le monde qui suivait chacun dans la v4 : figés ici pour
+-- la migration 3 -> 4, quoi que deviennent ces mondes ensuite.
+local ARRIVEE_V3 = 12
+local SUIVANT_V3: { [string]: string } = { ciel = "usine", usine = "jungle" }
+
+-- Version du classement de chaque monde après la tour (OrderedDataStore « TempsMonde_<id>_v<n> », absent = 1). Elle
+-- monte quand un monde change au point que ses temps ne se comparent plus : le nouveau classement part de zéro, l'ancien
+-- reste stocké, plus lu. 2 pour Ciel et Usine : doublés en zigzag (spec 2026-12-15-agrandissement-vague2).
+local VERSIONS_CLASSEMENT: { [string]: number } = { ciel = 2, usine = 2 }
 
 -- Le tuto est-il fini d'après des données brutes ? Le champ `tutoFini` à true, ou (sauvegarde d'avant le champ) une
 -- étape à l'arrivée du tuto. NaN n'est jamais à l'arrivée ; une valeur abîmée ne vaut rien.
@@ -84,6 +94,24 @@ local MIGRATIONS: { [number]: (brutes: { [any]: any }, nbEtapesTuto: number) -> 
 			brutes.monde = TUTO
 		end
 		brutes.recordsMondes = {}
+	end,
+	-- 3 -> 4 : Ciel et Usine doublés en zigzag, mondes 5 à 7 Jungle, Glace, Volcan (spec 2026-12-15-agrandissement-vague2).
+	-- La progression est gardée : même monde, même checkpoint (le nouveau Ciel garde ses numéros : le checkpoint 7 reste
+	-- le 7). Un joueur sauvegardé à l'ancienne arrivée de Ciel ou d'Usine (checkpoint 12) a franchi ce monde : il passe au
+	-- checkpoint 0 du suivant (l'Usine finie débloque la Jungle). Les records perso de Ciel et Usine repartent de zéro
+	-- (temps non comparables, classements _v2) ; ceux des autres mondes ne bougent pas.
+	[3] = function(brutes)
+		local suivant = if type(brutes.monde) == "string" then SUIVANT_V3[brutes.monde] else nil
+		if suivant and typeof(brutes.etape) == "number" and brutes.etape >= ARRIVEE_V3 then
+			brutes.monde = suivant
+			brutes.etape = 0
+		end
+		if typeof(brutes.recordsMondes) == "table" then
+			local records = table.clone(brutes.recordsMondes) -- copie : `brutes` ne partage pas ses tables avec l'entrée
+			records.ciel = nil
+			records.usine = nil
+			brutes.recordsMondes = records
+		end
 	end,
 }
 
@@ -176,9 +204,30 @@ function Regles.noterRecord(donnees: Donnees, idMonde: string, temps: number)
 	end
 end
 
---- Nom du classement (OrderedDataStore) d'un monde après la tour, versionné comme ceux de la tour.
+--- Nom du classement (OrderedDataStore) d'un monde après la tour, versionné comme ceux de la tour
+--- (VERSIONS_CLASSEMENT : TempsMonde_ciel_v2, TempsMonde_jungle_v1…).
 function Regles.nomClassementMonde(idMonde: string): string
-	return `TempsMonde_{idMonde}_v1`
+	return `TempsMonde_{idMonde}_v{VERSIONS_CLASSEMENT[idMonde] or 1}`
+end
+
+--- Les mondes où se trouve au moins un joueur, d'après l'attribut `Monde` de chaque joueur (`valeurs`, lues par le
+--- serveur) : toute valeur qui n'est pas une chaîne est ignorée.
+function Regles.mondesOccupes(valeurs: { any }): { [string]: boolean }
+	local occupes: { [string]: boolean } = {}
+	for _, valeur in valeurs do
+		if type(valeur) == "string" and Mondes.obtenir(valeur) then
+			occupes[valeur] = true
+		end
+	end
+	return occupes
+end
+
+--- Ce panneau de classement est-il à relire ce tour-ci ? Un classement général (`monde` nil : aura, hauteur) l'est
+--- toujours ; le panneau d'un monde seulement si un joueur s'y trouve. Un panneau de monde vide garde son dernier
+--- affichage, et est relu au tour qui suit l'entrée d'un joueur. Quota des lectures `GetSortedAsync` : 5 + 2 x joueurs
+--- par minute ; avec 2 classements généraux et au plus un monde par joueur, on lit au plus 2 + joueurs par tour.
+function Regles.classementARelire(monde: string?, mondesOccupes: { [string]: boolean }): boolean
+	return monde == nil or mondesOccupes[monde] == true
 end
 
 --- Temps en dessous duquel un monde est impossible à la main : il n'entre pas au classement. Un monde après la tour

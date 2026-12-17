@@ -14,7 +14,7 @@ const racine = join(dirname(fileURLToPath(import.meta.url)), "..");
 const seulementCartes = process.argv.includes("--cartes");
 const dossierCasse = join(racine, "build", "cartes-cassees");
 const durees = [];
-const DELAI_MAX_COMMANDE = 5 * 60; // secondes : au-delà, la commande est arrêtée (la plus longue prend ~40 s)
+const DELAI_MAX_COMMANDE = 10 * 60; // secondes : au-delà, la commande est arrêtée. Durées mesurées (cartes à 24 étapes, machine chargée) : un contrôle de carte de monde 150 à 260 s, une carte cassée 40 à 50 s, les bords 100 s ; 300 s était trop juste
 
 function lancer(commande, args) {
   const r = spawnSync(commande, args, {
@@ -214,11 +214,37 @@ const cassees = [
   ["casser-mondes", "marteau", "verifier-mondes", ["passage libre 0.55 s par cycle"], "seul"],
   ["casser-mondes", "sans-vide", "verifier-mondes", ["aucune zone mortelle dessous"]],
   ["casser-mondes", "checkpoint-sautable", "verifier-mondes", ["checkpoint 3 (", ") sautable"], "seul"],
-  ["casser-mondes", "helice-large", "verifier-mondes", ["studs de rayon (15 au plus"], "seul"],
+  // Pas « seul » : l'hélice agrandie surplombe aussi un tronçon déjà franchi (chute sur un tronçon franchi).
+  ["casser-mondes", "helice-large", "verifier-mondes", ["studs de rayon (15 au plus"]],
   ["casser-mondes", "tapis-vent", "verifier-mondes", ["tapis roulant sous le vent"], "seul"],
   ["casser-mondes", "course-solide", "verifier-mondes", ["sa course traverse le solide fixe Ciel.Pilier"], "seul"],
   ["casser-mondes", "mur-mobile", "verifier-mondes", ["couloir rejoué", "possible 0.00 s par cycle"], "seul"],
   ["casser-mondes", "sans-checkpoint-5", "verifier-contrats", ["monde ciel : aucun checkpoint de Numero 5"], "seul"],
+  ["casser-mondes", "chute-checkpoint", "verifier-mondes", ["checkpoint menacé par Ciel.Stalactite"], "seul"],
+  ["casser-mondes", "rouleau-checkpoint", "verifier-mondes", ["checkpoint menacé par Usine.Tronc"], "seul"],
+  ["casser-mondes", "lave-haute", "verifier-mondes", ["checkpoint menacé par Usine.Lave"], "seul"],
+  ["casser-mondes", "preavis-court", "verifier-mondes", ["Geyser aux attributs refusés par le jeu"], "seul"],
+  ["casser-mondes", "coulant-checkpoint", "verifier-mondes", ["checkpoint sur une pièce qui bouge"], "seul"],
+  ["casser-mondes", "coulant-profond", "verifier-mondes", ["saut Pas010 -> Pas011 impossible"], "seul"],
+  ["casser-mondes", "glace-courte", "verifier-mondes", ["sol glissant de 15.8 studs dans le sens du saut"], "seul"],
+  ["casser-mondes", "zigzag", "verifier-mondes", ["zigzag : 5 étages", "pas par le checkpoint 24"]],
+  // Mondes refaits avec le catalogue des étages (outils/monde/Etages.luau, spec vague 2b) : tous les mondes à parcours,
+  // pannes fabriquées sur la Jungle.
+  ["casser-mondes", "bifurcation-saut", "verifier-mondes", ["saut Bis002 -> Bis003"]],
+  ["casser-mondes", "bifurcation-checkpoint", "verifier-mondes", ["est entre la fourche et la jonction"]],
+  ["casser-mondes", "sans-bifurcation", "verifier-mondes", ["aucune bifurcation"]],
+  ["casser-mondes", "courte", "verifier-mondes", ["6000 au moins (critère 12)"]],
+  ["casser-mondes", "formes-affilee", "verifier-mondes", ["Etage6 et Etage7 de même forme « tour » d'affilée"], "seul"],
+  ["casser-mondes", "formes-pauvres", "verifier-mondes", ["3 formes d'étage, 4 au moins"], "seul"],
+  ["casser-mondes", "sauts-identiques", "verifier-mondes", ["4 sauts identiques d'affilée de Pas008 à Pas012"]],
+  ["casser-mondes", "bifurcation-raccourci", "verifier-mondes", ["checkpoint 12 (Pas218) sautable"]],
+  [
+    "casser-mondes",
+    "chute-etage",
+    "verifier-mondes",
+    ["chute sur un tronçon franchi : de Jungle.Chemin.Etage4.Pas169 (checkpoint 9) on tombe sur Pas142 (checkpoint 8"],
+  ],
+  ["casser-mondes", "bis-vent", "verifier-mondes", ["vent de 13 studs/s sur Jungle.Chemin.Etage5.Bifurcation.Bis006"], "seul"],
   // Contrôle null : c'est la fabrique elle-même (la génération trafiquée) qui doit échouer avec le message.
   ["casser-ascension", "famille-inconnue", null, ["famille d'obstacle inconnue « Ascenseur »"]],
 ];
@@ -257,6 +283,11 @@ for (const [fabrique, panne, controle, attendus, seul] of cassees) {
     const tags = fichier.replace(/\.rbxm$/, ".tags.luau");
     if (existsSync(join(racine, tags))) {
       args.push(`tags=${tags}`);
+    }
+    // Ou la liste des mondes en construction (outils/monde/chantier.luau), en .chantier.luau.
+    const chantier = fichier.replace(/\.rbxm$/, ".chantier.luau");
+    if (existsSync(join(racine, chantier))) {
+      args.push(`chantier=${chantier}`);
     }
     const c = lancer(...lune(`outils/monde/${controle}.luau`, ...args));
     if (c.code === 0) {

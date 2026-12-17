@@ -90,12 +90,17 @@ return function()
 			end
 		)
 
-		it("Ciel puis Usine : leurs checkpoints 1 à 12 à la suite du sommet (19 à 42)", function()
-			expect(Mesures.etapeMonde("ciel", 1, NB)).to.equal(19)
-			expect(Mesures.etapeMonde("ciel", 12, NB)).to.equal(30)
-			expect(Mesures.etapeMonde("usine", 1, NB)).to.equal(31)
-			expect(Mesures.etapeMonde("usine", 12, NB)).to.equal(42)
-		end)
+		it(
+			"Ciel, Usine puis Jungle, Glace, Volcan : leurs checkpoints 1 à 24 à la suite du sommet (19 à 138)",
+			function()
+				expect(Mesures.etapeMonde("ciel", 1, NB)).to.equal(19)
+				expect(Mesures.etapeMonde("ciel", 24, NB)).to.equal(42)
+				expect(Mesures.etapeMonde("usine", 1, NB)).to.equal(43)
+				expect(Mesures.etapeMonde("usine", 24, NB)).to.equal(66)
+				expect(Mesures.etapeMonde("jungle", 1, NB)).to.equal(67)
+				expect(Mesures.etapeMonde("volcan", 24, NB)).to.equal(138)
+			end
+		)
 
 		it("le départ d'un monde après la tour n'est pas une étape (c'est l'arrivée du précédent)", function()
 			expect(Mesures.etapeMonde("ciel", 0, NB)).never.to.be.ok()
@@ -103,7 +108,7 @@ return function()
 		end)
 
 		it("hors bornes ou monde inconnu : pas d'étape", function()
-			expect(Mesures.etapeMonde("ciel", 13, NB)).never.to.be.ok()
+			expect(Mesures.etapeMonde("ciel", 25, NB)).never.to.be.ok()
 			expect(Mesures.etapeMonde("inconnu", 1, NB)).never.to.be.ok()
 		end)
 
@@ -111,11 +116,11 @@ return function()
 			local monde, numero = Mesures.etapeVersMonde(19, NB)
 			expect((monde :: any).id).to.equal("ciel")
 			expect(numero).to.equal(1)
-			monde, numero = Mesures.etapeVersMonde(42, NB)
+			monde, numero = Mesures.etapeVersMonde(66, NB)
 			expect((monde :: any).id).to.equal("usine")
-			expect(numero).to.equal(12)
+			expect(numero).to.equal(24)
 			expect(Mesures.etapeVersMonde(18, NB)).never.to.be.ok()
-			expect(Mesures.etapeVersMonde(43, NB)).never.to.be.ok()
+			expect(Mesures.etapeVersMonde(139, NB)).never.to.be.ok()
 		end)
 
 		it("un joueur revenu dans la tour, dans le Ciel ou l'Usine reprend à son étape", function()
@@ -130,7 +135,56 @@ return function()
 			expect(Mesures.dejaAtteinte(d({ monde = "tour", etape = 3 }), NB)).to.equal(Mesures.etapePied(NB))
 			expect(Mesures.dejaAtteinte(d({ monde = "ciel", etape = 0 }), NB)).to.equal(Mesures.etapeSommet(NB))
 			expect(Mesures.dejaAtteinte(d({ monde = "ciel", etape = 4 }), NB)).to.equal(22)
-			expect(Mesures.dejaAtteinte(d({ monde = "usine", etape = 12 }), NB)).to.equal(42)
+			expect(Mesures.dejaAtteinte(d({ monde = "usine", etape = 12 }), NB)).to.equal(54)
+		end)
+	end)
+
+	describe("découpe de l'entonnoir (Roblox : 100 étapes au plus par entonnoir)", function()
+		-- Toutes les étapes globales de l'entonnoir, 1 à la dernière du dernier monde.
+		local function derniere(): number
+			local mondes = require(ReplicatedStorage.Partage.Mondes).liste()
+			local dernier = mondes[#mondes]
+			return Mesures.etapeMonde(dernier.id, dernier.nbEtapes, NB) :: number
+		end
+
+		it("le premier entonnoir garde les numéros 1 à 66 (Usine 24), rien n'est renuméroté", function()
+			expect(Mesures.derniereEtapePremier(NB)).to.equal(66)
+			for etape = 1, 66 do
+				local nom, pas = Mesures.entonnoirEtape(etape, NB)
+				expect(nom).never.to.be.ok()
+				expect(pas).to.equal(etape)
+			end
+		end)
+
+		it("le second entonnoir repart de 1 à la Jungle : 67 devient 1, 138 devient 72", function()
+			local nom, pas = Mesures.entonnoirEtape(67, NB)
+			expect(nom).to.equal(Mesures.ENTONNOIR_SUITE)
+			expect(pas).to.equal(1)
+			nom, pas = Mesures.entonnoirEtape(138, NB)
+			expect(nom).to.equal(Mesures.ENTONNOIR_SUITE)
+			expect(pas).to.equal(72)
+		end)
+
+		it("aucun entonnoir ne dépasse la limite Roblox, pour chaque étape de chaque monde", function()
+			expect(derniere()).to.equal(138)
+			local plus = { [""] = 0, [Mesures.ENTONNOIR_SUITE] = 0 }
+			for etape = 1, derniere() do
+				local nom, pas = Mesures.entonnoirEtape(etape, NB)
+				local cle = nom or ""
+				plus[cle] = math.max(plus[cle], pas)
+			end
+			expect(plus[""] <= Mesures.ETAPES_MAX_ENTONNOIR).to.equal(true)
+			expect(plus[Mesures.ENTONNOIR_SUITE] <= Mesures.ETAPES_MAX_ENTONNOIR).to.equal(true)
+		end)
+
+		it("deux étapes différentes n'ont jamais le même (entonnoir, numéro)", function()
+			local vus: { [string]: boolean } = {}
+			for etape = 1, derniere() do
+				local nom, pas = Mesures.entonnoirEtape(etape, NB)
+				local cle = `{nom or "onboarding"}#{pas}`
+				expect(vus[cle]).never.to.be.ok()
+				vus[cle] = true
+			end
 		end)
 	end)
 

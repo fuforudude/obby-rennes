@@ -5,11 +5,20 @@
     "ReplicatedStorage": {
       "Partage": {
         "$path": "src/partage"
+      },
+      "Kit": {
+        "$path": "kit/src",
+        "ReglagesJeu": {
+          "$path": "src/partage/ReglagesKit.luau"
+        }
       }
     },
     "ServerScriptService": {
       "Serveur": {
         "$path": "src/serveur"
+      },
+      "Kit": {
+        "$path": "kit/serveur"
       },
       "ServerPackages": {
         "$path": "ServerPackages"

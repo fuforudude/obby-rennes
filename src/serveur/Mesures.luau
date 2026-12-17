@@ -4,6 +4,8 @@
 -- Roblox n'accepte les envois que d'un serveur de place publiée : rien ne part de Studio.
 -- Un testeur n'a pas de suivi, et Parcours et Ascension disent si le joueur a volé : aucune mesure d'un vol
 -- (ReglesMesures.estMesure). Seul champ ajouté : le numéro d'étape ; jamais d'identifiant ni de nom de joueur.
+-- Un entonnoir tient 100 étapes au plus chez Roblox : l'onboarding (étapes 1 à 66) et un second, « MondesApresUsine »
+-- (Jungle, Glace, Volcan), voir partage/Mesures.luau (ReglesMesures.entonnoirEtape).
 -- Mondes (vague 1) : l'entonnoir suit les checkpoints de tous les mondes (ReglesMesures.etapeMonde) ; les morts par
 -- étape restent celles du tuto (leurs libellés « Etape 07 » sont ceux du tableau de bord existant).
 -- Une erreur ici n'atteint jamais l'appelant : chaque fonction publique tourne dans son propre fil.
@@ -23,6 +25,9 @@ local pcallAvecErreur: (...any) -> (boolean, any) = pcall :: any
 
 local EVENEMENT_MORTS = "MortsParEtape"
 local CHAMP_ETAPE = Enum.AnalyticsCustomFieldKeys.CustomField01.Name
+-- Identifiant de session du second entonnoir : un seul passage par joueur dans toute sa vie (comme l'onboarding),
+-- donc une valeur fixe (Roblox ne suit que les 10 derniers identifiants par joueur et par entonnoir).
+local SESSION_ENTONNOIR = "progression"
 
 local suivis: { [Player]: ReglesMesures.Suivi } = {}
 local prevenu = false
@@ -59,8 +64,17 @@ end
 local function franchir(joueur: Player, etape: number)
 	local suivi = suivis[joueur]
 	if suivi and ReglesMesures.franchir(suivi, etape) then
+		local entonnoir, pas = ReglesMesures.entonnoirEtape(etape, Reglages.NB_ETAPES)
+		if entonnoir == nil then
+			envoyer(function()
+				AnalyticsService:LogOnboardingFunnelStepEvent(joueur, pas, nomEtape(etape))
+			end)
+			return
+		end
+		-- Un joueur déjà dans le second entonnoir a fini le premier : on le lui marque (une seule fois, `franchir` dédoublonne).
+		franchir(joueur, ReglesMesures.derniereEtapePremier(Reglages.NB_ETAPES))
 		envoyer(function()
-			AnalyticsService:LogOnboardingFunnelStepEvent(joueur, etape, nomEtape(etape))
+			AnalyticsService:LogFunnelStepEvent(joueur, entonnoir, SESSION_ENTONNOIR, pas, nomEtape(etape))
 		end)
 	end
 end

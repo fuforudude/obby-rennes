@@ -9,9 +9,19 @@ local roblox = require("@lune/roblox") -- Vector3 et CFrame pour les specs qui e
 
 local jeu -- le faux `game`, défini plus bas
 
--- `require` des specs : charge un module Luau par son chemin, une seule fois.
+-- Le kit (sous-module kit/), monté comme dans default.project.json : ReplicatedStorage.Kit, avec les réglages du jeu
+-- (src/partage/ReglagesKit.luau) sous le nom ReglagesJeu. Ses modules se chargent par son propre chargeur.
+local Kit = require("../../kit/outils/charger")("kit", {
+	["ReplicatedStorage.Kit.ReglagesJeu"] = "src/partage/ReglagesKit.luau",
+})
+
+-- `require` des specs : charge un module Luau par son chemin, une seule fois ; un module du kit (fausse instance
+-- ReplicatedStorage.Kit…) par le chargeur du kit.
 local cache = {}
-local function charger(chemin: string)
+local function charger(chemin: any)
+	if type(chemin) ~= "string" then
+		return Kit.charger(chemin)
+	end
 	if cache[chemin] == nil then
 		-- Un module de partage peut lui aussi appeler `game:GetService("ReplicatedStorage")` et `require`.
 		local env = { game = jeu, require = charger, Vector3 = roblox.Vector3, CFrame = roblox.CFrame }
@@ -52,7 +62,7 @@ local faux = {
 			return { StarterPlayerScripts = { Client = { Interface = interface } } }
 		end
 		assert(nom == "ReplicatedStorage", nom)
-		return { Partage = partage }
+		return { Partage = partage, Kit = Kit.instance("ReplicatedStorage.Kit") }
 	end,
 }
 
