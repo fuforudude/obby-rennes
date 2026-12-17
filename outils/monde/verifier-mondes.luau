@@ -134,7 +134,7 @@ local TYPES_KIT = {
 -- shortcut: mondes pas encore refaits en vague 2c, exemptés des seuls contrôles 17 à 19 (segment droit, étirement,
 -- types d'obstacles) ; l'agent qui refait un monde retire sa ligne dans le même commit. Le but est une table vide, puis
 -- la retirer (et le tracé sans plan d'Etages.luau avec elle).
-local A_REFAIRE = { ciel = true, usine = true, glace = true, volcan = true }
+local A_REFAIRE = { ciel = true, glace = true, volcan = true }
 
 --- La plus longue ligne droite d'une suite de points (à plat) : corde, et rangs de ses deux bouts.
 local function segmentDroit(points: { Vector3 }): (number, number, number)
