@@ -25,7 +25,7 @@
     "sortie": "monde/Ciel.rbxm",
     "auteur": "claude",
     "controle": "outils/monde/verifier-mondes.luau",
-    "note": "Monde 3 « Ciel » (Monde = ciel, checkpoints 0..24) : au-dessus d'une mer de nuages, en x 3000 ; 10 étages du catalogue outils/monde/Etages.luau (îlots, couloir, épingles, bifurcation, spirale dans l'œil du cyclone, tour du phare des nuages…), environ 8 000 studs de chemin jusqu'à l'île du château ; étages côte à côte (aucun au-dessus d'un autre), rideaux mortels là où une pièce a une pièce bien plus haute à portée de chute. Passerelles, nuages porteurs et montgolfières (plateformes mobiles), vents, blocs qui disparaissent, effondrables, moulins (hélices), courants-jets (tapis) et cloches (marteaux). Contrôle : outils/monde/verifier-mondes.luau."
+    "note": "Monde 3 « Ciel » (Monde = ciel, checkpoints 0..24) : au-dessus d'une mer de nuages, en x 3000 ; 10 étages du catalogue outils/monde/Etages.luau (îlots, couloir, épingles, bifurcation, spirale dans l'œil du cyclone, tour du phare des nuages…) : les neuf premiers font le tour de l'île du château en montant, le défi final quitte l'anneau vers l'île ; étages longs en serpentin, en Z ou en méandre (aucune ligne droite de plus de 200 studs), environ 7 300 studs de chemin. Rideaux mortels là où une pièce a une pièce bien plus haute à portée de chute, nappes de garde invisibles (Etages.garder) pour le reste. Passerelles, nuages porteurs et montgolfières (plateformes mobiles), vents, blocs qui disparaissent, effondrables, moulins (hélices), courants-jets (tapis) et cloches (marteaux). Contrôle : outils/monde/verifier-mondes.luau."
   },
   "Usine": {
     "generateur": "outils/monde/Usine.luau",

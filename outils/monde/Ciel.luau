@@ -15,17 +15,20 @@
 --   amarrées aux épingles, îlots plantés, mâts et fanions, lanternes des balises ;
 -- - petit : touffes de nuages, oiseaux, cerfs-volants, fleurs, éclairs, filets du courant-jet, pluie dans le cyclone.
 --
--- Les étages (24 étapes, Etages.luau ; « forme » = attribut Forme du dossier Etage<n>) :
---   1 îlots        les îles d'envol (passerelle, nuage porteur, bloc, chacun seul)     étapes 1-3
---   2 couloir      les passerelles du vent (vent seul, effondrable seul, puis combinés)  4-6
---   3 épingles     la rampe des montgolfières (montgolfière seule, puis combinée)       7-8
---   4 bifurcation  la fourche des alizés : tour long et sûr, ou tout droit dans le vent 9-10
---   5 spirale      L'ŒIL DU CYCLONE, passage marquant : on monte dans le nuage d'orage    11-13
---   6 couloir      le courant-jet (courants, cloches, combinés)                          14-16
---   7 tour         le phare des nuages, sauts courts                                     17-18
---   8 îlots        l'archipel (tout combiné)                                             19-20
---   9 épingles     les remparts (durcis)                                                 21-22
---  10 couloir      DÉFI FINAL : le pont des tempêtes, tout combiné et durci              23-24
+-- Les étages (24 étapes, Etages.luau ; « forme » = attribut Forme du dossier Etage<n>). Vague 2c : les étages longs
+-- tournent (serpentins « S », bifurcation en Z, méandre du défi final : aucune ligne droite de plus de 200 studs), et
+-- les neuf premiers font le tour de l'île du château en montant (vue d'en haut : un anneau, sud, est, nord, puis
+-- ouest) ; le défi final quitte l'anneau vers l'île, au milieu, qu'on voit de partout :
+--   1 îlots        les îles d'envol (passerelle, nuage porteur, bloc, chacun seul)  sud, serpentin    étapes 1-3
+--   2 couloir      les passerelles du vent (vent seul, effondrable seul, combinés)  sud, serpentin    4-6
+--   3 épingles     la rampe des montgolfières (montgolfière seule, puis combinée)   coin sud-est      7-8
+--   4 bifurcation  la fourche des alizés : tour long et sûr, ou tout droit dans le vent  est, en Z    9-10
+--   5 spirale      L'ŒIL DU CYCLONE, passage marquant : on monte dans le nuage d'orage   coin nord-est 11-13
+--   6 couloir      le courant-jet (courants, cloches, combinés)                     nord, serpentin   14-16
+--   7 tour         le phare des nuages, sauts courts                                coin nord-ouest   17-18
+--   8 îlots        l'archipel (tout combiné)                                        ouest, serpentin  19-20
+--   9 épingles     les remparts (durcis)                                            coin sud-ouest    21-22
+--  10 couloir      DÉFI FINAL : le pont des tempêtes, tout combiné et durci         méandre vers l'île 23-24
 -- Lettres des recettes : d dalle · L passerelle · V passerelle dans le vent (Vent) · A nuage porteur qui avance et
 -- H montgolfière qui monte (PlateformeMobile) · B bloc qui disparaît (BlocRythme) · E nuage qui s'effondre
 -- (Effondrable) · G moulin qui tourne (Helice) · T courant-jet qui porte en avant (TapisRoulant) · K cloche qui balaie
@@ -33,10 +36,10 @@
 -- Chaque obstacle paraît d'abord seul et facile (L 1, A 2, B 3, V 4, E 5, H 7, G 11, T 12, K 13), puis combiné, puis
 -- durci. Checkpoints : zones de repos (14 studs, sans obstacle), tag « Checkpoint », attributs « Numero » (0..24) et
 -- « Monde » = « ciel ».
--- Chutes : une zone mortelle sous tout le chemin ; les étages ne se recouvrent pas (chacun 40 studs au moins à côté du
--- précédent), et là où une pièce a une pièce bien plus haute à moins de RIDEAU_PORTEE studs, un rideau mortel
--- invisible (« Rideau ») au-dessus d'elle, loin de tout le chemin, tue celui qui tombe d'en haut au lieu de le poser
--- sur un étage déjà franchi.
+-- Chutes : une zone mortelle sous tout le chemin ; les étages de l'anneau se suivent côte à côte, et là où une pièce a
+-- une pièce bien plus haute à moins de RIDEAU_PORTEE studs, un rideau mortel invisible (« Rideau ») au-dessus d'elle,
+-- loin de tout le chemin, tue celui qui tombe d'en haut au lieu de le poser sur un étage déjà franchi ; le défi final
+-- passe au-dessus d'un coin de l'archipel : les nappes de garde communes (Etages.garder) couvrent le reste.
 -- Rien de ce qui touche le chemin n'est fantôme : le décor fin est sous les pièces (1,2 stud de vide) ou loin d'elles
 -- (outils/monde/verifier-bords.luau).
 return function(R, biblio)
@@ -599,17 +602,17 @@ return function(R, biblio)
 
 	---------------------------------------------------------------------------------------------------------------
 	-- Le chemin : dix étages, 24 étapes (Mondes.obtenir("ciel").nbEtapes).
-	local X = Vector3.new(1, 0, 0)
-	local function vers(x: number, z: number)
-		return Vector3.new(x, 0, z).Unit
-	end
+	local X, Z = Vector3.new(1, 0, 0), Vector3.new(0, 0, 1)
 	local ETAGES = {
 		{
 			forme = "ilots",
-			cap = X,
-			longueur = 700,
+			cap = -Z,
+			plan = "S",
+			sensPlan = 1,
+			longueur = 600,
 			largeur = 26,
 			pas = 26,
+			relief = 3,
 			montee = 10,
 			etapes = {
 				{ nom = "Envol", recette = "ddLddLd", d = 0.05 },
@@ -619,9 +622,11 @@ return function(R, biblio)
 		},
 		{
 			forme = "couloir",
-			cap = vers(-1, 0.05), -- le demi-tour passe côté +Z : l'étage suivant est à 60 studs du premier
-			virage = 30,
-			longueur = 760,
+			cap = Z,
+			virage = 20,
+			plan = "S",
+			sensPlan = -1,
+			longueur = 600,
 			montee = 10,
 			etapes = {
 				{ nom = "Courants d'air", recette = "ddVddd", d = 0.18 },
@@ -631,10 +636,11 @@ return function(R, biblio)
 		},
 		{
 			forme = "epingles",
-			largeur = 60,
-			branches = 4,
+			cap = Z,
+			largeur = 80,
+			branches = 3,
 			ecart = 26,
-			sens = -1, -- les branches s'empilent côté +Z, loin du premier étage
+			sens = -1,
 			montee = 50,
 			etapes = {
 				{ nom = "Montgolfières", recette = "ddHdd", d = 0.28 },
@@ -643,11 +649,11 @@ return function(R, biblio)
 		},
 		{
 			forme = "bifurcation",
-			cap = vers(1, 0.03),
-			longueur = 760,
+			cap = Z,
+			plan = { 200, 90, 110, -90, 110 },
 			corde = 150,
 			ampleur = 60,
-			sens = 1, -- le chemin sûr fait sa boucle côté +Z, loin des étages d'en dessous
+			sens = -1,
 			montee = 10,
 			risque = "VBVBV",
 			etapes = {
@@ -658,8 +664,9 @@ return function(R, biblio)
 		{
 			forme = "spirale",
 			role = "PassageMarquant",
+			cap = Z,
 			rayon = 34,
-			tours = 3.5,
+			tours = 3.25,
 			sens = 1,
 			montee = 66,
 			etapes = {
@@ -670,8 +677,10 @@ return function(R, biblio)
 		},
 		{
 			forme = "couloir",
-			cap = vers(-1, 0.05),
-			longueur = 760,
+			cap = Z,
+			plan = "S",
+			sensPlan = 1,
+			longueur = 660,
 			montee = 10,
 			etapes = {
 				{ nom = "Le courant-jet", recette = "dTdTdVd", d = 0.55 },
@@ -684,7 +693,7 @@ return function(R, biblio)
 			approche = 34,
 			rayon = 18,
 			tours = 2.25,
-			sens = -1, -- autour du phare, côté +Z ; on en sort vers +Z
+			sens = -1,
 			montee = 42,
 			etapes = {
 				{ nom = "Le phare des nuages", recette = "dBdEd", d = 0.65 },
@@ -693,11 +702,13 @@ return function(R, biblio)
 		},
 		{
 			forme = "ilots",
-			cap = vers(1, 0.04),
-			virage = 40,
-			longueur = 700,
+			cap = -X,
+			plan = "S",
+			sensPlan = 1,
+			longueur = 640,
 			largeur = 28,
 			pas = 24,
+			relief = 3,
 			montee = 12,
 			etapes = {
 				{ nom = "L'archipel", recette = "dAdGdBBdV", d = 0.74 },
@@ -719,8 +730,8 @@ return function(R, biblio)
 		{
 			forme = "couloir",
 			role = "DefiFinal",
-			cap = vers(-1, 0.04),
-			longueur = 760,
+			cap = Z,
+			plan = { 110, -90, 60, -90, 110, 90, 60, 90, 110, -90, 70, -90, 60 },
 			montee = 12,
 			etapes = {
 				{ nom = "Le pont des tempêtes", recette = "dKdBBdGdTdVdE", d = 0.92 },
@@ -823,6 +834,15 @@ return function(R, biblio)
 				p = q
 			end
 		end
+	end
+
+	-- Direction à plat du chemin à la pièce k d'une liste (d'après ses voisines), et sa perpendiculaire : les étages
+	-- tournent (vague 2c), le décor se pose de part et d'autre du chemin là où il passe.
+	local function axes(pts, k: number)
+		local a, b = pts[math.max(1, k - 1)], pts[math.min(#pts, k + 1)]
+		local u = Vector3.new(b.x - a.x, 0, b.z - a.z)
+		u = if u.Magnitude > 1e-6 then u.Unit else Vector3.new(1, 0, 0)
+		return u, Vector3.new(-u.Z, 0, u.X)
 	end
 
 	local function decorEtage(info)
@@ -1143,8 +1163,10 @@ return function(R, biblio)
 				local pts = info.pieces
 				for k = 1, #pts, 4 do
 					local e = pts[k]
+					local u, n = axes(pts, k)
 					for _, s in { -1, 1 } do
-						local x, y, z = e.x + entre(-6, 6), e.haut + entre(-20, 25), e.z + s * entre(32, 50)
+						local p = Vector3.new(e.x, 0, e.z) + u * entre(-6, 6) + n * s * entre(32, 50)
+						local x, y, z = p.X, e.haut + entre(-20, 25), p.Z
 						if loinDuChemin(x, y, z, 24, 30, 30) then
 							nuage(m, x, y, z, entre(10, 16), 4, ORAGE)
 						end
@@ -1161,9 +1183,12 @@ return function(R, biblio)
 				m.Parent = dFormes
 				local pts = info.pieces
 				for k = 1, 5 do
-					local e = pts[math.max(1, math.floor(#pts * k / 6))]
+					local i = math.max(1, math.floor(#pts * k / 6))
+					local e = pts[i]
+					local u, n = axes(pts, i)
 					local s = if k % 2 == 0 then -1 else 1
-					local x, y, z = e.x + entre(-10, 10), e.haut - 14, e.z + s * entre(34, 46)
+					local p = Vector3.new(e.x, 0, e.z) + u * entre(-10, 10) + n * s * entre(34, 46)
+					local x, y, z = p.X, e.haut - 14, p.Z
 					if not loinDuChemin(x, y + 10, z, 22, 40, 40) then
 						continue
 					end
@@ -1171,7 +1196,9 @@ return function(R, biblio)
 					cylindre(m, "Pelouse", 1, 14, CFrame.new(x, y + 0.5, z) * biblio.DEBOUT, HERBE, Enum.Material.Grass)
 					cylindre(m, "Tour", 14, 6, CFrame.new(x, y + 8, z) * biblio.DEBOUT, MARBRE, Enum.Material.Limestone)
 					cylindre(m, "Toit", 3, 7, CFrame.new(x, y + 16, z) * biblio.DEBOUT, CORAIL, Enum.Material.Slate)
-					local moyeu = CFrame.new(x, y + 13, z + 3.6 * s) * CFrame.Angles(0, 0, entre(0, 1.5))
+					-- Les ailes face au chemin, sur le flanc de la tour qui le regarde.
+					local face = Vector3.new(x, y + 13, z) - n * s * 3.6
+					local moyeu = CFrame.lookAt(face, face - n * s) * CFrame.Angles(0, 0, entre(0, 1.5))
 					for q = 0, 3 do
 						piece(
 							m,
@@ -1193,16 +1220,19 @@ return function(R, biblio)
 				local pts = info.pieces
 				for k = 1, #pts - 1, 3 do
 					local a, b = pts[k], pts[k + 1]
+					local u, n = axes(pts, k)
+					local l = math.max(8, Vector3.new(b.x - a.x, 0, b.z - a.z).Magnitude * 1.5)
 					for _, s in { -1, 1 } do
-						local x, y, z = a.x, a.haut + entre(4, 12), a.z + s * entre(18, 26)
+						local p = Vector3.new(a.x, 0, a.z) + n * s * entre(18, 26)
+						local x, y, z = p.X, a.haut + entre(4, 12), p.Z
 						if loinDuChemin(x, y, z, 12, 20, 20) then
 							local filet = piece(
 								m,
 								"Filet",
-								math.max(8, math.abs(b.x - a.x) * 1.5),
 								0.2,
 								0.2,
-								CFrame.new(x, y, z),
+								l,
+								CFrame.lookAt(Vector3.new(x, y, z), Vector3.new(x, y, z) + u),
 								BLANC,
 								Enum.Material.Neon
 							)
@@ -1219,9 +1249,12 @@ return function(R, biblio)
 			m.Parent = dFormes
 			local pts = info.pieces
 			for k = 1, 12 do
-				local e = pts[math.max(1, math.floor(#pts * k / 13))]
+				local i = math.max(1, math.floor(#pts * k / 13))
+				local e = pts[i]
+				local u, n = axes(pts, i)
 				local s = if k % 2 == 0 then -1 else 1
-				local x, y, z = e.x + entre(-12, 12), e.haut + entre(-18, 6), e.z + s * entre(26, 40)
+				local p = Vector3.new(e.x, 0, e.z) + u * entre(-12, 12) + n * s * entre(26, 40)
+				local x, y, z = p.X, e.haut + entre(-18, 6), p.Z
 				if not loinDuChemin(x, y, z, 14, 20, 20) then
 					continue
 				end
@@ -1406,10 +1439,13 @@ return function(R, biblio)
 		end
 	end
 
-	-- L'île du château, au-delà de l'arrivée (le pont des tempêtes y mène vers -X) : le but qu'on voit de loin (le clin
-	-- d'œil : un drapeau gwenn-ha-du au sommet du donjon).
+	-- L'île du château, au milieu de l'anneau, 100 studs au-delà de l'arrivée dans l'axe du dernier saut (le pont des
+	-- tempêtes y mène) : le but qu'on voit de partout en montant (le clin d'œil : un drapeau gwenn-ha-du au sommet du
+	-- donjon).
 	local dIle = dossier("IleCentrale", dDecor)
-	local IX, IZ = arrivee.x - 100, arrivee.z
+	local finale = res.etages[ETAGE_FINAL].pieces
+	local versIle = Vector3.new(arrivee.x - finale[#finale - 1].x, 0, arrivee.z - finale[#finale - 1].z).Unit
+	local IX, IZ = arrivee.x + versIle.X * 100, arrivee.z + versIle.Z * 100
 	local yIle = arrivee.haut - 14
 	local sol =
 		cylindre(dIle, "Pelouse", 3, 110, CFrame.new(IX, yIle - 1.5, IZ) * biblio.DEBOUT, HERBE, Enum.Material.Grass)
@@ -1764,7 +1800,18 @@ return function(R, biblio)
 				and mx.Y <= b.mx.Y + 0.45
 			local gx = math.max(0, b.mn.X - mx.X, mn.X - b.mx.X)
 			local gz = math.max(0, b.mn.Z - mx.Z, mn.Z - b.mx.Z)
-			if not sienne and gx * gx + gz * gz <= 1.4 * 1.4 and mx.Y >= b.mx.Y - 3 and mn.Y <= b.mx.Y + 6 then
+			-- Un dessous juste sous une autre pièce que la sienne (à moins de 1,1 stud ; le sien est à 1,2) et qui la
+			-- déborde : deux pièces presque l'une sur l'autre (à la jonction d'une bifurcation qui tourne).
+			local deborde = c:IsDescendantOf(dDessous)
+				and gx == 0
+				and gz == 0
+				and mx.Y <= b.mn.Y + 0.01
+				and b.mn.Y - mx.Y < 1.1
+				and (mn.X < b.mn.X - 0.3 or mx.X > b.mx.X + 0.3 or mn.Z < b.mn.Z - 0.3 or mx.Z > b.mx.Z + 0.3)
+			if
+				deborde
+				or not sienne and gx * gx + gz * gz <= 1.4 * 1.4 and mx.Y >= b.mx.Y - 3 and mn.Y <= b.mx.Y + 6
+			then
 				table.insert(degages, c)
 				break
 			end
