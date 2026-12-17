@@ -118,6 +118,46 @@ Découpage de la vague 2b
 4. Planchers de temps (`MONDE_TEMPS_MIN_CLASSABLE`) recalculés par chaque agent pour son monde ; relecture
    (`socle:reviewer`) et QA en jeu (`roblox:qa`), puis publication sur la place de test.
 
+## Vague 2c : étages qui tournent (après la QA en jeu du 2026-12-17)
+La QA en jeu de la vague 2b (captures `docs/apercus/vague2b-*.jpg`) montre que la variété est surtout dans les noms :
+dans chaque monde, 5 à 6 étages sur 10 sont une ligne droite d'environ 800 studs (30 à 125 studs de large) ; les
+« îlots » longs sont des couloirs de plateformes éparses ; le Ciel n'a que 5 types d'obstacles sur son chemin. Les
+formes compactes (spirale, tour, épingles) sont réussies et restent. Titouan choisit de corriger avant d'essayer.
+
+Ce qui change
+- **Virages dans chaque étage** : même nombre d'étages, mais chaque étage tourne (formes en L, Z, U, serpentin) ;
+  aucun segment droit de plus d'environ 200 studs. Les îlots partent dans plusieurs directions (gauche, droite, haut),
+  pas en file. La longueur du chemin (au moins ~6 000 studs par monde) et les 24 étapes sont gardées.
+- **Contrôle automatique** dans `verifier-mondes` : refuse un segment droit trop long dans un étage et un étage trop
+  étiré (longueur bien plus grande que la largeur), avec une carte cassée par règle.
+- **Obstacles** : chaque monde utilise au moins **7 types d'obstacles** du kit sur son chemin, en gardant ceux de son
+  thème ; le contrôle de carte les compte et l'impose.
+
+Critères d'acceptation (en plus des 1 à 16)
+- [ ] 17. Aucun étage d'un monde refait n'a de segment droit de plus d'environ 200 studs à plat (la règle exacte,
+  seuil et tolérance d'angle, est écrite dans `verifier-mondes` et dans `docs/contrats-mondes.md`).
+- [ ] 18. Aucun étage n'est « étiré » : le rapport entre sa plus grande et sa plus petite dimension au sol reste
+  sous un seuil documenté ; les îlots sont posés dans au moins deux directions.
+- [ ] 19. Chaque monde : au moins 7 types d'obstacles sur le chemin, chacun présenté seul d'abord (critère 13).
+- [ ] 20. Les critères 11 à 16 restent vrais (formes, longueur, repos, passage marquant, défi final, lave orange,
+  gardes de chute, cartes cassées).
+- [ ] 21. Captures de la QA : sur une vue d'ensemble, chaque monde ne montre plus de longues lignes droites.
+
+Décisions de la vague 2c
+| Question | Options envisagées | Choix | Raison |
+|---|---|---|---|
+| Casser les lignes droites | virages dans l'étage, étages courts, les deux | Virages dans l'étage (L, Z, U, serpentin), segment droit ≤ ~200 studs, longueur totale gardée | Choix de Titouan |
+| Garde-fou | contrôle automatique, rien | Contrôle dans `verifier-mondes` + cartes cassées | Choix de Titouan |
+| Obstacles | 7 types minimum partout, Ciel seul, rien | Au moins 7 types du kit par monde, contrôlé | Choix de Titouan |
+
+Découpage de la vague 2c
+1. **Catalogue et contrôles** (World, opus) : formes qui tournent dans `outils/monde/Etages.luau`, contrôles 17 à 19
+   dans `verifier-mondes`, cartes cassées, et la **Jungle** refaite en premier exemple. Durée estimée : 3 h à 5 h.
+2. Après 1 : **Ciel, Usine, Glace, Volcan** refaits, un agent World (opus) par monde, en parallèle, sans Studio.
+   Durée estimée : 2 h 30 à 4 h chacun.
+3. Planchers de temps recalculés par monde ; relecture (`socle:reviewer`) et QA en jeu (`roblox:qa`), puis PR vers
+   `develop` (publication de test).
+
 ## Ce que Titouan doit faire
 - Créer un jeton GitHub en lecture seule sur `kit-roblox` et l'ajouter en secret au dépôt obby-rennes (nom donné par
   la tâche 1).
