@@ -4,10 +4,13 @@
 -- Contrôle : outils/monde/verifier-mondes.luau.
 --
 -- Ambiance : un fjord pris dans les glaces, une fin d'après-midi polaire (préréglage du thème Glace du kit, posé par
--- src/client/Ambiance.luau). Le chemin part de la banquise, au pied du campement d'igloos, et monte en dix étages de
--- formes différentes dans le cirque du glacier, jusqu'à l'aiguille du sommet, au-dessus du plateau. Thème Glace du kit
--- (kit/src/Themes/Glace/) : palette, ambiance, décors (dont les maillages générés des montagnes, rochers et icebergs)
--- et obstacles habillés.
+-- src/client/Ambiance.luau). Le chemin part de la banquise, au pied du campement d'igloos, et fait le tour du fjord en
+-- montant (spec vague 2c : étages qui tournent) : il remonte la rive ouest vers le fond, longe le fond du fjord sous le
+-- glacier, puis redescend la rive est vers la mer en montant toujours, jusqu'à l'aiguille du sommet dressée au-dessus
+-- de l'entrée du fjord. Les étages longs sont des serpentins (Etages.luau, plan « S ») qui avancent le long de la
+-- rive ; les étages compacts (spirale, épingles, tour) marquent les coins et le fond. Le fjord lui-même, au milieu, reste
+-- de la mer gelée qu'on voit de partout. Thème Glace du kit (kit/src/Themes/Glace/) : palette, ambiance, décors (dont
+-- les maillages générés des montagnes, rochers et icebergs) et obstacles habillés.
 -- Palette du thème : bleu glacier (ce qui se marche), turquoise (ce qui bouge ou disparaît), rouge (ce qui tue), glace
 -- vive (ce qui glisse), blancs de neige, gris de roche, vert sapin, eau sombre ; un accent par étage (vert aurore, cyan,
 -- violet, or pâle, rose).
@@ -18,27 +21,31 @@
 --   première spirale), LA GROTTE BLEUE (passage marquant), le glacier fendu de la fourche, l'aiguille du sommet, montagnes
 --   et aurores à l'horizon, un volcan lointain qui fume (le monde suivant) ;
 -- - moyen : dessous de chaque dalle (sérac qui sort de l'eau, ou bloc de glace suspendu et ses glaçons), arches de glace
---   des stalactites, cascades gelées des épingles, campement d'igloos, plaques de banquise ;
+--   des stalactites, cascades gelées des épingles, cuvettes d'eau de fonte des plaques qui s'enfoncent, campement
+--   d'igloos, plaques de banquise ;
 -- - petit : plaques de neige, glaçons, cristaux lumineux, lanternes de glace des balises, congères, sapins, phoques sur
 --   la banquise, oiseaux.
 --
 -- Les étages (24 étapes, Etages.luau ; « forme » = attribut Forme du dossier Etage<n>) :
---   1 îlots        la banquise : plaques de glace sur la mer (glissade, plaque qui dérive, bloc qui fond)   1-3
---   2 couloir      le front du glacier (blizzard, stalactites, glace fragile, chacun seul)                 4-6
---   3 spirale      le grand sérac : autour d'un pilier de glace (plaque qui monte, premières combinaisons)  7-9
---   4 épingles     les lacets (piste glissante seule, puis stalactites et blizzard ensemble)                10-11
+--   1 îlots        rive ouest, la banquise : plaques de glace sur la mer, en serpentin vers le fond      1-3
+--                  (plaque qui s'enfonce, glissade, plaque qui dérive, bloc qui fond)
+--   2 couloir      rive ouest, le front du glacier, en serpentin (blizzard, stalactites, glace fragile)  4-6
+--   3 spirale      coin du fond : le grand sérac, autour d'un pilier de glace (plaque qui monte)          7-9
+--   4 épingles     fond du fjord : les lacets (piste glissante seule, puis stalactites et blizzard)       10-11
 --   5 tour         LA GROTTE BLEUE, passage marquant : on grimpe la colonne de cristal d'une grotte de glace 12-13
---   6 bifurcation  le glacier fendu : le grand tour sûr, ou tout droit sur les blocs qui fondent             14-15
---   7 îlots        les séracs suspendus, au-dessus du vide                                               16-18
---   8 couloir      la crête des blizzards, vers le fond du cirque                                        19-20
---   9 épingles     le mur de glace                                                                        21-22
---  10 spirale      DÉFI FINAL : l'aiguille du sommet, tout combiné et durci                               23-24
+--   6 bifurcation  le glacier fendu, qui tourne vers la rive est : le grand tour sûr, ou tout droit sur les   14-15
+--                  blocs qui fondent
+--   7 îlots        rive est, les séracs suspendus, en serpentin vers la mer                               16-18
+--   8 couloir      rive est, la crête des blizzards, en serpentin                                         19-20
+--   9 épingles     le mur de glace, près de l'entrée du fjord                                             21-22
+--  10 spirale      DÉFI FINAL : l'aiguille du sommet au-dessus de l'entrée du fjord, tout combiné et durci 23-24
 -- Lettres des recettes : d dalle · l pont de glace · g dalle glissante · G piste glissante (SolGlissant) · b bloc de
--- glace qui fond (BlocRythme) · v dalle dans le blizzard (Vent) · s dalle sous les stalactites (Chute) · A plaque qui
--- dérive · C plaque qui dérive en travers · H plaque qui monte (PlateformeMobile) · E glace fragile (Effondrable).
--- Chaque obstacle paraît d'abord seul et facile (g 1, A 2, b 3, v 4, s 5, E 6, H 7, G 10), puis combiné, puis durci
--- (blizzard arrière puis de travers et plus fort, blocs plus petits et plus longtemps absents, glace plus longue à
--- freiner, une puis deux puis trois stalactites, plaques plus rapides).
+-- glace qui fond (BlocRythme) · v dalle dans le blizzard (Vent) · s dalle sous les stalactites (Chute) · P plaque de
+-- banquise qui s'enfonce (Coulant) · A plaque qui dérive · C plaque qui dérive en travers · H plaque qui monte
+-- (PlateformeMobile) · E glace fragile (Effondrable). Sept types d'obstacles du kit (critère 19).
+-- Chaque obstacle paraît d'abord seul et facile (P 1, g 2, A 2, b 3, v 4, s 5, E 6, H 7, G 10), puis combiné, puis
+-- durci (blizzard arrière puis de travers et plus fort, blocs plus petits et plus longtemps absents, glace plus longue
+-- à freiner, une puis deux puis trois stalactites, plaques plus rapides, banquise qui s'enfonce plus vite).
 -- Checkpoints : zones de repos (14 studs, sans obstacle), tag « Checkpoint », attributs « Numero » (0..24) et
 -- « Monde » = « glace ».
 -- Chutes : une zone mortelle sous toute la mer, et des nappes mortelles invisibles (« Nappe ») dans le vide entre deux
@@ -354,7 +361,7 @@ return function(R, biblio)
 
 	---------------------------------------------------------------------------------------------------------------
 	-- Les obstacles (Etages.luau : taille, poser, réglages du saut).
-	local nb = { g = 0, G = 0, b = 0, v = 0, s = 0, A = 0, C = 0, H = 0, E = 0 }
+	local nb = { g = 0, G = 0, b = 0, v = 0, s = 0, A = 0, C = 0, H = 0, E = 0, P = 0 }
 	local function axeDe(ctx)
 		return if ctx.axe == "X" then Vector3.new(1, 0, 0) else Vector3.new(0, 0, 1)
 	end
@@ -707,6 +714,126 @@ return function(R, biblio)
 				return p
 			end,
 		},
+		P = {
+			-- Plaque de banquise qui s'enfonce sous le pied (mécanique Coulant du kit) et remonte quand on la quitte :
+			-- au ras de la mer sur la banquise, ailleurs dans une cuvette d'eau de fonte suspendue. Elle s'enfonce plus
+			-- vite à mesure que le monde se durcit.
+			taille = function()
+				return 4, 4
+			end,
+			bouge = true,
+			monteeMax = 0,
+			serreMax = 0.5,
+			hauteur = function(_, haut)
+				return if haut - EAU < 7 then EAU + 1.6 else haut
+			end,
+			poser = function(ctx)
+				nb.P += 1
+				local x, haut, z, d = ctx.x, ctx.haut, ctx.z, ctx.d
+				local profondeur = 3 + 1 * d
+				local p = bloc(
+					ctx.dossier,
+					"Pas",
+					8,
+					0.8,
+					8,
+					x,
+					haut,
+					z,
+					nuance(OBSTACLE:Lerp(Palette.neige[1], 0.45), 0.03),
+					Enum.Material.Ice
+				)
+				contour(p, accentDe(ctx.etage), 0.07)
+				p:SetAttribute("Profondeur", profondeur)
+				p:SetAttribute("VitesseEnfoncement", 1.5 + 2.5 * d)
+				p:SetAttribute("VitesseRemontee", 3)
+				etiqueter(p, "Coulant")
+				-- Neige et fissures sur le dessus (enfants : elles coulent avec la plaque), dans son emprise.
+				Fabrique.piece(
+					p,
+					"Neige",
+					"Ovoide",
+					Vector3.new(entre(4, 5.5), 0.35, entre(4, 5.5)),
+					CFrame.new(x + entre(-0.6, 0.6), haut, z + entre(-0.6, 0.6)),
+					Palette.neige[1],
+					Enum.Material.Snow
+				)
+				for k = 1, 2 do
+					fantome(
+						bloc(
+							p,
+							"Fissure",
+							entre(3, 5.5),
+							0.05,
+							0.18,
+							x + entre(-1.5, 1.5),
+							haut + 0.02,
+							z + (k - 1.5) * entre(2, 3),
+							OBSTACLE,
+							Enum.Material.Neon
+						)
+					)
+				end
+				if haut - EAU > 5 then
+					-- Cuvette d'eau de fonte suspendue : l'eau 2,1 studs sous le dessus (plus d'un stud sous la plaque, dont
+					-- elle semblerait sinon prolonger le bord : verifier-bords.luau), le bord de glace à 3 studs de la plaque,
+					-- un bloc de glacier dessous.
+					local eau = cylindre(
+						dDessous,
+						"Eau",
+						0.4,
+						15,
+						CFrame.new(x, haut - 2.3, z) * biblio.DEBOUT,
+						Palette.eau:Lerp(Palette.glace[3], 0.3),
+						Enum.Material.Glass
+					)
+					eau.Transparency = 0.25
+					eau.CastShadow = false
+					for b = 0, 9 do
+						local a = b * math.pi / 5
+						piece(
+							dDessous,
+							"Bord",
+							4.9,
+							2.2,
+							1.4,
+							CFrame.new(x + math.cos(a) * 8, haut - 2.75, z + math.sin(a) * 8)
+								* CFrame.Angles(0, -a + math.pi / 2, 0),
+							nuance(Palette.glace[1 + b % 2], 0.05),
+							Enum.Material.Glacier
+						)
+					end
+					cylindre(
+						dDessous,
+						"Cuve",
+						3,
+						16,
+						CFrame.new(x, haut - 4.3, z) * biblio.DEBOUT,
+						nuance(Palette.glace[2], 0.05),
+						Enum.Material.Glacier
+					)
+					cylindre(
+						dDessous,
+						"Pied",
+						6,
+						7,
+						CFrame.new(x, haut - 8.8, z) * biblio.DEBOUT,
+						nuance(Palette.glace[3], 0.05),
+						Enum.Material.Ice
+					)
+					Fabrique.glacons(
+						dDessous,
+						CFrame.new(x, haut - 12.3, z),
+						5,
+						4,
+						1.6,
+						hasard(x, haut, z, 5),
+						Palette.glace[1]
+					)
+				end
+				return p, nil, { mobile = false, coule = profondeur, phase = 0 }
+			end,
+		},
 		A = plaque("A"),
 		C = plaque("C"),
 		H = plaque("H"),
@@ -745,22 +872,27 @@ return function(R, biblio)
 	local X, Z = Vector3.new(1, 0, 0), Vector3.new(0, 0, 1)
 	local ETAGES = {
 		{
+			-- Côte ouest du fjord, vers le fond (+Z) : un serpentin de plaques sur la mer.
 			forme = "ilots",
-			cap = -X,
-			longueur = 680,
-			largeur = 16,
+			cap = X,
+			plan = "S",
+			sensPlan = 1,
+			longueur = 720,
+			largeur = 24,
 			pas = 26,
+			relief = 2,
 			montee = 10,
 			etapes = {
-				{ nom = "Les plaques", recette = "ddgdd", d = 0.05 },
-				{ nom = "La débâcle", recette = "dAddld", d = 0.1 },
-				{ nom = "La glace qui fond", recette = "ddbddgd", d = 0.14 },
+				{ nom = "Les plaques", recette = "ddPdd", d = 0.05 },
+				{ nom = "La débâcle", recette = "dgdAddl", d = 0.1 },
+				{ nom = "La glace qui fond", recette = "ddbdPdgd", d = 0.14 },
 			},
 		},
 		{
 			forme = "couloir",
-			cap = X,
-			virage = 34, -- le front du glacier passe loin de la banquise
+			cap = -X,
+			plan = "S",
+			sensPlan = -1,
 			longueur = 720,
 			montee = 10,
 			etapes = {
@@ -770,10 +902,12 @@ return function(R, biblio)
 			},
 		},
 		{
+			-- Au fond du fjord (+Z), d'ouest en est : sérac, lacets, grotte bleue, glacier fendu.
 			forme = "spirale",
+			cap = X,
 			rayon = 30,
 			tours = 3,
-			sens = -1,
+			sens = 1,
 			montee = 60,
 			etapes = {
 				{ nom = "Le grand sérac", recette = "ddHddbd", d = 0.3 },
@@ -783,11 +917,11 @@ return function(R, biblio)
 		},
 		{
 			forme = "epingles",
-			cap = X,
+			cap = Z,
 			largeur = 56,
 			branches = 4,
 			ecart = 24,
-			sens = 1,
+			sens = -1,
 			montee = 46,
 			etapes = {
 				{ nom = "Les lacets", recette = "ddGddsd", d = 0.4 },
@@ -797,6 +931,7 @@ return function(R, biblio)
 		{
 			forme = "tour",
 			role = "PassageMarquant",
+			cap = X,
 			approche = 60,
 			rayon = 15,
 			tours = 2,
@@ -809,11 +944,11 @@ return function(R, biblio)
 		},
 		{
 			forme = "bifurcation",
-			cap = -X,
-			longueur = 760,
+			cap = X,
+			plan = { 200, -90, 130 },
 			corde = 150,
 			ampleur = 56,
-			sens = 1, -- le grand tour passe côté mer, loin de l'étage suivant
+			sens = 1, -- le grand tour passe côté falaise, loin de la grotte
 			montee = 10,
 			risque = "bsbvb",
 			etapes = {
@@ -822,36 +957,41 @@ return function(R, biblio)
 			},
 		},
 		{
+			-- Côte est du fjord, vers la mer (-Z).
 			forme = "ilots",
 			cap = X,
-			virage = 34,
-			longueur = 700,
-			largeur = 30,
+			plan = "S",
+			sensPlan = -1,
+			longueur = 720,
+			largeur = 28,
 			pas = 24,
+			relief = 3,
 			montee = 12,
 			etapes = {
 				{ nom = "Les séracs suspendus", recette = "dHdbdgdE", d = 0.6 },
-				{ nom = "Rafales", recette = "dvdbbdAd", d = 0.64 },
+				{ nom = "Rafales", recette = "dvdbbdPd", d = 0.64 },
 				{ nom = "Le vide bleu", recette = "dsdgdEdv", d = 0.68 },
 			},
 		},
 		{
 			forme = "couloir",
-			cap = Z,
-			virage = 34,
-			longueur = 520,
+			cap = -X,
+			plan = "S",
+			sensPlan = 1,
+			longueur = 480,
 			montee = 10,
 			etapes = {
 				{ nom = "La crête des blizzards", recette = "dvdCdbbdv", d = 0.72 },
-				{ nom = "Le col", recette = "dsdGdvdEd", d = 0.76 },
+				{ nom = "Le col", recette = "dsdGdvdPd", d = 0.76 },
 			},
 		},
 		{
 			forme = "epingles",
+			cap = -X,
 			largeur = 56,
 			branches = 4,
 			ecart = 24,
-			sens = -1,
+			sens = 1,
 			montee = 56,
 			etapes = {
 				{ nom = "Le mur de glace", recette = "dGdsdbbd", d = 0.8 },
@@ -859,9 +999,11 @@ return function(R, biblio)
 			},
 		},
 		{
+			-- À l'entrée du fjord : l'aiguille du sommet se dresse au-dessus de la mer.
 			forme = "spirale",
 			role = "DefiFinal",
-			cap = X, -- un quart de tour : l'aiguille se dresse à l'écart du mur de glace
+			cap = -Z,
+			virage = 40, -- un large virage : l'aiguille se dresse au-delà du mur de glace, pas au-dessus
 			rayon = 26,
 			tours = 2.75,
 			sens = -1,
@@ -874,14 +1016,14 @@ return function(R, biblio)
 	}
 	local ARRIVEE = "Sommet du glacier"
 
-	local x0, z0 = CX + 200, CZ + 200
+	local x0, z0 = CX - 360, CZ - 380
 	local res = Etages.construire({
 		racine = dChemin,
 		monde = ID,
 		nomDepart = "Glace",
 		arrivee = ARRIVEE,
 		depart = Vector3.new(x0, BASE, z0),
-		cap = -X,
+		cap = Z,
 		theme = {
 			dalle = dalle,
 			balise = balise,
@@ -2109,7 +2251,7 @@ return function(R, biblio)
 	end
 	print(
 		string.format(
-			"Glace : %d pièces, %d pas, chemin %.0f studs, cirque %.0f × %.0f, plateau à %.0f ; glissantes %d+%d, blocs %d, blizzards %d, stalactites %d, plaques %d+%d+%d, fragiles %d, %d nappes, %d ornements retirés ; étages %s",
+			"Glace : %d pièces, %d pas, chemin %.0f studs, cirque %.0f × %.0f, plateau à %.0f ; glissantes %d+%d, blocs %d, blizzards %d, stalactites %d, plaques %d+%d+%d, banquise qui s'enfonce %d, fragiles %d, %d nappes, %d ornements retirés ; étages %s",
 			parties,
 			res.rang,
 			res.longueur,
@@ -2124,6 +2266,7 @@ return function(R, biblio)
 			nb.A,
 			nb.C,
 			nb.H,
+			nb.P,
 			nb.E,
 			nbNappes,
 			retires,
