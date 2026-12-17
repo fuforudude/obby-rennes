@@ -15,7 +15,7 @@
 --   coulant-checkpoint Ciel : le checkpoint 3 coule                  -> verifier-mondes : « checkpoint sur une pièce qui bouge »
 --   coulant-profond    Ciel : Pas010 coule de 12 studs, le saut suivant part du fond -> verifier-mondes : « impossible »
 --   glace-courte       Ciel : Pas010 glissante, inertie 3            -> verifier-mondes : « sol glissant de »
---   zigzag             Ciel coupé après son checkpoint 10 (5 étages) -> verifier-mondes : « zigzag : 5 étages »
+--   zigzag             Ciel coupé après son checkpoint 10 (4 étages) -> verifier-mondes : « zigzag : 4 étages »
 --   checkpoint-sautable Ciel : copie sans tag du checkpoint 3, 0,2 stud sous lui -> verifier-mondes : « checkpoint 3 (…) sautable »
 --   helice-large       Usine : une hélice portée à 24 × 24 studs   -> verifier-mondes : « studs de rayon »
 --   tapis-vent         Usine : un vent posé sur un tapis roulant   -> verifier-mondes : « tapis roulant sous le vent »
@@ -31,8 +31,15 @@
 --   sauts-identiques   Pas009 à Pas012 alignés sur Pas008, même taille, même vide -> verifier-mondes : « sauts identiques »
 --   bifurcation-raccourci la dernière pièce Bis posée à la place du checkpoint suivant (0,2 stud dessous) -> verifier-mondes :
 --                      « checkpoint 12 (Pas218) sautable »
---   chute-etage        les nappes de garde communes (dossier Gardes) retirées -> verifier-mondes : « chute sur un tronçon franchi »
+--   chute-etage        Pas010 (étage 1) déplacée 20 studs sous une dalle de l'étage 3 -> verifier-mondes :
+--                      « chute sur un tronçon franchi »
 --   bis-vent           un vent de 13 studs/s sur Bis006 du chemin risqué -> verifier-mondes : « vent de 13 studs/s sur »
+-- Étages qui tournent et obstacles variés (spec vague 2c, critères 17 à 19), sur monde/Jungle.rbxm :
+--   segment-droit      les pièces de l'étage 1 remises en file (mêmes écarts, tout droit) -> verifier-mondes :
+--                      « Etage1 : segment droit de »
+--   etage-etire        l'étage 4 (spirale) étiré 8 fois en x       -> verifier-mondes : « Etage4 : étage étiré »
+--   obstacles-pauvres  roues et pierres qui disparaissent devenues des dalles fixes -> verifier-mondes :
+--                      « 5 types d'obstacles du kit sur le chemin »
 -- Le fichier écrit est jetable ; on le passe en premier argument au contrôle.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -71,6 +78,9 @@ local SOURCES = {
 	["bifurcation-raccourci"] = "monde/Jungle.rbxm",
 	["chute-etage"] = "monde/Jungle.rbxm",
 	["bis-vent"] = "monde/Jungle.rbxm",
+	["segment-droit"] = "monde/Jungle.rbxm",
+	["etage-etire"] = "monde/Jungle.rbxm",
+	["obstacles-pauvres"] = "monde/Jungle.rbxm",
 }
 local source = SOURCES[panne]
 assert(source, `panne « {panne} » inconnue (voir l'en-tête de ce fichier)`)
@@ -115,6 +125,31 @@ local function plateformeEtAvant()
 		end
 	end
 	error(`aucune plateforme mobile précédée d'une pièce fixe dans {source}`)
+end
+
+-- Déplace une pièce du chemin et ce qu'elle porte (habillage, enfants).
+local function deplacer(p, d)
+	for _, x in { p, table.unpack(p:GetDescendants()) } do
+		if x:IsA("BasePart") then
+			x.CFrame = x.CFrame + d
+		end
+	end
+end
+-- Les pièces Pas d'un étage, dans l'ordre du chemin.
+local function pasDeLEtage(n: number)
+	local e = trouver(function(d)
+		return d.Name == `Etage{n}` and d:GetAttribute("Forme") ~= nil
+	end, `Etage{n}`)
+	local liste = {}
+	for _, d in e:GetDescendants() do
+		if d.Name:match("^Pas%d+$") then
+			table.insert(liste, d)
+		end
+	end
+	table.sort(liste, function(a, b)
+		return a.Name < b.Name
+	end)
+	return liste
 end
 
 local pannes: { [string]: () -> string } = {
@@ -280,7 +315,7 @@ local pannes: { [string]: () -> string } = {
 		for _, d in apres do
 			d:Destroy()
 		end
-		return "Ciel coupé après son checkpoint 10 (5 étages)"
+		return "Ciel coupé après son checkpoint 10 (4 étages)"
 	end,
 	["bifurcation-saut"] = function()
 		local p = trouver(function(d)
@@ -351,11 +386,16 @@ local pannes: { [string]: () -> string } = {
 			end, nom)
 		end
 		local a, b = pas(8), pas(9)
-		local ecart = math.abs(b.CFrame.Position.X - a.CFrame.Position.X) - (a.Size.X + b.Size.X) / 2
+		-- Dans l'axe (X ou Z) du saut Pas008 -> Pas009.
+		local d = b.CFrame.Position - a.CFrame.Position
+		local enX = math.abs(d.X) >= math.abs(d.Z)
+		local axe = if enX then Vector3.new(math.sign(d.X), 0, 0) else Vector3.new(0, 0, math.sign(d.Z))
+		local long = if enX then a.Size.X else a.Size.Z
+		local ecart = math.abs(if enX then d.X else d.Z) - long / 2 - (if enX then b.Size.X else b.Size.Z) / 2
 		for n = 9, 12 do
 			local p = pas(n)
 			p.Size = a.Size
-			p.CFrame = a.CFrame + Vector3.new((n - 8) * (a.Size.X + ecart), 0, 0)
+			p.CFrame = a.CFrame + axe * ((n - 8) * (long + ecart))
 		end
 		return string.format("Pas009 à Pas012 alignés sur Pas008, vide %.1f", ecart)
 	end,
@@ -382,10 +422,17 @@ local pannes: { [string]: () -> string } = {
 		return `{dernier.Name} posée sous {cp.Name} (checkpoint {cp:GetAttribute("Numero")}), 0,2 stud plus bas`
 	end,
 	["chute-etage"] = function()
-		trouver(function(d)
-			return d.Name == "Gardes" and d:IsA("Folder")
-		end, "dossier Gardes"):Destroy()
-		return "nappes de garde communes retirées"
+		-- Une pièce de l'étage 1 sous une dalle de l'étage 3, sans nappe de garde entre les deux.
+		local q = pasDeLEtage(1)[10]
+		local p
+		for _, d in pasDeLEtage(3) do
+			if #d:GetTags() == 0 and not p then
+				p = d
+			end
+		end
+		local cq, cp = q.CFrame.Position, p.CFrame.Position
+		deplacer(q, Vector3.new(cp.X - cq.X, cp.Y - 20 - cq.Y, cp.Z - cq.Z))
+		return `{q.Name} (étage 1) déplacée 20 studs sous {p.Name} (étage 3)`
 	end,
 	["bis-vent"] = function()
 		local p = trouver(function(d)
@@ -397,6 +444,43 @@ local pannes: { [string]: () -> string } = {
 		v:SetAttribute("Vitesse", 13)
 		v:AddTag("Vent")
 		return `un vent de 13 studs/s sur {p.Name}`
+	end,
+	["segment-droit"] = function()
+		local liste = pasDeLEtage(1)
+		local avant = {}
+		for k, p in liste do
+			avant[k] = p.CFrame.Position
+		end
+		local avance = 0
+		for k = 2, #liste do
+			local a, b = avant[k - 1], avant[k]
+			avance += math.sqrt((a.X - b.X) ^ 2 + (a.Z - b.Z) ^ 2)
+			deplacer(liste[k], Vector3.new(avant[1].X + avance - b.X, 0, avant[1].Z - b.Z))
+		end
+		return `{#liste} pièces de l'étage 1 remises en file sur {math.floor(avance)} studs`
+	end,
+	["etage-etire"] = function()
+		local liste = pasDeLEtage(4)
+		local xc = 0
+		for _, p in liste do
+			xc += p.CFrame.Position.X / #liste
+		end
+		for _, p in liste do
+			deplacer(p, Vector3.new(7 * (p.CFrame.Position.X - xc), 0, 0))
+		end
+		return "étage 4 étiré 8 fois en x"
+	end,
+	["obstacles-pauvres"] = function()
+		local n = 0
+		for _, d in modele:GetDescendants() do
+			for _, tag in { "Helice", "BlocRythme" } do
+				if d:HasTag(tag) then
+					d:RemoveTag(tag)
+					n += 1
+				end
+			end
+		end
+		return `{n} roues et pierres qui disparaissent devenues fixes`
 	end,
 }
 

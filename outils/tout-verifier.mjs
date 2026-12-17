@@ -227,7 +227,7 @@ const cassees = [
   ["casser-mondes", "coulant-checkpoint", "verifier-mondes", ["checkpoint sur une pièce qui bouge"], "seul"],
   ["casser-mondes", "coulant-profond", "verifier-mondes", ["saut Pas010 -> Pas011 impossible"], "seul"],
   ["casser-mondes", "glace-courte", "verifier-mondes", ["sol glissant de 15.8 studs dans le sens du saut"], "seul"],
-  ["casser-mondes", "zigzag", "verifier-mondes", ["zigzag : 5 étages", "pas par le checkpoint 24"]],
+  ["casser-mondes", "zigzag", "verifier-mondes", ["zigzag : 4 étages", "pas par le checkpoint 24"]],
   // Mondes refaits avec le catalogue des étages (outils/monde/Etages.luau, spec vague 2b) : tous les mondes à parcours,
   // pannes fabriquées sur la Jungle.
   ["casser-mondes", "bifurcation-saut", "verifier-mondes", ["saut Bis002 -> Bis003"]],
@@ -237,14 +237,24 @@ const cassees = [
   ["casser-mondes", "formes-affilee", "verifier-mondes", ["Etage6 et Etage7 de même forme « tour » d'affilée"], "seul"],
   ["casser-mondes", "formes-pauvres", "verifier-mondes", ["3 formes d'étage, 4 au moins"], "seul"],
   ["casser-mondes", "sauts-identiques", "verifier-mondes", ["4 sauts identiques d'affilée de Pas008 à Pas012"]],
-  ["casser-mondes", "bifurcation-raccourci", "verifier-mondes", ["checkpoint 12 (Pas218) sautable"]],
+  ["casser-mondes", "bifurcation-raccourci", "verifier-mondes", ["checkpoint 12 (Pas202) sautable"]],
   [
     "casser-mondes",
     "chute-etage",
     "verifier-mondes",
-    ["chute sur un tronçon franchi : de Jungle.Chemin.Etage4.Pas169 (checkpoint 9) on tombe sur Pas142 (checkpoint 8"],
+    ["chute sur un tronçon franchi : de Jungle.Chemin.Etage3.Pas081 (checkpoint 5) on tombe sur Pas010 (checkpoint 0"],
   ],
   ["casser-mondes", "bis-vent", "verifier-mondes", ["vent de 13 studs/s sur Jungle.Chemin.Etage5.Bifurcation.Bis006"], "seul"],
+  // Étages qui tournent et obstacles variés (spec vague 2c, critères 17 à 19), sur la Jungle.
+  ["casser-mondes", "segment-droit", "verifier-mondes", ["Jungle.Chemin.Etage1 : segment droit de"]],
+  ["casser-mondes", "etage-etire", "verifier-mondes", ["Jungle.Chemin.Etage4 : étage étiré"]],
+  [
+    "casser-mondes",
+    "obstacles-pauvres",
+    "verifier-mondes",
+    ["5 types d'obstacles du kit sur le chemin, 7 au moins (critère 19)"],
+    "seul",
+  ],
   // Contrôle null : c'est la fabrique elle-même (la génération trafiquée) qui doit échouer avec le message.
   ["casser-ascension", "famille-inconnue", null, ["famille d'obstacle inconnue « Ascenseur »"]],
 ];

@@ -23,15 +23,33 @@
 --
 -- Formes (Etages.FORMES) et leurs paramètres (toutes : `cap`, direction principale, rejointe par un virage de
 -- `virage` studs de rayon au début de l'étage ; `montee`, hauteur gagnée) :
---   couloir      longueur, ondulation (écart latéral, 4), onde (80)
---   ilots        longueur, largeur (zigzag latéral), pas (avance par îlot, 26) : sauts dans plusieurs directions
+--   couloir      plan, longueur, ondulation (écart latéral, 4), onde (80)
+--   ilots        plan, longueur, largeur (zigzag latéral), pas (avance par îlot, 26), relief (hauteur gagnée puis
+--                rendue un îlot sur deux, 0) : sauts dans plusieurs directions
 --   spirale      rayon, tours, sens (±1) : autour d'un pilier ou d'un décor (info.centre, info.rayon)
 --   tour         approche (ligne droite avant la montée), rayon, tours, sens : montée serrée, sauts courts
 --   epingles     largeur (longueur d'une branche), branches, ecart (entre deux branches), sens : virages serrés
---   bifurcation  longueur, corde (de la fourche à la jonction), ampleur (écart du chemin sûr), sens ; le chemin
+--   bifurcation  plan, longueur, corde (de la fourche à la jonction), ampleur (écart du chemin sûr), sens ; le chemin
 --                « Pas » (sûr et long) contourne, le chemin court et risqué (`risque`) va tout droit : pièces « Bis<rang> »
 --                dans un dossier « Bifurcation » (attributs Depart et Retour : rangs des pièces Pas où il part et
 --                revient, sans checkpoint entre les deux)
+-- Plan des étages longs (couloir, îlots, bifurcation ; spec vague 2c, critères 17 et 18 : obligatoire pour un monde
+-- refait, verifier-mondes refuse une ligne droite de plus de 200 studs ou un étage étiré) : le corps de l'étage est
+-- une suite de tronçons droits de TRONCON_MIN (50) à Etages.TRONCON_MAX (130) studs, reliés par des virages (arcs de
+-- `rayonVirage` studs, 16) ; chaque tronçon reçoit le motif de la forme (ondulation, îlots à gauche, à droite et en
+-- hauteur, fourche de la bifurcation sur le premier tronçon, dont la corde (au plus 180 : le chemin risqué y va droit)
+-- s'ajoute à la limite).
+--   plan = "L" | "Z" | "U" | "S" (Etages.PLANS), avec `longueur` (somme des tronçons) et `sensPlan` (+1 : premier
+--          virage à droite, -1 : à gauche ; vu du joueur qui avance) :
+--          L  deux tronçons, un virage de 90°                         (longueur <= 260)
+--          Z  trois tronçons, virages opposés : repart dans le même sens, décalé  (longueur <= 390)
+--          U  trois tronçons (38 %, 24 %, 38 %), deux virages du même côté : repart à contre-sens (longueur <= 342)
+--          S  serpentin : n = longueur / 120 tronçons (au moins 3), virages deux à deux du même côté (droite, droite,
+--             gauche, gauche…) : des méandres compacts, pour les longs étages (pas de limite de longueur)
+--   plan = { 120, 90, 80, -45, 130 } : tronçons et virages explicites (longueur, angle en degrés, longueur, … ;
+--          angle positif à droite), `longueur` ignorée.
+--   Le cap de sortie de l'étage est celui du dernier tronçon (le suivant y raccorde le sien par son virage d'entrée).
+--   Sans `plan` : l'ancien tracé droit, refusé par le contrôle (gardé le temps de refaire les mondes).
 -- Chaque étage est un dossier « Etage<n> » (attributs Forme et Numero) qui contient ses pièces du chemin ; deux étages
 -- consécutifs n'ont jamais la même forme. Le checkpoint qui finit une étape est posé en ligne droite (jamais sur un
 -- virage : sur la branche d'une épingle, au pied ou au sommet d'une tour), et la pièce qui le suit aussi.
@@ -68,6 +86,15 @@ return function(R, biblio)
 	local RYTHME = { 1, 0.78, 1.12, 0.9, 0.7, 1.05 } -- jamais 4 vides à 10 % près d'affilée
 	local ENTREE, SORTIE = 20, 26 -- lignes droites au début et à la fin d'un étage (checkpoints)
 	local AVANCE = 12 -- on vise le point du tracé à cette distance devant la pièce précédente
+	-- Plans (vague 2c) : un tronçon droit d'au plus TRONCON_MAX studs ; avec l'entrée (ENTREE), la sortie (SORTIE) et
+	-- l'arc d'un virage, la plus longue ligne droite d'un étage reste sous les 200 studs du contrôle (SEGMENT_MAX de
+	-- verifier-mondes.luau).
+	Etages.TRONCON_MAX = 130
+	Etages.PLANS = table.freeze({ "L", "Z", "U", "S" })
+	local TRONCON_MIN = 50 -- de quoi poser un checkpoint loin des deux virages
+	local TRONCON_S = 120 -- longueur visée d'un tronçon du serpentin
+	local VIRAGE_PLAN = 16 -- rayon des virages d'un plan
+	local CORDE_MAX = 180 -- le chemin risqué d'une bifurcation va droit de la fourche à la jonction
 	-- Par forme : montée max d'un saut, facteur des vides, demi-taille des dalles simples (le long, en travers).
 	local STYLE = {
 		couloir = { montee = 1.5, serre = 1, long = { 3.8, 6.5 }, large = { 3.4, 4.6 } },
@@ -197,6 +224,138 @@ return function(R, biblio)
 		return t
 	end
 
+	-- Les tronçons d'un plan (spec vague 2c) : longueurs et angles des virages (degrés, positif à droite).
+	local function lirePlan(def): ({ number }, { number })
+		local L, s, plan = def.longueur, def.sensPlan or 1, def.plan
+		local liste
+		if plan == "L" then
+			liste = { L / 2, 90 * s, L / 2 }
+		elseif plan == "Z" then
+			liste = { L / 3, 90 * s, L / 3, -90 * s, L / 3 }
+		elseif plan == "U" then
+			liste = { L * 0.38, 90 * s, L * 0.24, 90 * s, L * 0.38 }
+		elseif plan == "S" then
+			-- Serpentin : virages deux à deux du même côté (droite, droite, gauche, gauche…), des méandres compacts.
+			local n = math.max(3, math.ceil(L / TRONCON_S))
+			liste = {}
+			for k = 1, n do
+				table.insert(liste, L / n)
+				if k < n then
+					table.insert(liste, 90 * (if (k - 1) % 4 < 2 then s else -s))
+				end
+			end
+		elseif type(plan) == "table" then
+			liste = plan
+		else
+			error(`plan d'étage inconnu « {tostring(plan)} » (Etages.PLANS ou une table de tronçons)`)
+		end
+		local longueurs, angles = {}, {}
+		for k, v in liste do
+			-- Le premier tronçon d'une bifurcation porte aussi la fourche (sa corde), qui n'est pas une ligne droite.
+			local fourche = if def.forme == "bifurcation" and k == 1 then def.corde else 0
+			if k % 2 == 0 then
+				table.insert(angles, v)
+			elseif v - fourche > Etages.TRONCON_MAX + 1e-6 or v - fourche < TRONCON_MIN then
+				error(
+					string.format(
+						"étage « %s », plan %s : tronçon droit de %.0f studs, de %d à %d attendus (plus de virages, ou plan « S »)",
+						def.forme,
+						tostring(plan),
+						v - fourche,
+						TRONCON_MIN,
+						Etages.TRONCON_MAX
+					)
+				)
+			else
+				table.insert(longueurs, v)
+			end
+		end
+		assert(#angles == #longueurs - 1, "plan : { longueur, angle, longueur, …, longueur } attendu")
+		return longueurs, angles
+	end
+
+	-- Le corps d'un étage long (couloir, îlots, bifurcation) qui suit un plan : chaque tronçon reçoit le motif de sa
+	-- forme (ondulation, îlots de part et d'autre et en hauteur, fourche sur le premier tronçon), les virages sont des
+	-- arcs de `rayonVirage` studs ; la montée se répartit sur la longueur. Les checkpoints tombent sur les tronçons, loin
+	-- des virages.
+	local function suivrePlan(t, def, M: number, geometrie)
+		local longueurs, angles = lirePlan(def)
+		local r = def.rayonVirage or VIRAGE_PLAN
+		local total = 0
+		for k, L in longueurs do
+			total += L + (if angles[k] then r * math.rad(math.abs(angles[k])) else 0)
+		end
+		local forme = def.forme
+		local signe = if math.random() < 0.5 then 1 else -1
+		for k, L in longueurs do
+			local m = M * L / total
+			local a, u = t.points[#t.points], t.cap
+			local v = cote(u, 1)
+			local borne0 = t.longueur + 16
+			if forme == "couloir" then
+				local A, onde = def.ondulation or 4, def.onde or 80
+				local pts = {}
+				local n = math.ceil(L / 4)
+				for i = 1, n do
+					local s = L * i / n
+					local lat = A * math.sin(2 * math.pi * s / onde) * math.sin(math.pi * s / L)
+					table.insert(pts, a + u * s + v * lat + Vector3.new(0, m * i / n, 0))
+				end
+				t.par(pts)
+			elseif forme == "ilots" then
+				-- Les îlots partent à gauche, à droite et vers le haut (relief), jamais en file.
+				local W, P, relief = def.largeur or 30, def.pas or 26, def.relief or 0
+				local nb = math.max(2, math.floor(L / P))
+				local pts = {}
+				for i = 1, nb do
+					local lat, haut = 0, 0
+					-- Dans l'axe près d'un virage : un îlot de côté y ferait revenir le chemin sur ses pas.
+					local virage = (i == 1 and k > 1) or (i == nb - 1 and k < #longueurs)
+					if i < nb and not virage then
+						signe = -signe
+						lat = signe * W / 2 * entre(0.5, 1)
+						haut = if i % 2 == 1 then relief else 0
+					end
+					table.insert(pts, a + u * (L * i / nb) + v * lat + Vector3.new(0, m * i / nb + haut, 0))
+				end
+				t.par(pts)
+			elseif k == 1 then
+				-- Bifurcation : la fourche sur le premier tronçon, le chemin risqué tout droit sur sa corde.
+				local C, Wb = def.corde, def.ampleur or 40
+				if C > CORDE_MAX then
+					error(
+						string.format(
+							"bifurcation : corde de %.0f studs, %d au plus (le chemin risqué est droit)",
+							C,
+							CORDE_MAX
+						)
+					)
+				end
+				local w = cote(u, def.sens or 1)
+				local pts = {}
+				local n = math.ceil(C / 3)
+				for i = 1, n do
+					local f = i / n
+					local lat = Wb * math.sqrt(math.sin(math.pi * f))
+					table.insert(pts, a + u * (C * f) + w * lat + Vector3.new(0, m * C / L * f, 0))
+				end
+				t.par(pts)
+				geometrie.jonction = t.longueur
+				t.cap = u
+				t.droit(L - C, m * (L - C) / L)
+				borne0 = geometrie.jonction + 24
+			else
+				t.droit(L, m)
+			end
+			t.cap = u
+			t.borner(borne0, t.longueur - 24)
+			if angles[k] then
+				local ang = math.rad(angles[k])
+				t.arc(r, ang, M * r * math.abs(ang) / total)
+			end
+		end
+	end
+
 	-- Le tracé d'un étage de forme `def.forme`, depuis la balise `p0` (centre du dessus) dans la direction `cap`.
 	-- Rend le tracé, l'abscisse du début du corps de la forme, et la géométrie utile au décor.
 	local function tracer(def, p0, cap)
@@ -211,7 +370,16 @@ return function(R, biblio)
 		end
 		local debut = t.longueur
 		local forme = def.forme
-		if forme == "couloir" then
+		if def.plan then
+			if forme ~= "couloir" and forme ~= "ilots" and forme ~= "bifurcation" then
+				error(
+					`plan « {tostring(def.plan)} » sur un étage « {forme} » : couloir, îlots ou bifurcation seulement`
+				)
+			end
+			suivrePlan(t, def, M, geometrie)
+		-- shortcut: tracés droits sans plan gardés pour Ciel, Usine, Glace et Volcan (refusés par verifier-mondes dès
+		-- qu'un monde sort de A_REFAIRE) ; à retirer quand A_REFAIRE est vide.
+		elseif forme == "couloir" then
 			local L, A, onde = def.longueur, def.ondulation or 4, def.onde or 80
 			local a, u = t.points[#t.points], t.cap
 			local v = cote(u, 1)

@@ -20,7 +20,7 @@ local Reglages = {
 		ciel = 75,
 		usine = 61,
 		glace = 57,
-		jungle = 65,
+		jungle = 42,
 		volcan = 63,
 	} :: { [string]: number }),
 

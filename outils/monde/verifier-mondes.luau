@@ -51,6 +51,10 @@
 --   chemin d'un tronçon déjà franchi (checkpoint plus petit) d'un autre étage (que le sien et celui de son
 --   checkpoint), à moins de MARGE_CHUTE studs à plat,
 --   sans zone mortelle entre les deux (nappe de garde : Etages.garder).
+-- - Étages qui tournent (mondes refaits hors A_REFAIRE, spec vague 2c, critères 17 à 19 ; docs/contrats-mondes.md) :
+--   aucune ligne droite de plus de SEGMENT_MAX studs dans un étage, aucun étage étiré au-delà d'ETIREMENT_MAX, au moins
+--   TYPES_MIN types d'obstacles du kit sur le chemin. Dans un monde refait, les étages du zigzag sont ses dossiers
+--   d'étage (un étage qui tourne fait des demi-tours sans changer d'étage).
 -- Code de sortie 1 au moindre défaut.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -98,6 +102,109 @@ local SAUTS_IDENTIQUES_MAX, ECART_IDENTIQUE = 3, 0.1
 local MARGE_CHUTE = 6 -- studs à plat autour d'une pièce d'où l'on tombe (un saut debout manqué : CONTROLE_VIDE 6,5)
 local CORPS_CHUTE = 1 -- demi-largeur du tronc qui tombe (HumanoidRootPart, 2 studs) : il touche ce qui est à 1 stud
 local FORMES = require("./Etages")(roblox, require("./biblio")(roblox)).FORMES
+
+-- Étages qui tournent (spec vague 2c, critères 17 à 19 ; règle écrite dans docs/contrats-mondes.md). Mesures des
+-- cartes de la vague 2b (outils/monde/Etages.luau sans plan) : les formes compactes réussies (spirale, tour, épingles)
+-- ont des lignes droites de 56 à 165 studs et un étirement de 1,1 à 2,6 ; les étages longs que la QA refuse, des lignes
+-- de 590 à 910 studs et un étirement de 6,4 à 38.
+-- Segment droit : une suite de pièces consécutives d'un étage (les Pas, ou les Bis d'une bifurcation) dont aucun centre
+-- ne s'écarte de la corde (du premier au dernier centre, à plat) de plus de max(SEGMENT_ECART, corde × tan
+-- SEGMENT_ANGLE). Sa corde ne dépasse pas SEGMENT_MAX.
+local SEGMENT_MAX = 200 -- studs : « environ 200 », décision de Titouan (vague 2c)
+-- Une file de dalles qui ondule d'un pied ou deux, ou d'îlots à moins de 12 studs de part et d'autre de l'axe, reste
+-- une ligne droite vue d'en haut ; un arc de moins de 286 studs de rayon tourne de plus de 40° sur 200 studs, il se voit.
+local SEGMENT_ECART = 12
+local SEGMENT_ANGLE = math.rad(5)
+-- Étirement d'un étage : max, sur les directions du plan (tous les 2°), de son étendue au sol dans cette direction
+-- divisée par son étendue dans la direction perpendiculaire (emprises des pièces Pas et Bis : le rapport des côtés de
+-- son rectangle englobant le mieux orienté). Un L, un Z ou un U de tronçons d'au plus 130 studs mesure 1 à 3,5 ; un
+-- escalier de plus de trois tronçons, ou une file, dépasse 4.
+local ETIREMENT_MAX = 4
+local TYPES_MIN = 7 -- types d'obstacles du kit sur le chemin d'un monde (critère 19)
+local TYPES_KIT = {
+	OM.TAG_HELICE,
+	OM.TAG_PLATEFORME,
+	OM.TAG_TAPIS,
+	OM.TAG_VENT,
+	OM.TAG_BLOC,
+	OM.TAG_MARTEAU,
+	OM.TAG_EFFONDRABLE,
+	table.unpack(MECANIQUES_THEMES),
+}
+-- shortcut: mondes pas encore refaits en vague 2c, exemptés des seuls contrôles 17 à 19 (segment droit, étirement,
+-- types d'obstacles) ; l'agent qui refait un monde retire sa ligne dans le même commit. Le but est une table vide, puis
+-- la retirer (et le tracé sans plan d'Etages.luau avec elle).
+local A_REFAIRE = { ciel = true, usine = true, glace = true, volcan = true }
+
+--- La plus longue ligne droite d'une suite de points (à plat) : corde, et rangs de ses deux bouts.
+local function segmentDroit(points: { Vector3 }): (number, number, number)
+	local meilleure, de, a = 0, 1, 1
+	for i = 1, #points do
+		for j = i + 1, #points do
+			local p, q = points[i], points[j]
+			local corde = math.sqrt((q.X - p.X) ^ 2 + (q.Z - p.Z) ^ 2)
+			if corde <= meilleure then
+				continue
+			end
+			local tol = math.max(SEGMENT_ECART, corde * math.tan(SEGMENT_ANGLE))
+			local ux, uz = (q.X - p.X) / corde, (q.Z - p.Z) / corde
+			local droit = true
+			for k = i + 1, j - 1 do
+				local vx, vz = points[k].X - p.X, points[k].Z - p.Z
+				if math.abs(vx * uz - vz * ux) > tol then
+					droit = false
+					break
+				end
+			end
+			if droit then
+				meilleure, de, a = corde, i, j
+			end
+		end
+	end
+	return meilleure, de, a
+end
+
+--- Étirement d'un nuage de points au sol (voir ETIREMENT_MAX).
+local function etirement(coins: { Vector3 }): number
+	local function etendue(deg: number): number
+		local ux, uz = math.cos(math.rad(deg)), math.sin(math.rad(deg))
+		local mn, mx = math.huge, -math.huge
+		for _, c in coins do
+			local v = c.X * ux + c.Z * uz
+			mn, mx = math.min(mn, v), math.max(mx, v)
+		end
+		return mx - mn
+	end
+	local pire = 1
+	for deg = 0, 178, 2 do
+		pire = math.max(pire, etendue(deg) / math.max(1e-6, etendue(deg + 90)))
+	end
+	return pire
+end
+do -- les contrôles ne sont pas creux : une file droite, un L, un rectangle tourné.
+	local file, l = {}, {}
+	for k = 0, 30 do
+		table.insert(file, Vector3.new(k * 10, 0, if k % 2 == 0 then 8 else -8))
+	end
+	for k = 0, 14 do
+		table.insert(l, Vector3.new(k * 10, 0, 0))
+		table.insert(l, Vector3.new(140, 0, k * 10 + 10))
+	end
+	table.sort(l, function(p, q)
+		return p.X + p.Z < q.X + q.Z
+	end)
+	assert(math.abs(segmentDroit(file) - 300) < 1, "segment droit : file de 300 studs")
+	assert(segmentDroit(l) < 160, `segment droit : L de deux tronçons de 140 ({segmentDroit(l)})`)
+	local rect = {}
+	for _, c in { { -50, -10 }, { 50, -10 }, { 50, 10 }, { -50, 10 } } do
+		local a = math.rad(30)
+		table.insert(
+			rect,
+			Vector3.new(c[1] * math.cos(a) - c[2] * math.sin(a), 0, c[1] * math.sin(a) + c[2] * math.cos(a))
+		)
+	end
+	assert(math.abs(etirement(rect) - 5) < 0.2, `étirement d'un rectangle 100 × 20 tourné : {etirement(rect)}`)
+end
 
 local MONTEE_MAX = Reglages.CONTROLE_MONTEE_DOUBLE
 local VIDE_PLAT = math.min(
@@ -1344,6 +1451,22 @@ local function verifierCarte(fichier: string)
 		end
 	end
 
+	-- Monde refait avec le catalogue des étages : une pièce Pas au moins dans un étage (dossier à l'attribut Forme).
+	local function etageDe(part)
+		local a = part.Parent
+		while a and a ~= racine do
+			if a:GetAttribute("Forme") ~= nil then
+				return a
+			end
+			a = a.Parent
+		end
+		return nil
+	end
+	local refait = false
+	for _, piece in chemin do
+		refait = refait or etageDe(piece.part) ~= nil
+	end
+
 	-- Forme du monde : un zigzag d'étages qui montent (pas pour une carte en chantier, qui garde sa forme d'avant).
 	if Chantier.enCours(monde.id) then
 		print(`forme : monde en construction (outils/monde/chantier.luau), zigzag pas encore exigé`)
@@ -1355,6 +1478,24 @@ local function verifierCarte(fichier: string)
 			table.insert(points, Vector3.new(c.X, f.haut, c.Z))
 		end
 		local liste = etages(points)
+		if refait then
+			-- Monde refait : ses étages sont ses dossiers d'étage (Etages.luau), dans l'ordre du chemin ; un étage qui tourne
+			-- (vague 2c) a des demi-tours qui ne sont pas des changements d'étage.
+			liste = {}
+			local cle, somme, compte = nil, 0, 0
+			for k, piece in chemin do
+				local e = etageDe(piece.part)
+				local nom = if e then e:GetFullName() else nil
+				if nom ~= cle and compte > 0 then
+					table.insert(liste, somme / compte)
+					somme, compte = 0, 0
+				end
+				cle = nom
+				somme += points[k].Y
+				compte += 1
+			end
+			table.insert(liste, somme / compte)
+		end
 		local montent = #liste > 0
 		for e = 2, #liste do
 			montent = montent and liste[e] >= liste[e - 1] + ETAGE_MONTEE
@@ -1418,22 +1559,6 @@ local function verifierCarte(fichier: string)
 		if not dessous then
 			defaut(`{piece.nom} : aucune zone mortelle dessous (une chute doit ramener vite au checkpoint)`)
 		end
-	end
-
-	-- Monde refait avec le catalogue des étages : une pièce Pas au moins dans un étage (dossier à l'attribut Forme).
-	local function etageDe(part)
-		local a = part.Parent
-		while a and a ~= racine do
-			if a:GetAttribute("Forme") ~= nil then
-				return a
-			end
-			a = a.Parent
-		end
-		return nil
-	end
-	local refait = false
-	for _, piece in chemin do
-		refait = refait or etageDe(piece.part) ~= nil
 	end
 
 	-- Longueur du chemin (méthode de la QA : centres des Pas successifs, à plat).
@@ -1677,6 +1802,135 @@ local function verifierCarte(fichier: string)
 	end
 
 	-- Durée : de quoi tenir 8 à 12 minutes (repère, pas un défaut).
+	-- Étages qui tournent et obstacles variés (spec vague 2c, critères 17 à 19), mondes refaits hors A_REFAIRE.
+	if refait then
+		local exempte = A_REFAIRE[monde.id] == true
+		local suffixe = if exempte then " (pas encore imposé : monde dans A_REFAIRE)" else ""
+		local function signaler(message: string)
+			if exempte then
+				print("  (à refaire) " .. message)
+			else
+				defaut(message)
+			end
+		end
+		local parEtage, ordre = {}, {}
+		for _, piece in toutes do
+			local e = etageDe(piece.part)
+			if e then
+				local cle = e:GetFullName()
+				if not parEtage[cle] then
+					parEtage[cle] = { etage = e, pas = {}, coins = {} }
+					table.insert(ordre, cle)
+				end
+				if piece.rang > 0 then
+					table.insert(parEtage[cle].pas, piece)
+				end
+				for _, c in piece.a(0).coins do
+					table.insert(parEtage[cle].coins, c)
+				end
+			end
+		end
+		table.sort(ordre, function(a, b)
+			return (parEtage[a].etage:GetAttribute("Numero") or 0) < (parEtage[b].etage:GetAttribute("Numero") or 0)
+		end)
+		local function centres(liste: { Piece }): { Vector3 }
+			local pts = {}
+			for _, piece in liste do
+				table.insert(pts, piece.part.CFrame.Position)
+			end
+			return pts
+		end
+		local resume = {}
+		for _, cle in ordre do
+			local E = parEtage[cle]
+			table.sort(E.pas, function(a, b)
+				return a.rang < b.rang
+			end)
+			local suites = { E.pas }
+			for _, br in branches do
+				if br.dossier:IsDescendantOf(E.etage) then
+					table.insert(suites, { table.unpack(br.pieces, 2, #br.pieces - 1) }) -- les Bis seules
+				end
+			end
+			local plusLong = 0
+			for _, suite in suites do
+				local corde, de, a = segmentDroit(centres(suite))
+				plusLong = math.max(plusLong, corde)
+				if corde > SEGMENT_MAX then
+					signaler(
+						string.format(
+							"%s : segment droit de %.0f studs de %s à %s (%d au plus, critère 17)",
+							cle,
+							corde,
+							suite[de].part.Name,
+							suite[a].part.Name,
+							SEGMENT_MAX
+						)
+					)
+				end
+			end
+			local r = etirement(E.coins)
+			if r > ETIREMENT_MAX then
+				signaler(
+					string.format(
+						"%s : étage étiré, %.1f fois plus long que large (%d au plus, critère 18)",
+						cle,
+						r,
+						ETIREMENT_MAX
+					)
+				)
+			end
+			table.insert(
+				resume,
+				string.format("%s:%s %.0f/%.1f", E.etage.Name, tostring(E.etage:GetAttribute("Forme")), plusLong, r)
+			)
+		end
+		print(
+			`étages (ligne droite la plus longue en studs / étirement) : {table.concat(resume, " ")}, {SEGMENT_MAX} et {ETIREMENT_MAX} au plus{suffixe}`
+		)
+
+		-- Types d'obstacles du kit sur le chemin : ceux de ses pièces, de ce qui les menace, des vents qu'on traverse.
+		local types = {}
+		local function noter(tag: string)
+			if table.find(TYPES_KIT, tag) then
+				types[tag] = true
+			end
+		end
+		for _, piece in toutes do
+			for _, tag in piece.part:GetTags() do
+				noter(tag)
+			end
+			for _, m in menaces[piece] or {} do
+				noter(m.tag)
+			end
+		end
+		for _, v in vents do
+			for _, liste in listes do
+				for i = 1, #liste - 1 do
+					local a, b = liste[i].a(0), liste[i + 1].a(0)
+					local ca, cb = centre(a), centre(b)
+					for k = 0, 20 do
+						local p = ca:Lerp(cb, k / 20)
+						if seCroisent({ coins = { p, p, p, p }, haut = 0, bas = 0 }, v.f) then
+							noter(OM.TAG_VENT)
+						end
+					end
+				end
+			end
+		end
+		local noms = {}
+		for tag in types do
+			table.insert(noms, tag)
+		end
+		table.sort(noms)
+		print(
+			`types d'obstacles du kit sur le chemin : {#noms} ({table.concat(noms, ", ")}), {TYPES_MIN} au moins{suffixe}`
+		)
+		if #noms < TYPES_MIN then
+			signaler(`{#noms} types d'obstacles du kit sur le chemin, {TYPES_MIN} au moins (critère 19)`)
+		end
+	end
+
 	print(
 		string.format(
 			"%d pièces de chemin, %d checkpoints, %d obstacles mobiles ou mortels",

@@ -46,7 +46,7 @@
     "sortie": "monde/Jungle.rbxm",
     "auteur": "claude",
     "controle": "outils/monde/verifier-mondes.luau",
-    "note": "Monde 5 « Jungle » (Monde = jungle, checkpoints 0..24) : un cénote au cœur d'un temple perdu, en x 9000 ; 10 étages du catalogue outils/monde/Etages.luau (couloir, épingles, îlots, spirale dans le fromager creux, bifurcation, tour du temple…), environ 7 500 studs de chemin, du lac au sanctuaire. Thème Jungle du kit : radeaux qui coulent, troncs qui roulent, lances du temple, plateformes à lianes, plus roues, planches qui s'effondrent et pierres qui disparaissent. Nappes de garde invisibles (Etages.garder) sous les pièces d'où l'on retomberait sur un tronçon déjà franchi. Contrôle : outils/monde/verifier-mondes.luau."
+    "note": "Monde 5 « Jungle » (Monde = jungle, checkpoints 0..24) : un cénote au cœur d'un temple perdu, en x 9000 ; 10 étages du catalogue outils/monde/Etages.luau (couloir, épingles, îlots, spirale dans le fromager creux, bifurcation, tour du temple…) qui font le tour du gouffre en montant, les étages longs en serpentin ou en L (aucune ligne droite de plus de 200 studs), environ 6 500 studs de chemin, du lac au sanctuaire. Thème Jungle du kit : radeaux qui coulent, troncs qui roulent, lances du temple, plateformes à lianes, plus roues, planches qui s'effondrent et pierres qui disparaissent. Nappes de garde invisibles (Etages.garder) sous les pièces d'où l'on retomberait sur un tronçon déjà franchi. Contrôle : outils/monde/verifier-mondes.luau."
   },
   "Glace": {
     "generateur": "outils/monde/Glace.luau",

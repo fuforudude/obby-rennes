@@ -131,6 +131,29 @@ l'annonce en avertissement et n'y place personne (`Parcours.lireCheckpoints`), r
    petit) d'un autre étage que le sien et que celui de son checkpoint, sans zone mortelle entre les deux ; une pièce
    fixe du chemin entre les deux arrête la chute. `Etages.garder(racine, dossier)`, appelé en fin de construction, pose
    les nappes de garde invisibles qui manquent (et fait échouer la génération si aucune ne tient).
+   **Étages qui tournent** (spec vague 2c, critères 17 à 19 ; `verifier-mondes.luau`, sauf pour les mondes encore
+   dans sa liste temporaire `A_REFAIRE`, que chaque agent vide en refaisant son monde) :
+   - *Segment droit* : une suite de pièces consécutives d'un étage (ses `Pas`, ou les `Bis` d'une bifurcation) dont
+     aucun centre ne s'écarte de la corde (premier → dernier centre, à plat) de plus de max(12 studs, corde × tan 5°)
+     est une ligne droite ; sa corde ne dépasse pas **200 studs** (`SEGMENT_MAX`). 12 studs : une file de dalles qui
+     ondule, ou d'îlots à moins de 12 studs de part et d'autre de l'axe, se voit droite d'en haut ; 5° : un arc de
+     moins de 286 studs de rayon tourne de plus de 40° sur 200 studs, il se voit.
+   - *Étirement* : pour chaque direction du plan (tous les 2°), étendue au sol de l'étage (emprises de ses `Pas` et
+     `Bis`) divisée par son étendue dans la direction perpendiculaire ; le plus grand rapport ne dépasse pas **4**
+     (`ETIREMENT_MAX`). Mesuré en vague 2b : spirales, tours et épingles de 1,1 à 2,6, étages en ligne de 6,4 à 38 ; un
+     L, un Z ou un U de tronçons d'au plus 130 studs reste sous 3,5.
+   - *Obstacles* : au moins **7 types** d'obstacles du kit sur le chemin (les 14 tags du cœur et des thèmes, comptés
+     sur les pièces `Pas` et `Bis`, sur ce qui les menace, et sur les vents que traversent leurs sauts), ceux du thème
+     compris, chacun présenté seul d'abord (critère 13).
+   - Les étages longs (couloir, îlots, bifurcation) se construisent avec un **plan** (`outils/monde/Etages.luau`,
+     en-tête) : `plan = "L" | "Z" | "U" | "S"` (serpentin) avec `longueur` et `sensPlan` (+1 : premier virage à
+     droite), ou une table `{ longueur, angle, longueur, … }` (angle en degrés, positif à droite). Tronçons droits de
+     50 à `Etages.TRONCON_MAX` (130) studs, virages de `rayonVirage` (16) studs ; la génération échoue au-delà. Une
+     bifurcation porte sa fourche sur son premier tronçon (corde d'au plus 180 en plus des 130). Un plan « S » progresse
+     de côté (vers `sensPlan`), ses tronçons allant et venant dans l'axe de `cap` : choisir `cap` perpendiculaire à la
+     direction où l'étage doit avancer. Exemple : la Jungle (anneau de dix étages autour du gouffre).
+   - Dans un monde refait, les étages du contrôle de zigzag (au moins 6, chacun 4 studs plus haut en moyenne que le
+     précédent) sont ses dossiers d'étage, dans l'ordre du chemin : les demi-tours d'un étage qui tourne n'en sont pas.
 4. **Obstacles** : tags et attributs de `kit/docs/contrats-kit.md` ; `verifier-mondes.luau` les lit par les fonctions
    du kit. Un geyser se pose sur la pièce de départ du saut qu'il porte (pied de la colonne au ras de son dessus) ; un
    sol glissant à l'arrivée d'un saut doit être assez long pour s'y arrêter ; une plateforme qui coule se juge depuis

@@ -19,17 +19,19 @@
 --   noyées, branches tendues au-dessus du vide, braseros des balises, vasques des radeaux suspendus ;
 -- - petit : lianes, nénuphars, roseaux, troncs flottants, champignons lumineux, fougères, papillons, lucioles, oiseaux.
 --
--- Les étages (24 étapes, Etages.luau ; « forme » = attribut Forme du dossier Etage<n>) :
---   1 couloir      le lac, au ras de l'eau (radeau puis tronc, chacun seul)       étapes 1-3
---   2 épingles     la rampe des racines (planches qui s'effondrent, pierres de lune) 4-5
---   3 îlots        les îlots suspendus (plateformes à lianes, combinaisons)          6-8
---   4 spirale      LE FROMAGER CREUX, passage marquant : on monte dans l'arbre        9-11
---   5 bifurcation  la statue : tour long et sûr, ou tout droit sous les lances       12-13
---   6 tour         la première tour du temple, sauts courts                          14-15
---   7 couloir      la galerie des gardiens (lances et troncs combinés)               16-18
---   8 épingles     les marches d'or                                                  19-20
---   9 tour         la tour des singes                                                21-22
---  10 îlots        DÉFI FINAL : les jardins du sanctuaire, tout combiné et durci     23-24
+-- Les étages (24 étapes, Etages.luau ; « forme » = attribut Forme du dossier Etage<n>). Vague 2c : les étages longs
+-- tournent (plan « S » serpentin, ou L de la bifurcation : aucune ligne droite de plus de 200 studs), et les dix étages
+-- font le tour du gouffre en montant, autour du lac (vue d'en haut : un anneau, sud, est, nord, puis ouest) :
+--   1 couloir      le lac, au ras de l'eau (radeau puis tronc, chacun seul)        serpentin  étapes 1-3
+--   2 épingles     la rampe des racines (planches qui s'effondrent, pierres de lune)            4-5
+--   3 îlots        les îlots suspendus (plateformes à lianes, combinaisons)       serpentin        6-8
+--   4 spirale      LE FROMAGER CREUX, passage marquant : on monte dans l'arbre                  9-11
+--   5 bifurcation  la statue : tour long et sûr, ou tout droit sous les lances   en L            12-13
+--   6 tour         la première tour du temple, sauts courts                                     14-15
+--   7 couloir      la galerie des gardiens (lances et troncs combinés)            serpentin       16-18
+--   8 épingles     les marches d'or                                                             19-20
+--   9 tour         la tour des singes                                                           21-22
+--  10 îlots        DÉFI FINAL : les jardins du sanctuaire, tout combiné et durci serpentin       23-24
 -- Lettres des recettes : d dalle · l poutre · R radeau qui coule (Coulant) · T dalle balayée par un tronc qui roule
 -- (Rouleau) · S dalle sous les lances du temple (Marteau) · P plateforme à lianes (PlateformeMobile) · M roue qui tourne
 -- (Helice) · E planches qui s'effondrent (Effondrable) · B pierre qui disparaît (BlocRythme).
@@ -1098,9 +1100,11 @@ return function(R, biblio)
 	local ETAGES = {
 		{
 			forme = "couloir",
-			cap = X,
-			longueur = 760,
-			montee = 8,
+			cap = -Z,
+			plan = "S",
+			sensPlan = 1,
+			longueur = 600,
+			montee = 40,
 			etapes = {
 				{ nom = "Le gué", recette = "ddRddl", d = 0.05 },
 				{ nom = "Troncs à la dérive", recette = "dldTdd", d = 0.1 },
@@ -1112,7 +1116,7 @@ return function(R, biblio)
 			largeur = 58,
 			branches = 4,
 			ecart = 24,
-			sens = -1,
+			sens = 1,
 			montee = 50,
 			etapes = {
 				{ nom = "La rampe des racines", recette = "ddEdd", d = 0.2 },
@@ -1121,11 +1125,14 @@ return function(R, biblio)
 		},
 		{
 			forme = "ilots",
-			cap = -X,
-			longueur = 760,
+			cap = X,
+			plan = "S",
+			sensPlan = -1,
+			longueur = 600,
 			largeur = 28,
 			pas = 26,
-			montee = 10,
+			relief = 3,
+			montee = 40,
 			etapes = {
 				{ nom = "Les îlots", recette = "ddPdd", d = 0.3 },
 				{ nom = "Lianes", recette = "dBdPdBd", d = 0.34 },
@@ -1135,10 +1142,11 @@ return function(R, biblio)
 		{
 			forme = "spirale",
 			role = "PassageMarquant",
+			cap = -Z,
 			rayon = 34,
-			tours = 3.5,
+			tours = 4,
 			sens = 1,
-			montee = 66,
+			montee = 76,
 			etapes = {
 				{ nom = "Le fromager creux", recette = "ddMdd", d = 0.4 },
 				{ nom = "Le cœur de l'arbre", recette = "dEdBdMd", d = 0.45 },
@@ -1147,12 +1155,12 @@ return function(R, biblio)
 		},
 		{
 			forme = "bifurcation",
-			cap = X,
-			longueur = 760,
+			cap = -Z,
+			plan = { 200, -90, 130 },
 			corde = 150,
-			ampleur = 60,
-			sens = -1, -- la boucle passe côté -Z, loin des îlots, 70 studs plus bas
-			montee = 10,
+			ampleur = 80,
+			sens = -1,
+			montee = 30,
 			risque = "SBSBS",
 			etapes = {
 				{ nom = "La fourche", recette = "dRdPd", d = 0.5 },
@@ -1173,10 +1181,11 @@ return function(R, biblio)
 		},
 		{
 			forme = "couloir",
-			cap = -X,
-			virage = 32, -- un large virage : la galerie passe loin au-dessus de la boucle de la fourche
-			longueur = 760,
-			montee = 8,
+			cap = Z,
+			plan = "S",
+			sensPlan = 1,
+			longueur = 600,
+			montee = 40,
 			etapes = {
 				{ nom = "La galerie des gardiens", recette = "dSdTdS", d = 0.62 },
 				{ nom = "Éboulis de troncs", recette = "dTdPdTd", d = 0.66 },
@@ -1191,7 +1200,7 @@ return function(R, biblio)
 			sens = 1,
 			montee = 50,
 			etapes = {
-				{ nom = "Les marches d'or", recette = "dEdBdS", d = 0.72 },
+				{ nom = "Les marches d'or", recette = "dSdEdBd", d = 0.72 },
 				{ nom = "Lianes folles", recette = "dPdEdP", d = 0.76 },
 			},
 		},
@@ -1210,21 +1219,23 @@ return function(R, biblio)
 		{
 			forme = "ilots",
 			role = "DefiFinal",
-			cap = X,
-			virage = 16,
-			longueur = 760,
+			cap = -X,
+			plan = "S",
+			sensPlan = -1,
+			longueur = 640,
 			largeur = 30,
 			pas = 24,
-			montee = 12,
+			relief = 3,
+			montee = 40,
 			etapes = {
-				{ nom = "Les jardins du sanctuaire", recette = "dRRPdSdMdT", d = 0.9 },
+				{ nom = "Les jardins du sanctuaire", recette = "dRRPdSdMddT", d = 0.9 },
 				{ nom = "Le dernier gardien", recette = "dBBdSdPdTdMdS", d = 0.97 },
 			},
 		},
 	}
 	local ARRIVEE = "Cœur du temple"
 
-	local x0, z0 = CX - 400, CZ + 150
+	local x0, z0 = CX - 300, CZ + 250
 	local res = Etages.construire({
 		racine = dChemin,
 		monde = ID,
