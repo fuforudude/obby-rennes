@@ -1026,7 +1026,8 @@ return function(R, biblio)
 				if u1.Magnitude > 0 and u2.Magnitude > 0 and u1.Unit:Dot(u2.Unit) < -0.2 then
 					-- Un demi-tour : la racine descend du centre du virage.
 					local centre = Vector3.new((a.x + c.x) / 2, b.haut - 6, (a.z + c.z) / 2)
-					if loinDe(pts, centre.X, centre.Y, centre.Z, 2.5, 30, 10) then
+					-- 7 studs de marge : la roche sous une dalle déborde de son emprise, et la racine a son épaisseur.
+					if loinDe(pts, centre.X, centre.Y, centre.Z, 7, 30, 10) then
 						Pieces.entre(
 							m,
 							"Racine",
@@ -1101,9 +1102,8 @@ return function(R, biblio)
 		{
 			forme = "couloir",
 			cap = -Z,
-			plan = "S",
-			sensPlan = 1,
-			longueur = 600,
+			-- Serpentin qui finit de côté (vers l'est) : les épingles (cap sud) partent par un virage.
+			plan = { 110, 90, 50, 90, 70, -90, 50, -90, 100, 90, 70 },
 			montee = 40,
 			etapes = {
 				{ nom = "Le gué", recette = "ddRddl", d = 0.05 },
@@ -1113,6 +1113,7 @@ return function(R, biblio)
 		},
 		{
 			forme = "epingles",
+			cap = -Z, -- on y entre par un virage (l'étage 1 finit vers l'est)
 			largeur = 58,
 			branches = 4,
 			ecart = 24,
@@ -1126,9 +1127,8 @@ return function(R, biblio)
 		{
 			forme = "ilots",
 			cap = X,
-			plan = "S",
-			sensPlan = -1,
-			longueur = 600,
+			-- Serpentin aux deux derniers tronçons raccourcis : même sortie, la spirale part d'un virage.
+			plan = { 120, -90, 120, -90, 80, 90, 120, 90, 80 },
 			largeur = 28,
 			pas = 26,
 			relief = 3,
@@ -1156,7 +1156,7 @@ return function(R, biblio)
 		{
 			forme = "bifurcation",
 			cap = -Z,
-			plan = { 200, -90, 130 },
+			plan = { 200, -90, 90 }, -- dernier tronçon court : la tour part d'un virage
 			corde = 150,
 			ampleur = 80,
 			sens = -1,
@@ -1169,6 +1169,7 @@ return function(R, biblio)
 		},
 		{
 			forme = "tour",
+			cap = -Z, -- on y entre par un virage
 			approche = 34,
 			rayon = 15,
 			tours = 2.25,
@@ -1182,9 +1183,8 @@ return function(R, biblio)
 		{
 			forme = "couloir",
 			cap = Z,
-			plan = "S",
-			sensPlan = 1,
-			longueur = 600,
+			-- Serpentin (nord, ouest, sud, ouest, nord) aux deux derniers tronçons raccourcis : même sortie.
+			plan = { 120, 90, 120, 90, 60, -90, 120, -90, 60 },
 			montee = 40,
 			etapes = {
 				{ nom = "La galerie des gardiens", recette = "dSdTdS", d = 0.62 },
@@ -1194,6 +1194,7 @@ return function(R, biblio)
 		},
 		{
 			forme = "epingles",
+			cap = X, -- de travers : virage à l'entrée (la galerie finit vers le nord) et à la sortie
 			largeur = 58,
 			branches = 4,
 			ecart = 24,
@@ -1206,6 +1207,7 @@ return function(R, biblio)
 		},
 		{
 			forme = "tour",
+			cap = -Z, -- on y entre par un virage
 			approche = 34,
 			rayon = 15,
 			tours = 2.25,

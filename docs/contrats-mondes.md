@@ -139,6 +139,13 @@ l'annonce en avertissement et n'y place personne (`Parcours.lireCheckpoints`), r
      est une ligne droite ; sa corde ne dépasse pas **200 studs** (`SEGMENT_MAX`). 12 studs : une file de dalles qui
      ondule, ou d'îlots à moins de 12 studs de part et d'autre de l'axe, se voit droite d'en haut ; 5° : un arc de
      moins de 286 studs de rayon tourne de plus de 40° sur 200 studs, il se voit.
+   - *D'un étage au suivant* (relecture du 2026-12-18, décision de Titouan « les casser ») : la même mesure sur le
+     chemin `Pas` entier, dans l'ordre, frontières d'étages comprises, avec une tolérance plafonnée :
+     min(max(12, corde × tan 5°), **20 studs**) (`SEGMENT_ECART_MAX`) ; sa corde ne dépasse pas non plus **200 studs**.
+     Sans plafond, une bande d'étages alignés le long d'un mur se voit « droite » sur 1 120 studs. Le joueur tourne
+     donc en passant d'un étage au suivant (virage d'entrée, dernier tronçon court ou de travers). Le chemin risqué
+     d'une bifurcation (fourche, `Bis`, sortie de la jonction) n'est pas jugé par cette mesure (exception décidée par
+     Titouan) ; la mesure par étage, plus stricte au-delà de 228 studs de corde, reste en place et juge aussi les `Bis`.
    - *Étirement* : pour chaque direction du plan (tous les 2°), étendue au sol de l'étage (emprises de ses `Pas` et
      `Bis`) divisée par son étendue dans la direction perpendiculaire ; le plus grand rapport ne dépasse pas **4**
      (`ETIREMENT_MAX`). Mesuré en vague 2b : spirales, tours et épingles de 1,1 à 2,6, étages en ligne de 6,4 à 38 ; un

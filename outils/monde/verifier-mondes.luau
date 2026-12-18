@@ -54,7 +54,8 @@
 -- - Chemin replié : deux pièces Pas qui ne se suivent pas ne se superposent pas (le centre de l'une à CORPS_CHUTE de
 --   l'emprise de l'autre, dessus à moins d'HAUTEUR_CORPS l'un de l'autre).
 -- - Étages qui tournent (mondes refaits, spec vague 2c, critères 17 à 19 ; docs/contrats-mondes.md) :
---   aucune ligne droite de plus de SEGMENT_MAX studs dans un étage, aucun étage étiré au-delà d'ETIREMENT_MAX, au moins
+--   aucune ligne droite de plus de SEGMENT_MAX studs dans un étage, ni sur le chemin Pas entier d'un étage au suivant
+--   (tolérance plafonnée à SEGMENT_ECART_MAX), aucun étage étiré au-delà d'ETIREMENT_MAX, au moins
 --   TYPES_MIN types d'obstacles du kit sur le chemin. Dans un monde refait, les étages du zigzag sont ses dossiers
 --   d'étage (un étage qui tourne fait des demi-tours sans changer d'étage).
 -- Code de sortie 1 au moindre défaut.
@@ -117,6 +118,12 @@ local SEGMENT_MAX = 200 -- studs : « environ 200 », décision de Titouan (vagu
 -- une ligne droite vue d'en haut ; un arc de moins de 286 studs de rayon tourne de plus de 40° sur 200 studs, il se voit.
 local SEGMENT_ECART = 12
 local SEGMENT_ANGLE = math.rad(5)
+-- Chemin entier (relecture du 2026-12-18, décision de Titouan « les casser ») : la même mesure sur toutes les pièces
+-- Pas dans l'ordre, frontières d'étages comprises, tolérance plafonnée à SEGMENT_ECART_MAX. Sans plafond, une bande
+-- d'étages alignés le long d'un mur (dalles à 30 studs de part et d'autre de l'axe) se voit « droite » sur 1 120 studs ;
+-- 20 studs : une file qui garde le même cap d'un étage au suivant. Le chemin risqué d'une bifurcation n'est pas jugé
+-- (exception décidée par Titouan : c'est un raccourci).
+local SEGMENT_ECART_MAX = 20
 -- Étirement d'un étage : max, sur les directions du plan (tous les 2°), de son étendue au sol dans cette direction
 -- divisée par son étendue dans la direction perpendiculaire (emprises des pièces Pas et Bis : le rapport des côtés de
 -- son rectangle englobant le mieux orienté). Un L, un Z ou un U de tronçons d'au plus 130 studs mesure 1 à 3,5 ; un
@@ -133,8 +140,9 @@ local TYPES_KIT = {
 	OM.TAG_EFFONDRABLE,
 	table.unpack(MECANIQUES_THEMES),
 }
---- La plus longue ligne droite d'une suite de points (à plat) : corde, et rangs de ses deux bouts.
-local function segmentDroit(points: { Vector3 }): (number, number, number)
+--- La plus longue ligne droite d'une suite de points (à plat) : corde, et rangs de ses deux bouts. `ecartMax` plafonne la
+--- tolérance (chemin entier).
+local function segmentDroit(points: { Vector3 }, ecartMax: number?): (number, number, number)
 	local meilleure, de, a = 0, 1, 1
 	for i = 1, #points do
 		for j = i + 1, #points do
@@ -143,7 +151,7 @@ local function segmentDroit(points: { Vector3 }): (number, number, number)
 			if corde <= meilleure then
 				continue
 			end
-			local tol = math.max(SEGMENT_ECART, corde * math.tan(SEGMENT_ANGLE))
+			local tol = math.min(math.max(SEGMENT_ECART, corde * math.tan(SEGMENT_ANGLE)), ecartMax or math.huge)
 			local ux, uz = (q.X - p.X) / corde, (q.Z - p.Z) / corde
 			local droit = true
 			for k = i + 1, j - 1 do
@@ -192,6 +200,13 @@ do -- les contrôles ne sont pas creux : une file droite, un L, un rectangle tou
 	end)
 	assert(math.abs(segmentDroit(file) - 300) < 1, "segment droit : file de 300 studs")
 	assert(segmentDroit(l) < 160, `segment droit : L de deux tronçons de 140 ({segmentDroit(l)})`)
+	-- Plafond : une bande de 600 studs qui ondule de ±25 est droite sans plafond (tolérance 52), pas avec (20).
+	local bande = {}
+	for k = 0, 30 do
+		table.insert(bande, Vector3.new(k * 20, 0, if k % 2 == 0 then 25 else -25))
+	end
+	assert(segmentDroit(bande) > 590, "segment droit : bande ondulée sans plafond")
+	assert(segmentDroit(bande, SEGMENT_ECART_MAX) < 100, "segment droit : bande ondulée, tolérance plafonnée")
 	local rect = {}
 	for _, c in { { -50, -10 }, { 50, -10 }, { 50, 10 }, { -50, 10 } } do
 		local a = math.rad(30)
@@ -1837,7 +1852,6 @@ local function verifierCarte(fichier: string)
 		print(`chutes sur un tronçon franchi : {nbChutes}`)
 	end
 
-	-- Durée : de quoi tenir 8 à 12 minutes (repère, pas un défaut).
 	-- Étages qui tournent et obstacles variés (spec vague 2c, critères 17 à 19), mondes refaits.
 	if refait then
 		local parEtage, ordre = {}, {}
@@ -1915,6 +1929,28 @@ local function verifierCarte(fichier: string)
 		print(
 			`étages (ligne droite la plus longue en studs / étirement) : {table.concat(resume, " ")}, {SEGMENT_MAX} et {ETIREMENT_MAX} au plus`
 		)
+		-- Chemin entier, frontières d'étages comprises (pièces Pas seules : voir SEGMENT_ECART_MAX).
+		local corde, de, a = segmentDroit(centres(chemin), SEGMENT_ECART_MAX)
+		print(
+			string.format(
+				"ligne droite la plus longue sur le chemin entier : %.0f studs (Pas%d à Pas%d), %d au plus",
+				corde,
+				de,
+				a,
+				SEGMENT_MAX
+			)
+		)
+		if corde > SEGMENT_MAX then
+			defaut(
+				string.format(
+					"chemin entier : segment droit de %.0f studs de %s à %s, d'un étage au suivant (%d au plus, critère 17)",
+					corde,
+					chemin[de].part.Name,
+					chemin[a].part.Name,
+					SEGMENT_MAX
+				)
+			)
+		end
 
 		-- Types d'obstacles du kit sur le chemin : ceux de ses pièces, de ce qui les menace, des vents qu'on traverse.
 		local types = {}
@@ -1938,7 +1974,10 @@ local function verifierCarte(fichier: string)
 					local ca, cb = centre(a), centre(b)
 					for k = 0, 20 do
 						local p = ca:Lerp(cb, k / 20)
-						if seCroisent({ coins = { p, p, p, p }, haut = 0, bas = 0 }, v.f) then
+						-- Les coins sont à plat : la hauteur des pieds suit celle des dessus, le corps doit être dans le vent.
+						local y = a.haut + (b.haut - a.haut) * k / 20
+						local dedans = v.mn.Y <= y + HAUTEUR_CORPS and v.mx.Y >= y
+						if dedans and seCroisent({ coins = { p, p, p, p }, haut = 0, bas = 0 }, v.f) then
 							noter(OM.TAG_VENT)
 						end
 					end
@@ -1956,6 +1995,7 @@ local function verifierCarte(fichier: string)
 		end
 	end
 
+	-- Durée : de quoi tenir 8 à 12 minutes (repère, pas un défaut).
 	print(
 		string.format(
 			"%d pièces de chemin, %d checkpoints, %d obstacles mobiles ou mortels",

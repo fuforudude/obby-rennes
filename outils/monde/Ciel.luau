@@ -607,9 +607,9 @@ return function(R, biblio)
 		{
 			forme = "ilots",
 			cap = -Z,
-			plan = "S",
-			sensPlan = 1,
-			longueur = 600,
+			-- Serpentin (sud, est, nord, est, sud) aux deux derniers tronçons raccourcis : même sortie, et la file
+			-- qui entre dans l'étage 2 reste sous les 200 studs (ligne droite du chemin entier, relecture du 2026-12-18).
+			plan = { 120, 90, 120, 90, 80, -90, 120, -90, 80 },
 			largeur = 26,
 			pas = 26,
 			relief = 3,
@@ -623,10 +623,9 @@ return function(R, biblio)
 		{
 			forme = "couloir",
 			cap = Z,
-			virage = 20,
-			plan = "S",
-			sensPlan = -1,
-			longueur = 600,
+			virage = 26, -- assez large pour que le chemin qui remonte reste hors de portée de la fin de l'étage 1
+			-- Serpentin qui finit de côté (vers l'est) : les épingles (cap nord) partent par un virage, même départ.
+			plan = { 120, -90, 50, -90, 105, 90, 50, 90, 120, -90, 53 },
 			montee = 10,
 			etapes = {
 				{ nom = "Courants d'air", recette = "ddVddd", d = 0.18 },
@@ -650,7 +649,7 @@ return function(R, biblio)
 		{
 			forme = "bifurcation",
 			cap = Z,
-			plan = { 200, 90, 110, -90, 110 },
+			plan = { 200, 90, 110, -90, 90 },
 			corde = 150,
 			ampleur = 60,
 			sens = -1,
@@ -664,11 +663,11 @@ return function(R, biblio)
 		{
 			forme = "spirale",
 			role = "PassageMarquant",
-			cap = Z,
+			cap = X, -- on y entre par un virage (l'étage 4 finit vers le nord), et l'on en ressort vers l'est
 			rayon = 34,
-			tours = 3.25,
+			tours = 3.5,
 			sens = 1,
-			montee = 66,
+			montee = 71, -- 20 studs par tour, comme avant le demi-tour de plus : les cloches passent sous la spire suivante
 			etapes = {
 				{ nom = "L'œil du cyclone", recette = "ddGdd", d = 0.42 },
 				{ nom = "Le mur de l'orage", recette = "dTdddBdGd", d = 0.46 },
@@ -678,9 +677,8 @@ return function(R, biblio)
 		{
 			forme = "couloir",
 			cap = Z,
-			plan = "S",
-			sensPlan = 1,
-			longueur = 660,
+			-- Serpentin qui finit vers le nord : le phare (cap ouest) part par un virage.
+			plan = { 110, 90, 110, 90, 110, -90, 110, -90, 60 },
 			montee = 10,
 			etapes = {
 				{ nom = "Le courant-jet", recette = "dTdTdVd", d = 0.55 },
@@ -690,6 +688,7 @@ return function(R, biblio)
 		},
 		{
 			forme = "tour",
+			cap = -X,
 			approche = 34,
 			rayon = 18,
 			tours = 2.25,
@@ -703,9 +702,7 @@ return function(R, biblio)
 		{
 			forme = "ilots",
 			cap = -X,
-			plan = "S",
-			sensPlan = 1,
-			longueur = 640,
+			plan = { 130, 90, 50, 90, 50, -90, 110, -90, 130, 90, 60 },
 			largeur = 28,
 			pas = 24,
 			relief = 3,
@@ -717,6 +714,7 @@ return function(R, biblio)
 		},
 		{
 			forme = "epingles",
+			cap = -X, -- de travers : virage à l'entrée (l'archipel finit vers le sud) et à la sortie (le défi part au nord)
 			largeur = 60,
 			branches = 4,
 			ecart = 26,

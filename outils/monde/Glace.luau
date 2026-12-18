@@ -875,9 +875,9 @@ return function(R, biblio)
 			-- Côte ouest du fjord, vers le fond (+Z) : un serpentin de plaques sur la mer.
 			forme = "ilots",
 			cap = X,
-			plan = "S",
-			sensPlan = 1,
-			longueur = 720,
+			-- Serpentin (est, nord, ouest, nord, est, nord) au dernier tronçon court (les deux autres vers le nord
+			-- allongés) : la file qui entre dans l'étage 2 reste sous les 200 studs.
+			plan = { 120, 90, 130, 90, 120, -90, 130, -90, 120, 90, 80 },
 			largeur = 24,
 			pas = 26,
 			relief = 2,
@@ -891,9 +891,7 @@ return function(R, biblio)
 		{
 			forme = "couloir",
 			cap = -X,
-			plan = "S",
-			sensPlan = -1,
-			longueur = 720,
+			plan = { 120, -90, 130, -90, 120, 90, 130, 90, 120, -90, 90 }, -- dernier tronçon court
 			montee = 10,
 			etapes = {
 				{ nom = "Le front du glacier", recette = "ddvddld", d = 0.18 },
@@ -905,6 +903,7 @@ return function(R, biblio)
 			-- Au fond du fjord (+Z), d'ouest en est : sérac, lacets, grotte bleue, glacier fendu.
 			forme = "spirale",
 			cap = X,
+			virage = 8, -- virage serré à l'entrée : la file de la côte ne se prolonge pas dans la spirale
 			rayon = 30,
 			tours = 3,
 			sens = 1,
@@ -945,7 +944,7 @@ return function(R, biblio)
 		{
 			forme = "bifurcation",
 			cap = X,
-			plan = { 200, -90, 130 },
+			plan = { 200, -90, 90 }, -- dernier tronçon court : la côte est part d'un virage
 			corde = 150,
 			ampleur = 56,
 			sens = 1, -- le grand tour passe côté falaise, loin de la grotte
@@ -976,9 +975,7 @@ return function(R, biblio)
 		{
 			forme = "couloir",
 			cap = -X,
-			plan = "S",
-			sensPlan = 1,
-			longueur = 480,
+			plan = { 120, 90, 130, 90, 120, -90, 80 }, -- dernier tronçon court : les épingles partent d'un virage
 			montee = 10,
 			etapes = {
 				{ nom = "La crête des blizzards", recette = "dvdCdbbdv", d = 0.72 },
@@ -988,6 +985,7 @@ return function(R, biblio)
 		{
 			forme = "epingles",
 			cap = -X,
+			virage = 8, -- virage serré à l'entrée
 			largeur = 56,
 			branches = 4,
 			ecart = 24,

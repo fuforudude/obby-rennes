@@ -404,23 +404,6 @@ return function(R, biblio)
 					t.arc(E / 2, signe * math.pi, math.pi * E / 2 * parStud)
 				end
 			end
-		elseif forme == "bifurcation" then
-			local L, C, Wb, sens = def.longueur, def.corde, def.ampleur or 40, def.sens or 1
-			local a, u = t.points[#t.points], t.cap
-			local v = cote(u, sens)
-			local pts = {}
-			local n = math.ceil(C / 3)
-			for k = 1, n do
-				local f = k / n
-				-- Le chemin sûr part de côté (racine du sinus) : loin du chemin risqué dès la fourche.
-				local lat = Wb * math.sqrt(math.sin(math.pi * f))
-				table.insert(pts, a + u * (C * f) + v * lat + Vector3.new(0, M * C / L * f, 0))
-			end
-			t.par(pts)
-			geometrie.jonction = t.longueur
-			t.cap = u
-			t.droit(L - C, M * (L - C) / L)
-			t.borner(geometrie.jonction + 24, t.longueur)
 		else
 			error(`forme d'étage inconnue « {tostring(forme)} » (Etages.FORMES)`)
 		end

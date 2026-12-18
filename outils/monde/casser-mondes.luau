@@ -30,18 +30,22 @@
 --   formes-pauvres     les étages marqués couloir, îlots, spirale tour à tour -> verifier-mondes : « 3 formes d'étage »
 --   sauts-identiques   Pas009 à Pas012 alignés sur Pas008, même taille, même vide -> verifier-mondes : « sauts identiques »
 --   bifurcation-raccourci la dernière pièce Bis posée à la place du checkpoint suivant (0,2 stud dessous) -> verifier-mondes :
---                      « checkpoint 12 (Pas200) sautable »
+--                      « checkpoint 12 (Pas191) sautable »
 --   chute-etage        Pas010 (étage 1) déplacée 20 studs sous une dalle de l'étage 3 -> verifier-mondes :
 --                      « chute sur un tronçon franchi »
 --   bis-vent           un vent de 13 studs/s sur Bis006 du chemin risqué -> verifier-mondes : « vent de 13 studs/s sur »
 --   jonction-repliee   la deuxième pièce après la jonction posée sur elle (le défaut corrigé en vague 2c) ->
---                      verifier-mondes : « Pas198 et Pas200, qui ne se suivent pas, se superposent »
+--                      verifier-mondes : « Pas189 et Pas191, qui ne se suivent pas, se superposent »
 -- Étages qui tournent et obstacles variés (spec vague 2c, critères 17 à 19), sur monde/Jungle.rbxm :
 --   segment-droit      les pièces de l'étage 1 remises en file (mêmes écarts, tout droit) -> verifier-mondes :
 --                      « Etage1 : segment droit de »
 --   etage-etire        l'étage 4 (spirale) étiré 8 fois en x       -> verifier-mondes : « Etage4 : étage étiré »
 --   obstacles-pauvres  roues et pierres qui disparaissent devenues des dalles fixes -> verifier-mondes :
 --                      « 5 types d'obstacles du kit sur le chemin »
+-- D'un étage au suivant (relecture du 2026-12-18, décision de Titouan « les casser »), sur monde/Usine.rbxm :
+--   entre-etages       les 130 derniers studs de l'étage 1 et les 200 premiers de l'étage 2 remis en file (la fin de
+--                      l'un et le début de l'autre alignés, chacun sous 200 studs) -> verifier-mondes :
+--                      « chemin entier : segment droit de »
 -- Le fichier écrit est jetable ; on le passe en premier argument au contrôle.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -84,6 +88,7 @@ local SOURCES = {
 	["segment-droit"] = "monde/Jungle.rbxm",
 	["etage-etire"] = "monde/Jungle.rbxm",
 	["obstacles-pauvres"] = "monde/Jungle.rbxm",
+	["entre-etages"] = "monde/Usine.rbxm",
 }
 local source = SOURCES[panne]
 assert(source, `panne « {panne} » inconnue (voir l'en-tête de ce fichier)`)
@@ -110,8 +115,9 @@ local function bloc(nom: string, cf, taille)
 	p.Parent = modele
 	return p
 end
--- La première plateforme mobile dont la pièce d'avant sur le chemin est fixe.
-local function plateformeEtAvant()
+-- La première plateforme mobile dont la pièce d'avant sur le chemin est fixe (et, si `alignee`, à 10° au plus d'un axe
+-- d'elle : un mur en travers du saut reste alors hors de la course de la plateforme, boîtes englobantes comprises).
+local function plateformeEtAvant(alignee: boolean?)
 	local parNom = {}
 	for _, d in modele:GetDescendants() do
 		if d.Name:match("^Pas%d+$") then
@@ -123,7 +129,11 @@ local function plateformeEtAvant()
 		if not p then
 			break
 		end
-		if p:HasTag("PlateformeMobile") and avant and #avant:GetTags() == 0 then
+		local d = avant and p.CFrame.Position - avant.CFrame.Position
+		local axe = d
+			and math.min(math.abs(d.X), math.abs(d.Z))
+				<= math.tan(math.rad(10)) * math.max(math.abs(d.X), math.abs(d.Z))
+		if p:HasTag("PlateformeMobile") and avant and #avant:GetTags() == 0 and (axe or not alignee) then
 			return p, avant
 		end
 	end
@@ -228,7 +238,7 @@ local pannes: { [string]: () -> string } = {
 		return `un pilier fixe au bout de la course de {p.Name}`
 	end,
 	["mur-mobile"] = function()
-		local p, avant = plateformeEtAvant()
+		local p, avant = plateformeEtAvant(true)
 		local a, b = avant.CFrame.Position, p.CFrame.Position
 		local haut = math.max(a.Y + avant.Size.Y / 2, b.Y + p.Size.Y / 2)
 		local milieu = Vector3.new((a.X + b.X) / 2, haut + 13, (a.Z + b.Z) / 2)
@@ -502,6 +512,50 @@ local pannes: { [string]: () -> string } = {
 			end
 		end
 		return `{n} roues et pierres qui disparaissent devenues fixes`
+	end,
+	["entre-etages"] = function()
+		-- Le virage du passage effacé : les pièces de part et d'autre de la frontière posées sur la corde de leurs deux
+		-- bouts, à leur hauteur, dans l'ordre et aux mêmes proportions d'écart.
+		local function aPlat(a, b)
+			return math.sqrt((a.X - b.X) ^ 2 + (a.Z - b.Z) ^ 2)
+		end
+		local fin, debut = pasDeLEtage(1), pasDeLEtage(2)
+		local liste = {}
+		local s = 0
+		for k = #fin, 2, -1 do
+			s += aPlat(fin[k].CFrame.Position, fin[k - 1].CFrame.Position)
+			if s > 130 then
+				break
+			end
+			table.insert(liste, 1, fin[k - 1])
+		end
+		table.insert(liste, fin[#fin])
+		s = 0
+		for k = 1, #debut - 1 do
+			table.insert(liste, debut[k])
+			s += aPlat(debut[k].CFrame.Position, debut[k + 1].CFrame.Position)
+			if s > 200 then
+				break
+			end
+		end
+		local avant, cumul = {}, { 0 }
+		for k, p in liste do
+			avant[k] = p.CFrame.Position
+			if k > 1 then
+				cumul[k] = cumul[k - 1] + aPlat(avant[k], avant[k - 1])
+			end
+		end
+		local a, b, total = avant[1], avant[#liste], cumul[#liste]
+		for k = 2, #liste - 1 do
+			local f = cumul[k] / total
+			deplacer(liste[k], Vector3.new(a.X + (b.X - a.X) * f - avant[k].X, 0, a.Z + (b.Z - a.Z) * f - avant[k].Z))
+		end
+		return string.format(
+			"%s à %s (fin de l'étage 1, début de l'étage 2) remis en file sur %.0f studs",
+			liste[1].Name,
+			liste[#liste].Name,
+			aPlat(a, b)
+		)
 	end,
 }
 

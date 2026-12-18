@@ -226,7 +226,7 @@ const cassees = [
   ["casser-mondes", "preavis-court", "verifier-mondes", ["Geyser aux attributs refusés par le jeu"], "seul"],
   ["casser-mondes", "coulant-checkpoint", "verifier-mondes", ["checkpoint sur une pièce qui bouge"], "seul"],
   ["casser-mondes", "coulant-profond", "verifier-mondes", ["saut Pas010 -> Pas011 impossible"], "seul"],
-  ["casser-mondes", "glace-courte", "verifier-mondes", ["sol glissant de 11.3 studs dans le sens du saut"], "seul"],
+  ["casser-mondes", "glace-courte", "verifier-mondes", ["sol glissant de 8.5 studs dans le sens du saut"], "seul"],
   ["casser-mondes", "zigzag", "verifier-mondes", ["zigzag : 4 étages", "pas par le checkpoint 24"]],
   // Mondes refaits avec le catalogue des étages (outils/monde/Etages.luau, spec vague 2b) : tous les mondes à parcours,
   // pannes fabriquées sur la Jungle.
@@ -237,16 +237,16 @@ const cassees = [
   ["casser-mondes", "formes-affilee", "verifier-mondes", ["Etage6 et Etage7 de même forme « tour » d'affilée"], "seul"],
   ["casser-mondes", "formes-pauvres", "verifier-mondes", ["3 formes d'étage, 4 au moins"], "seul"],
   ["casser-mondes", "sauts-identiques", "verifier-mondes", ["4 sauts identiques d'affilée de Pas008 à Pas012"]],
-  ["casser-mondes", "bifurcation-raccourci", "verifier-mondes", ["checkpoint 12 (Pas200) sautable"]],
+  ["casser-mondes", "bifurcation-raccourci", "verifier-mondes", ["checkpoint 12 (Pas191) sautable"]],
   [
     "casser-mondes",
     "chute-etage",
     "verifier-mondes",
-    ["chute sur un tronçon franchi : de Jungle.Chemin.Etage3.Pas081 (checkpoint 5) on tombe sur Pas010 (checkpoint 0"],
+    ["chute sur un tronçon franchi : de Jungle.Chemin.Etage3.Pas074 (checkpoint 5) on tombe sur Pas010 (checkpoint 0"],
   ],
   ["casser-mondes", "bis-vent", "verifier-mondes", ["vent de 13 studs/s sur Jungle.Chemin.Etage5.Bifurcation.Bis006"], "seul"],
   // Chemin replié (vague 2c) : le défaut de jonction des bifurcations, corrigé dans Etages.luau, ne doit pas revenir.
-  ["casser-mondes", "jonction-repliee", "verifier-mondes", ["Pas198 et Pas200, qui ne se suivent pas, se superposent"]],
+  ["casser-mondes", "jonction-repliee", "verifier-mondes", ["Pas189 et Pas191, qui ne se suivent pas, se superposent"]],
   // Étages qui tournent et obstacles variés (spec vague 2c, critères 17 à 19), sur la Jungle.
   ["casser-mondes", "segment-droit", "verifier-mondes", ["Jungle.Chemin.Etage1 : segment droit de"]],
   ["casser-mondes", "etage-etire", "verifier-mondes", ["Jungle.Chemin.Etage4 : étage étiré"]],
@@ -257,6 +257,9 @@ const cassees = [
     ["5 types d'obstacles du kit sur le chemin, 7 au moins (critère 19)"],
     "seul",
   ],
+  // D'un étage au suivant (relecture du 2026-12-18, décision de Titouan « les casser »), sur l'Usine. Pas « seul » : la
+  // file resserrée rend aussi un checkpoint sautable et des sauts identiques.
+  ["casser-mondes", "entre-etages", "verifier-mondes", ["chemin entier : segment droit de"]],
   // Contrôle null : c'est la fabrique elle-même (la génération trafiquée) qui doit échouer avec le message.
   ["casser-ascension", "famille-inconnue", null, ["famille d'obstacle inconnue « Ascenseur »"]],
 ];

@@ -794,9 +794,9 @@ return function(R, biblio)
 		{
 			forme = "ilots",
 			cap = N,
-			plan = "S",
-			sensPlan = -1,
-			longueur = 960,
+			-- Serpentin vers +X (nord, est, sud, est…) aux tronçons de côté inégaux, qui finit par un tronçon court
+			-- vers l'est : la file qui entre dans l'étage 2 reste sous les 200 studs (relecture du 2026-12-18).
+			plan = { 50, -90, 120, -90, 120, 90, 120, 90, 90, -90, 120, -90, 120, 90, 130, 90, 60 },
 			largeur = 28,
 			pas = 26,
 			relief = 3,
@@ -810,9 +810,8 @@ return function(R, biblio)
 		{
 			forme = "couloir",
 			cap = X,
-			plan = "S",
-			sensPlan = 1,
-			longueur = 960,
+			-- Serpentin vers le nord dont le dernier tronçon, court, part vers l'ouest : les épingles partent d'un virage.
+			plan = { 130, 90, 120, 90, 70, -90, 120, -90, 125, 90, 120, 90, 55, -90, 95, 90, 50 },
 			montee = 10,
 			etapes = {
 				{ nom = "Premières braises", recette = "ddFdd", d = 0.2 },
@@ -836,8 +835,8 @@ return function(R, biblio)
 		{
 			forme = "bifurcation",
 			cap = -X,
-			plan = { 215, -90, 60, 90, 130, 90, 120 }, -- ouest (la fourche), nord, ouest, sud
-			corde = 165, -- la fin du chemin sûr et la sortie de la jonction, alignées, restent sous 200 studs (critère 17)
+			plan = { 205, -90, 60, 90, 130, 90, 60 }, -- ouest (la fourche), nord, ouest, sud (court : la spirale part d'un virage)
+			corde = 155, -- la fin du chemin sûr et la sortie de la jonction, alignées, restent sous 200 studs (critère 17)
 			ampleur = 50,
 			sens = -1, -- le chemin sûr contourne côté mer
 			montee = 10,
@@ -863,7 +862,7 @@ return function(R, biblio)
 		{
 			forme = "couloir",
 			cap = -X,
-			plan = { 130, 90, 130, 90, 130, -90, 130 }, -- ouest, sud, est, sud : vers l'orgue
+			plan = { 130, 90, 130, 90, 130, -90, 90 }, -- ouest, sud, est, sud (court) : vers l'orgue
 			montee = 18,
 			etapes = {
 				{ nom = "Sous la coulée", recette = "dHddLLdFd", d = 0.58 },
@@ -887,9 +886,9 @@ return function(R, biblio)
 		{
 			forme = "ilots",
 			cap = N,
-			plan = "S",
-			sensPlan = -1,
-			longueur = 600,
+			-- Serpentin vers +X qui finit vers le nord après un dernier crochet court : les épingles du défi final
+			-- partent d'un virage.
+			plan = { 50, -90, 130, -90, 70, 90, 110, 90, 130, 90, 50 },
 			largeur = 26,
 			pas = 30,
 			relief = 3,

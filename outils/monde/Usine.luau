@@ -1120,9 +1120,9 @@ return function(R, biblio)
 		{
 			forme = "couloir",
 			cap = Z,
-			plan = "S",
-			sensPlan = -1, -- avance vers +X
-			longueur = 700,
+			-- Serpentin (nord, est, sud, est, nord, est) qui avance vers +X ; le dernier tronçon court (les deux autres
+			-- de côté allongés : même sortie) : la file qui entre dans l'étage 2 reste sous les 200 studs.
+			plan = { 117, -90, 130, -90, 117, 90, 130, 90, 117, -90, 90 },
 			montee = 8,
 			etapes = {
 				{ nom = "Quai de chargement", recette = "ddTddpd", d = 0.05 },
@@ -1133,9 +1133,7 @@ return function(R, biblio)
 		{
 			forme = "ilots",
 			cap = NZ,
-			plan = "S",
-			sensPlan = 1, -- avance vers +X
-			longueur = 700,
+			plan = { 117, 90, 130, 90, 117, -90, 130, -90, 117, 90, 90 }, -- avance vers +X, dernier tronçon court
 			largeur = 28,
 			pas = 26,
 			relief = 3,
@@ -1148,6 +1146,7 @@ return function(R, biblio)
 		},
 		{
 			forme = "tour",
+			cap = NZ, -- on y entre par un virage (l'étage 2 finit vers l'est)
 			approche = 34,
 			rayon = 15,
 			tours = 2.25,
@@ -1161,7 +1160,7 @@ return function(R, biblio)
 		{
 			forme = "bifurcation",
 			cap = Z,
-			plan = { 200, 90, 100, -90, 110 }, -- en Z : décalé vers l'intérieur de la halle après l'aiguillage
+			plan = { 200, 90, 100, -90, 80 }, -- en Z : décalé vers l'intérieur de la halle après l'aiguillage
 			corde = 150,
 			ampleur = 60,
 			sens = -1, -- la boucle sûre passe côté +X, le long du mur
@@ -1176,6 +1175,7 @@ return function(R, biblio)
 			forme = "spirale",
 			role = "PassageMarquant",
 			cap = NX,
+			virage = 8, -- virage serré à l'entrée : la file de l'aiguillage ne se prolonge pas dans la spirale
 			rayon = 34,
 			tours = 3,
 			sens = -1, -- autour d'un creuset au coin nord-est, hors de l'anneau
@@ -1189,9 +1189,7 @@ return function(R, biblio)
 		{
 			forme = "couloir",
 			cap = NZ,
-			plan = "S",
-			sensPlan = -1, -- avance vers -X
-			longueur = 700,
+			plan = { 117, -90, 130, -90, 117, 90, 130, 90, 117, -90, 90 }, -- avance vers -X, dernier tronçon court
 			montee = 14,
 			etapes = {
 				{ nom = "La chaîne de montage", recette = "dTdMdTd", d = 0.56 },
@@ -1202,9 +1200,7 @@ return function(R, biblio)
 		{
 			forme = "ilots",
 			cap = Z,
-			plan = "S",
-			sensPlan = 1, -- avance vers -X
-			longueur = 660,
+			plan = { 110, 90, 130, 90, 110, -90, 130, -90, 110, 90, 70 }, -- avance vers -X, dernier tronçon court
 			largeur = 30,
 			pas = 24,
 			relief = 3,
@@ -1217,6 +1213,7 @@ return function(R, biblio)
 		},
 		{
 			forme = "tour",
+			cap = Z, -- on y entre par un virage (l'étage 7 finit vers l'ouest)
 			approche = 64,
 			rayon = 15,
 			tours = 2.25,
