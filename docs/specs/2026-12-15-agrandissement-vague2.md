@@ -150,7 +150,7 @@ Décisions de la vague 2c
 | Garde-fou | contrôle automatique, rien | Contrôle dans `verifier-mondes` + cartes cassées | Choix de Titouan |
 | Obstacles | 7 types minimum partout, Ciel seul, rien | Au moins 7 types du kit par monde, contrôlé | Choix de Titouan |
 | Ligne droite du chemin risqué (relecture du 2026-12-18 : 207 à 248 studs de la fourche à la sortie de la jonction) | contrôler et raccourcir, exception | Exception assumée : le chemin risqué d'une bifurcation peut dépasser ~200 studs en ligne droite (c'est un raccourci) ; le critère 17 ne vise que le chemin sûr | Choix de Titouan |
-| Ligne droite qui continue d'un étage au suivant (relecture : 242 à 272 studs) | contrôle sur tout le chemin, juger sur les captures | Jugé sur les vues d'ensemble de la QA (critère 21) avant tout nouveau contrôle | Choix de Titouan |
+| Ligne droite qui continue d'un étage au suivant (relecture : 242 à 272 studs) | contrôle sur tout le chemin, juger sur les captures | D'abord jugé sur les vues d'ensemble de la QA ; faute de captures, jugé sur les plans vus de haut (QA du 2026-12-18 : 3 à 5 passages de 200 à 334 studs par monde) : contrôle de ligne droite sur le chemin entier (tolérance plafonnée) et chaque passage cassé par un virage | Choix de Titouan |
 | Pointes en arrière après une pièce qui force la direction dans un virage (`capForce`, ex. Glace Pas290 à Pas292) | corriger maintenant, plus tard | Plus tard (prochaine vague) : sans danger, aucun checkpoint sautable | Choix de Titouan |
 | Critère 5 « zigzag » pour les mondes refaits | aller-retour dans chaque étage, étages qui montent | Au moins 6 étages (`Etage<n>`) qui montent ; les étages en anneau ne font pas d'aller-retour | Choix de Titouan |
 
