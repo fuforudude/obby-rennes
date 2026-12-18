@@ -126,13 +126,14 @@ l'annonce en avertissement et n'y place personne (`Parcours.lireCheckpoints`), r
    plus de 3 sauts identiques d'affilée (même obstacle à l'arrivée, même vide à 10 % près). **Bifurcation** : un
    dossier aux attributs `Depart` et `Retour` (rangs des `Pas` où le chemin court part et revient) contient les pièces
    `Bis<rang>` (1..m sans trou), jugées comme le chemin (sauts, menaces, zone mortelle, plafonds) ; aucun checkpoint
-   entre `Depart` et `Retour` ni sur une pièce `Bis`, et le chemin court l'est vraiment. **Chutes** : d'une pièce `Pas`
+   entre `Depart` et `Retour` ni sur une pièce `Bis`, et le chemin court l'est vraiment. **Chemin replié** (tous les
+   mondes) : deux pièces `Pas` qui ne se suivent pas ne se superposent pas, même presque (le centre de l'une à 1 stud
+   ou moins de l'emprise de l'autre, dessus à moins de 5 studs l'un de l'autre). **Chutes** : d'une pièce `Pas`
    ou `Bis`, on ne tombe pas (à 6 studs à plat de son emprise) sur une pièce d'un tronçon déjà franchi (checkpoint plus
    petit) d'un autre étage que le sien et que celui de son checkpoint, sans zone mortelle entre les deux ; une pièce
    fixe du chemin entre les deux arrête la chute. `Etages.garder(racine, dossier)`, appelé en fin de construction, pose
    les nappes de garde invisibles qui manquent (et fait échouer la génération si aucune ne tient).
-   **Étages qui tournent** (spec vague 2c, critères 17 à 19 ; `verifier-mondes.luau`, sauf pour les mondes encore
-   dans sa liste temporaire `A_REFAIRE`, que chaque agent vide en refaisant son monde) :
+   **Étages qui tournent** (spec vague 2c, critères 17 à 19 ; `verifier-mondes.luau`, pour tous les mondes) :
    - *Segment droit* : une suite de pièces consécutives d'un étage (ses `Pas`, ou les `Bis` d'une bifurcation) dont
      aucun centre ne s'écarte de la corde (premier → dernier centre, à plat) de plus de max(12 studs, corde × tan 5°)
      est une ligne droite ; sa corde ne dépasse pas **200 studs** (`SEGMENT_MAX`). 12 studs : une file de dalles qui

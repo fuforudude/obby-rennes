@@ -237,7 +237,7 @@ const cassees = [
   ["casser-mondes", "formes-affilee", "verifier-mondes", ["Etage6 et Etage7 de même forme « tour » d'affilée"], "seul"],
   ["casser-mondes", "formes-pauvres", "verifier-mondes", ["3 formes d'étage, 4 au moins"], "seul"],
   ["casser-mondes", "sauts-identiques", "verifier-mondes", ["4 sauts identiques d'affilée de Pas008 à Pas012"]],
-  ["casser-mondes", "bifurcation-raccourci", "verifier-mondes", ["checkpoint 12 (Pas202) sautable"]],
+  ["casser-mondes", "bifurcation-raccourci", "verifier-mondes", ["checkpoint 12 (Pas200) sautable"]],
   [
     "casser-mondes",
     "chute-etage",
@@ -245,6 +245,8 @@ const cassees = [
     ["chute sur un tronçon franchi : de Jungle.Chemin.Etage3.Pas081 (checkpoint 5) on tombe sur Pas010 (checkpoint 0"],
   ],
   ["casser-mondes", "bis-vent", "verifier-mondes", ["vent de 13 studs/s sur Jungle.Chemin.Etage5.Bifurcation.Bis006"], "seul"],
+  // Chemin replié (vague 2c) : le défaut de jonction des bifurcations, corrigé dans Etages.luau, ne doit pas revenir.
+  ["casser-mondes", "jonction-repliee", "verifier-mondes", ["Pas198 et Pas200, qui ne se suivent pas, se superposent"]],
   // Étages qui tournent et obstacles variés (spec vague 2c, critères 17 à 19), sur la Jungle.
   ["casser-mondes", "segment-droit", "verifier-mondes", ["Jungle.Chemin.Etage1 : segment droit de"]],
   ["casser-mondes", "etage-etire", "verifier-mondes", ["Jungle.Chemin.Etage4 : étage étiré"]],

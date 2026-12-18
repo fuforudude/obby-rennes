@@ -837,7 +837,7 @@ return function(R, biblio)
 			forme = "bifurcation",
 			cap = -X,
 			plan = { 215, -90, 60, 90, 130, 90, 120 }, -- ouest (la fourche), nord, ouest, sud
-			corde = 160,
+			corde = 165, -- la fin du chemin sûr et la sortie de la jonction, alignées, restent sous 200 studs (critère 17)
 			ampleur = 50,
 			sens = -1, -- le chemin sûr contourne côté mer
 			montee = 10,

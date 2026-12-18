@@ -1800,18 +1800,7 @@ return function(R, biblio)
 				and mx.Y <= b.mx.Y + 0.45
 			local gx = math.max(0, b.mn.X - mx.X, mn.X - b.mx.X)
 			local gz = math.max(0, b.mn.Z - mx.Z, mn.Z - b.mx.Z)
-			-- Un dessous juste sous une autre pièce que la sienne (à moins de 1,1 stud ; le sien est à 1,2) et qui la
-			-- déborde : deux pièces presque l'une sur l'autre (à la jonction d'une bifurcation qui tourne).
-			local deborde = c:IsDescendantOf(dDessous)
-				and gx == 0
-				and gz == 0
-				and mx.Y <= b.mn.Y + 0.01
-				and b.mn.Y - mx.Y < 1.1
-				and (mn.X < b.mn.X - 0.3 or mx.X > b.mx.X + 0.3 or mn.Z < b.mn.Z - 0.3 or mx.Z > b.mx.Z + 0.3)
-			if
-				deborde
-				or not sienne and gx * gx + gz * gz <= 1.4 * 1.4 and mx.Y >= b.mx.Y - 3 and mn.Y <= b.mx.Y + 6
-			then
+			if not sienne and gx * gx + gz * gz <= 1.4 * 1.4 and mx.Y >= b.mx.Y - 3 and mn.Y <= b.mx.Y + 6 then
 				table.insert(degages, c)
 				break
 			end

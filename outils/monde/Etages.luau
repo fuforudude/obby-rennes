@@ -49,7 +49,7 @@
 --   plan = { 120, 90, 80, -45, 130 } : tronçons et virages explicites (longueur, angle en degrés, longueur, … ;
 --          angle positif à droite), `longueur` ignorée.
 --   Le cap de sortie de l'étage est celui du dernier tronçon (le suivant y raccorde le sien par son virage d'entrée).
---   Sans `plan` : l'ancien tracé droit, refusé par le contrôle (gardé le temps de refaire les mondes).
+--   Sans `plan`, la génération échoue (« plan d'étage inconnu « nil » ») : il n'y a plus de tracé droit.
 -- Chaque étage est un dossier « Etage<n> » (attributs Forme et Numero) qui contient ses pièces du chemin ; deux étages
 -- consécutifs n'ont jamais la même forme. Le checkpoint qui finit une étape est posé en ligne droite (jamais sur un
 -- virage : sur la branche d'une épingle, au pied ou au sommet d'une tour), et la pièce qui le suit aussi.
@@ -370,47 +370,12 @@ return function(R, biblio)
 		end
 		local debut = t.longueur
 		local forme = def.forme
-		if def.plan then
-			if forme ~= "couloir" and forme ~= "ilots" and forme ~= "bifurcation" then
-				error(
-					`plan « {tostring(def.plan)} » sur un étage « {forme} » : couloir, îlots ou bifurcation seulement`
-				)
-			end
-			suivrePlan(t, def, M, geometrie)
-		-- shortcut: tracés droits sans plan gardés pour Ciel, Usine, Glace et Volcan (refusés par verifier-mondes dès
-		-- qu'un monde sort de A_REFAIRE) ; à retirer quand A_REFAIRE est vide.
-		elseif forme == "couloir" then
-			local L, A, onde = def.longueur, def.ondulation or 4, def.onde or 80
-			local a, u = t.points[#t.points], t.cap
-			local v = cote(u, 1)
-			local pts = {}
-			local n = math.ceil(L / 4)
-			for k = 1, n do
-				local s = L * k / n
-				local lat = A * math.sin(2 * math.pi * s / onde) * math.sin(math.pi * s / L)
-				table.insert(pts, a + u * s + v * lat + Vector3.new(0, M * k / n, 0))
-			end
-			t.par(pts)
-			t.cap = u
-			t.borner(debut + 30, t.longueur)
-		elseif forme == "ilots" then
-			local L, W, P = def.longueur, def.largeur or 30, def.pas or 26
-			local a, u = t.points[#t.points], t.cap
-			local v = cote(u, 1)
-			local nb = math.max(2, math.floor(L / P))
-			local pts = {}
-			local signe = if math.random() < 0.5 then 1 else -1
-			for k = 1, nb do
-				local lat = 0
-				if k < nb then
-					signe = -signe
-					lat = signe * W / 2 * entre(0.5, 1)
-				end
-				table.insert(pts, a + u * (L * k / nb) + v * lat + Vector3.new(0, M * k / nb, 0))
-			end
-			t.par(pts)
-			t.cap = u
-			t.borner(debut + 30, t.longueur)
+		if forme == "couloir" or forme == "ilots" or forme == "bifurcation" then
+			suivrePlan(t, def, M, geometrie) -- un étage long suit toujours un plan : lirePlan refuse un plan absent
+		elseif def.plan then
+			error(
+				`plan « {tostring(def.plan)} » sur un étage « {forme} » : couloir, îlots ou bifurcation seulement`
+			)
 		elseif forme == "spirale" then
 			local angle = (def.sens or 1) * 2 * math.pi * def.tours
 			geometrie.centre = t.arc(def.rayon, angle, M)
@@ -813,7 +778,12 @@ return function(R, biblio)
 					pj.Parent = pj.Parent or dossier
 					jonction = ajouter(pj)
 					table.insert(piecesEtage, jonction)
-					s = t.projeter(Vector3.new(jonction.x, jonction.haut, jonction.z), s)
+					-- On repart de la jonction, posée sur le tracé en geometrie.jonction. La projeter depuis la dernière pièce
+					-- de la recette ne suffit pas : projeter ne cherche qu'à 90 studs devant, et la fin du chemin sûr (posée
+					-- par planifier) peut être plus longue ; la pièce suivante viserait alors un point du chemin sûr déjà
+					-- parcouru, et se poserait sur la jonction ou repartirait de côté vers la boucle.
+					s = geometrie.jonction
+					capForce = nil -- l'alignement forcé d'une pièce de la recette ne vaut plus après la jonction
 					local rangFourche, rangJonction = fourche.rang, chaine.rang
 					-- Le chemin risqué, de la fourche à la jonction.
 					branche = Instance.new("Folder")

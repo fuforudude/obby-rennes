@@ -30,10 +30,12 @@
 --   formes-pauvres     les étages marqués couloir, îlots, spirale tour à tour -> verifier-mondes : « 3 formes d'étage »
 --   sauts-identiques   Pas009 à Pas012 alignés sur Pas008, même taille, même vide -> verifier-mondes : « sauts identiques »
 --   bifurcation-raccourci la dernière pièce Bis posée à la place du checkpoint suivant (0,2 stud dessous) -> verifier-mondes :
---                      « checkpoint 12 (Pas218) sautable »
+--                      « checkpoint 12 (Pas200) sautable »
 --   chute-etage        Pas010 (étage 1) déplacée 20 studs sous une dalle de l'étage 3 -> verifier-mondes :
 --                      « chute sur un tronçon franchi »
 --   bis-vent           un vent de 13 studs/s sur Bis006 du chemin risqué -> verifier-mondes : « vent de 13 studs/s sur »
+--   jonction-repliee   la deuxième pièce après la jonction posée sur elle (le défaut corrigé en vague 2c) ->
+--                      verifier-mondes : « Pas198 et Pas200, qui ne se suivent pas, se superposent »
 -- Étages qui tournent et obstacles variés (spec vague 2c, critères 17 à 19), sur monde/Jungle.rbxm :
 --   segment-droit      les pièces de l'étage 1 remises en file (mêmes écarts, tout droit) -> verifier-mondes :
 --                      « Etage1 : segment droit de »
@@ -78,6 +80,7 @@ local SOURCES = {
 	["bifurcation-raccourci"] = "monde/Jungle.rbxm",
 	["chute-etage"] = "monde/Jungle.rbxm",
 	["bis-vent"] = "monde/Jungle.rbxm",
+	["jonction-repliee"] = "monde/Jungle.rbxm",
 	["segment-droit"] = "monde/Jungle.rbxm",
 	["etage-etire"] = "monde/Jungle.rbxm",
 	["obstacles-pauvres"] = "monde/Jungle.rbxm",
@@ -444,6 +447,24 @@ local pannes: { [string]: () -> string } = {
 		v:SetAttribute("Vitesse", 13)
 		v:AddTag("Vent")
 		return `un vent de 13 studs/s sur {p.Name}`
+	end,
+	["jonction-repliee"] = function()
+		-- Comme avant la vague 2c : la pièce d'après la jonction revenait sur elle (centres à 4,5 studs, même hauteur).
+		local f = trouver(function(d)
+			return d.Name == "Bifurcation" and d:GetAttribute("Retour") ~= nil
+		end, "dossier Bifurcation")
+		local function pasDeRang(rang: number)
+			local nom = string.format("Pas%03d", rang)
+			return trouver(function(d)
+				return d.Name == nom
+			end, nom)
+		end
+		local j, p = pasDeRang(f:GetAttribute("Retour")), pasDeRang(f:GetAttribute("Retour") + 2)
+		local cj, cp = j.CFrame.Position, p.CFrame.Position
+		local u = Vector3.new(cp.X - cj.X, 0, cp.Z - cj.Z).Unit
+		local dy = (cj.Y + j.Size.Y / 2) - (cp.Y + p.Size.Y / 2)
+		deplacer(p, Vector3.new(cj.X + u.X * 4.5 - cp.X, dy, cj.Z + u.Z * 4.5 - cp.Z))
+		return `{p.Name} posée à 4,5 studs de la jonction {j.Name}, à sa hauteur`
 	end,
 	["segment-droit"] = function()
 		local liste = pasDeLEtage(1)

@@ -51,7 +51,9 @@
 --   chemin d'un tronçon déjà franchi (checkpoint plus petit) d'un autre étage (que le sien et celui de son
 --   checkpoint), à moins de MARGE_CHUTE studs à plat,
 --   sans zone mortelle entre les deux (nappe de garde : Etages.garder).
--- - Étages qui tournent (mondes refaits hors A_REFAIRE, spec vague 2c, critères 17 à 19 ; docs/contrats-mondes.md) :
+-- - Chemin replié : deux pièces Pas qui ne se suivent pas ne se superposent pas (le centre de l'une à CORPS_CHUTE de
+--   l'emprise de l'autre, dessus à moins d'HAUTEUR_CORPS l'un de l'autre).
+-- - Étages qui tournent (mondes refaits, spec vague 2c, critères 17 à 19 ; docs/contrats-mondes.md) :
 --   aucune ligne droite de plus de SEGMENT_MAX studs dans un étage, aucun étage étiré au-delà d'ETIREMENT_MAX, au moins
 --   TYPES_MIN types d'obstacles du kit sur le chemin. Dans un monde refait, les étages du zigzag sont ses dossiers
 --   d'étage (un étage qui tourne fait des demi-tours sans changer d'étage).
@@ -131,11 +133,6 @@ local TYPES_KIT = {
 	OM.TAG_EFFONDRABLE,
 	table.unpack(MECANIQUES_THEMES),
 }
--- shortcut: mondes pas encore refaits en vague 2c, exemptés des seuls contrôles 17 à 19 (segment droit, étirement,
--- types d'obstacles) ; l'agent qui refait un monde retire sa ligne dans le même commit. Le but est une table vide, puis
--- la retirer (et le tracé sans plan d'Etages.luau avec elle).
-local A_REFAIRE: { [string]: boolean } = {}
-
 --- La plus longue ligne droite d'une suite de points (à plat) : corde, et rangs de ses deux bouts.
 local function segmentDroit(points: { Vector3 }): (number, number, number)
 	local meilleure, de, a = 0, 1, 1
@@ -1575,6 +1572,45 @@ local function verifierCarte(fichier: string)
 		defaut(string.format("longueur du chemin : %.0f studs, %d au moins (critère 12)", longueur, LONGUEUR_MIN))
 	end
 
+	-- Chemin replié : deux pièces Pas qui ne se suivent pas ne se superposent pas, même presque (vague 2c : la pièce qui
+	-- suivait la jonction d'une bifurcation se posait dessus). Superposées : qui se tient au centre de l'une touche
+	-- l'autre de son tronc (son emprise à CORPS_CHUTE près) et l'a dans le corps ou sous les pieds (dessus à moins
+	-- d'HAUTEUR_CORPS l'un de l'autre). Mesuré sur les cinq mondes (dessus à moins de 5 studs) : jonctions fautives à 1,4
+	-- et 4,5 studs de centre à centre ; une fois corrigées, les plus proches (pied de tour, retour après une pièce qui
+	-- bouge) à 10,7 studs, loin du seuil.
+	do
+		local formes = {}
+		for i, piece in chemin do
+			formes[i] = piece.a(0)
+		end
+		local function point(c: Vector3): Forme
+			return { coins = { c, c, c, c }, haut = 0, bas = 0 }
+		end
+		for i = 1, #chemin - 2 do
+			local fa = formes[i]
+			local ca = centre(fa)
+			for j = i + 2, #chemin do
+				local fb = formes[j]
+				local cb = centre(fb)
+				local denivele = math.abs(fb.haut - fa.haut)
+				if denivele < HAUTEUR_CORPS and (ca - cb).Magnitude < 40 then
+					local d = math.min(vide(point(ca), fb), vide(point(cb), fa))
+					if d <= CORPS_CHUTE then
+						defaut(
+							string.format(
+								"%s et %s, qui ne se suivent pas, se superposent (centres à %.1f studs, dénivelé %.1f) : le chemin se replie",
+								chemin[i].part.Name,
+								chemin[j].part.Name,
+								(ca - cb).Magnitude,
+								denivele
+							)
+						)
+					end
+				end
+			end
+		end
+	end
+
 	-- Variété des étages (mondes refaits avec outils/monde/Etages.luau).
 	if refait then
 		local formeConnue = {}
@@ -1802,17 +1838,8 @@ local function verifierCarte(fichier: string)
 	end
 
 	-- Durée : de quoi tenir 8 à 12 minutes (repère, pas un défaut).
-	-- Étages qui tournent et obstacles variés (spec vague 2c, critères 17 à 19), mondes refaits hors A_REFAIRE.
+	-- Étages qui tournent et obstacles variés (spec vague 2c, critères 17 à 19), mondes refaits.
 	if refait then
-		local exempte = A_REFAIRE[monde.id] == true
-		local suffixe = if exempte then " (pas encore imposé : monde dans A_REFAIRE)" else ""
-		local function signaler(message: string)
-			if exempte then
-				print("  (à refaire) " .. message)
-			else
-				defaut(message)
-			end
-		end
 		local parEtage, ordre = {}, {}
 		for _, piece in toutes do
 			local e = etageDe(piece.part)
@@ -1857,7 +1884,7 @@ local function verifierCarte(fichier: string)
 				local corde, de, a = segmentDroit(centres(suite))
 				plusLong = math.max(plusLong, corde)
 				if corde > SEGMENT_MAX then
-					signaler(
+					defaut(
 						string.format(
 							"%s : segment droit de %.0f studs de %s à %s (%d au plus, critère 17)",
 							cle,
@@ -1871,7 +1898,7 @@ local function verifierCarte(fichier: string)
 			end
 			local r = etirement(E.coins)
 			if r > ETIREMENT_MAX then
-				signaler(
+				defaut(
 					string.format(
 						"%s : étage étiré, %.1f fois plus long que large (%d au plus, critère 18)",
 						cle,
@@ -1886,7 +1913,7 @@ local function verifierCarte(fichier: string)
 			)
 		end
 		print(
-			`étages (ligne droite la plus longue en studs / étirement) : {table.concat(resume, " ")}, {SEGMENT_MAX} et {ETIREMENT_MAX} au plus{suffixe}`
+			`étages (ligne droite la plus longue en studs / étirement) : {table.concat(resume, " ")}, {SEGMENT_MAX} et {ETIREMENT_MAX} au plus`
 		)
 
 		-- Types d'obstacles du kit sur le chemin : ceux de ses pièces, de ce qui les menace, des vents qu'on traverse.
@@ -1923,11 +1950,9 @@ local function verifierCarte(fichier: string)
 			table.insert(noms, tag)
 		end
 		table.sort(noms)
-		print(
-			`types d'obstacles du kit sur le chemin : {#noms} ({table.concat(noms, ", ")}), {TYPES_MIN} au moins{suffixe}`
-		)
+		print(`types d'obstacles du kit sur le chemin : {#noms} ({table.concat(noms, ", ")}), {TYPES_MIN} au moins`)
 		if #noms < TYPES_MIN then
-			signaler(`{#noms} types d'obstacles du kit sur le chemin, {TYPES_MIN} au moins (critère 19)`)
+			defaut(`{#noms} types d'obstacles du kit sur le chemin, {TYPES_MIN} au moins (critère 19)`)
 		end
 	end
 
