@@ -126,7 +126,10 @@ l'annonce en avertissement et n'y place personne (`Parcours.lireCheckpoints`), r
    plus de 3 sauts identiques d'affilée (même obstacle à l'arrivée, même vide à 10 % près). **Bifurcation** : un
    dossier aux attributs `Depart` et `Retour` (rangs des `Pas` où le chemin court part et revient) contient les pièces
    `Bis<rang>` (1..m sans trou), jugées comme le chemin (sauts, menaces, zone mortelle, plafonds) ; aucun checkpoint
-   entre `Depart` et `Retour` ni sur une pièce `Bis`, et le chemin court l'est vraiment. **Chemin replié** (tous les
+   entre `Depart` et `Retour` ni sur une pièce `Bis`, et le chemin court l'est vraiment. Le premier saut du chemin
+   court, de la fourche à `Bis001`, a au plus 10 studs de vide (`VIDE_FOURCHE` d'`Etages.luau`) : il se fait au double
+   saut seul, sans le tiret (QA en jeu du 2026-12-18 : 10 studs passent à la Jungle, 11,8 non à l'Usine).
+   **Chemin replié** (tous les
    mondes) : deux pièces `Pas` qui ne se suivent pas ne se superposent pas, même presque (le centre de l'une à 1 stud
    ou moins de l'emprise de l'autre, dessus à moins de 5 studs l'un de l'autre). **Chutes** : d'une pièce `Pas`
    ou `Bis`, on ne tombe pas (à 6 studs à plat de son emprise) sur une pièce d'un tronçon déjà franchi (checkpoint plus
@@ -176,5 +179,9 @@ l'annonce en avertissement et n'y place personne (`Parcours.lireCheckpoints`), r
 8. **Plancher de temps** : `lune run outils/tests/verifier-planchers.luau` donne la valeur à mettre dans
    `Reglages.MONDE_TEMPS_MIN_CLASSABLE.<id>` (obligatoire pour un monde sorti du chantier).
 9. **Panneau** facultatif `TableauTemps_<id>`.
+   **Décor principal** : l'élément qui donne au monde sa silhouette (l'île du Ciel, la halle de l'Usine, le gouffre de
+   la Jungle, le cirque de la Glace, le cône du Volcan) est déclaré dans `DECOR_PRINCIPAL` de `verifier-mondes.luau`
+   (chemin depuis la racine, ex. `Decor.Massif`) ; il doit exister et porter au moins une pièce (QA en jeu du
+   2026-12-18 : le cône du Volcan était vide). Un monde « parcours » absent de la table est refusé.
 10. `lune run outils/monde/generer.luau <Nom>`, puis `lourd node outils/tout-verifier.mjs` (contrats, sauts,
     planchers, cartes cassées), et commiter le `.rbxm` avec le générateur.

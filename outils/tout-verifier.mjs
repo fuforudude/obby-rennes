@@ -260,6 +260,8 @@ const cassees = [
   // D'un étage au suivant (relecture du 2026-12-18, décision de Titouan « les casser »), sur l'Usine. Pas « seul » : la
   // file resserrée rend aussi un checkpoint sautable et des sauts identiques.
   ["casser-mondes", "entre-etages", "verifier-mondes", ["chemin entier : segment droit de"]],
+  // Décor principal (QA en jeu du 2026-12-18 : le cône du Volcan était vide), sur le Volcan.
+  ["casser-mondes", "massif-vide", "verifier-mondes", ["Volcan.Decor.Massif : décor principal vide"], "seul"],
   // Contrôle null : c'est la fabrique elle-même (la génération trafiquée) qui doit échouer avec le message.
   ["casser-ascension", "famille-inconnue", null, ["famille d'obstacle inconnue « Ascenseur »"]],
 ];

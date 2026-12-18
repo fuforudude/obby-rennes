@@ -5,8 +5,8 @@
 --
 -- Ambiance : un volcan en éruption au crépuscule, au milieu d'une mer de lave. On part de la grève au sud et on fait
 -- le tour du cône en montant (sud, est, nord, ouest ; chaque étage tourne sur lui-même, en serpentin, en Z ou en U,
--- sans longue ligne droite), on grimpe dans une cheminée de magma et l'orgue basaltique, on traverse au-dessus de la
--- mer vers le cône, et on finit par les lacets de la gueule, jusqu'au bord du cratère : la fin du jeu. Thème Volcan du
+-- sans longue ligne droite), on grimpe dans une cheminée de magma et l'orgue basaltique, on fait le tour du cône à
+-- mi-pente, et on finit en spirale autour de son sommet, jusqu'au bord du cratère : la fin du jeu. Thème Volcan du
 -- kit (kit/docs/themes/volcan.md) :
 -- palette, ambiance (posée par src/client/Ambiance.luau), décors et obstacles habillés.
 -- Palette : grès doré (ce qui se marche), soufre (ce qui bouge ou s'effondre), lave orange incandescent en Neon (ce qui
@@ -16,7 +16,8 @@
 -- (cendre), Neon (lave, lueurs).
 --
 -- Plan de détail (à trois échelles) :
--- - grand : le cône du volcan au milieu (couronnes de basalte, coulées figées, fissures ambrées), la cheminée de magma
+-- - grand : le cône du volcan au milieu de l'anneau (couronnes de basalte, coulées figées, fissures ambrées, environ
+--   190 studs de rayon à la base, centré sur la spirale du défi final), la cheminée de magma
 --   (passage marquant), l'orgue basaltique, le crâne du dragon à la fourche, l'aqueduc de lave au-dessus du couloir,
 --   le cratère et son panache à l'arrivée, la mer de lave et ses îles, cônes volcaniques à l'horizon ;
 -- - moyen : colonnes de basalte sous chaque dalle (ou rocher flottant, console, corbeau selon l'étage), éperons qui
@@ -32,8 +33,9 @@
 --   5 spirale      LA CHEMINÉE DE MAGMA (nord-ouest), passage marquant : on monte autour de la colonne    11-13
 --   6 couloir      sous la coulée (ouest, en U) : radeau qui monte, doubles boules de feu, marée de lave 14-16
 --   7 tour         l'orgue basaltique (sud-ouest), sauts courts sur l'obsidienne                        17-18
---   8 îlots        les bombes, le lac de feu, les geysers (au-dessus de la mer, serpentin) : combinés    19-21
---   9 épingles     DÉFI FINAL : la gueule du volcan, tout combiné et durci, jusqu'au bord du cratère     22-24
+--   8 îlots        les bombes, le lac de feu, les geysers (le tour du cône, à mi-pente) : combinés      19-21
+--   9 spirale      DÉFI FINAL : la gueule du volcan, autour du sommet du cône, tout combiné et durci,   22-24
+--                  jusqu'au bord du cratère
 -- Lettres des recettes : d dalle · E roche qui s'effondre (Effondrable) · L pierre de gué dans la lave qui monte
 -- (NiveauLave) · F dalle sous une boule de feu (Projectile) · X sous deux boules de feu · G geyser (Geyser) qui porte
 -- sur J, la dalle d'arrivée du jet, 11 studs plus haut · A radeau de basalte qui avance, C de côté, H qui monte
@@ -242,7 +244,9 @@ return function(R, biblio)
 		end
 		local l, p = hx * entre(1.3, 1.7), hz * entre(1.3, 1.7)
 		if style == "ilots" then
-			l, p = hx * entre(1.8, 2.2), hz * entre(1.8, 2.2) -- l'îlot : un gros bloc de basalte qui flotte
+			-- L'îlot : un bloc de basalte qui flotte, à peine plus large que la dalle (QA du 2026-12-18 : plus large, son
+			-- liseré sombre noyait la dalle dans la lave en vue d'ensemble).
+			l, p = hx * entre(1.3, 1.5), hz * entre(1.3, 1.5)
 		end
 		piece(
 			dDessous,
@@ -305,7 +309,7 @@ return function(R, biblio)
 			materiau, couleur = Enum.Material.Cobblestone, nuance(GRES:Lerp(ROUILLE, 0.25), 0.04)
 		end
 		local p = bloc(ctx.dossier, "Pas", ctx.hx * 2, 1.2, ctx.hz * 2, ctx.x, ctx.haut, ctx.z, couleur, materiau)
-		contour(p, accentDe(ctx.etage), 0.07)
+		contour(p, accentDe(ctx.etage), 0.1) -- un liseré qui se voit de loin sur la lave (QA du 2026-12-18)
 		dessous(ctx.x, ctx.haut - 1.2, ctx.z, ctx.hx, ctx.hz, style)
 		return p
 	end
@@ -786,7 +790,8 @@ return function(R, biblio)
 	---------------------------------------------------------------------------------------------------------------
 	-- Le chemin : neuf étages, 24 étapes (Mondes.obtenir("volcan").nbEtapes).
 	-- Vague 2c : les étages font le tour du cône en montant (vue d'en haut : un anneau, sud, est, nord, ouest, puis
-	-- deux étages au-dessus de la mer, à l'intérieur de l'anneau, vers le cratère), et chaque étage long tourne :
+	-- deux étages qui tournent autour du cône lui-même, au milieu de l'anneau, vers le cratère : QA en jeu du 2026-12-18,
+	-- ils le traversaient et le cône n'avait plus de place), et chaque étage long tourne :
 	-- serpentin (plan « S ») dont les tronçons vont et viennent en travers de l'anneau et qui avance le long de lui, Z de
 	-- la bifurcation, U de l'ouest. X et N (nord, +Z) : directions des caps.
 	local X, N = Vector3.new(1, 0, 0), Vector3.new(0, 0, 1)
@@ -885,10 +890,13 @@ return function(R, biblio)
 		},
 		{
 			forme = "ilots",
-			cap = N,
-			-- Serpentin vers +X qui finit vers le nord après un dernier crochet court : les épingles du défi final
-			-- partent d'un virage.
-			plan = { 50, -90, 130, -90, 70, 90, 110, 90, 130, 90, 50 },
+			cap = X,
+			-- Le tour du cône (vague 2c, QA du 2026-12-18 : « Déplacer E8-E9 ») : de l'orgue, à l'ouest, par le nord et
+			-- l'est, de 250 à 80 studs de l'axe, en grands virages (30 à 40 studs de rayon) ; le dernier tronçon, court, file
+			-- plein ouest, tangent à la spirale du défi final (rayon 80 autour de l'axe du cône).
+			virage = 40,
+			rayonVirage = 30,
+			plan = { 100, 60, 100, -90, 110, -45, 110, -45, 80, -60, 50 },
 			largeur = 26,
 			pas = 30,
 			relief = 3,
@@ -900,14 +908,16 @@ return function(R, biblio)
 			},
 		},
 		{
-			forme = "epingles",
+			forme = "spirale",
 			role = "DefiFinal",
-			cap = N,
-			largeur = 130,
-			branches = 5,
-			ecart = 30,
-			sens = 1, -- les branches s'empilent vers l'ouest ; la dernière file vers le cratère
-			montee = 60,
+			-- La gueule : on monte autour du cône, à 80 studs de son axe (le cône et le cratère sont centrés sur cette
+			-- spirale), jusqu'au bord du cratère. 43 studs par tour : une nappe de garde tient entre deux spires, et le
+			-- jet d'un geyser (24,5 studs) n'atteint pas la spire du dessus. Le rayon laisse au sommet du cône (18 studs
+			-- en retrait des dalles, que les obstacles alignés sur les axes écartent de la spirale) un cratère.
+			rayon = 80,
+			tours = 1.5,
+			sens = -1, -- dans le sens du tour de l'étage 8
+			montee = 64,
 			etapes = {
 				{ nom = "La gueule du volcan", recette = "dFdOOdEdGJd", d = 0.88 },
 				{ nom = "La fournaise", recette = "dXdLLdRdEd", d = 0.93 },
@@ -1109,7 +1119,9 @@ return function(R, biblio)
 	local function decorEtage(info)
 		local f = info.forme
 		local accent = accentDe(info.numero)
-		if f == "spirale" then
+		if f == "spirale" and info.params.role ~= "PassageMarquant" then
+			return -- la gueule (défi final) : son décor est le cône et le cratère, posés plus bas
+		elseif f == "spirale" then
 			-- LA CHEMINÉE DE MAGMA (passage marquant) : un puits de basalte fendu de lueurs, autour d'une colonne de
 			-- magma qui monte du fond ; on y grimpe en spirale sur des consoles. Deux brèches où le chemin entre et sort.
 			local m = Instance.new("Model")
@@ -1438,29 +1450,45 @@ return function(R, biblio)
 	end
 
 	---------------------------------------------------------------------------------------------------------------
-	-- Le cratère, juste après l'arrivée (fin du jeu) : un anneau de remparts, un lac de lave, une cheminée, le panache ;
-	-- au-dessus, la bannière de fin.
-	local derniere, avantDerniere = parRang[res.rang], parRang[res.rang - 3]
-	local dirFin = Vector3.new(
-		(derniere.x1 + derniere.x2 - avantDerniere.x1 - avantDerniere.x2) / 2,
-		0,
-		(derniere.z1 + derniere.z2 - avantDerniere.z1 - avantDerniere.z2) / 2
-	).Unit
+	-- Le cratère, au sommet du cône, centré sur la spirale du défi final (vague 2c : le chemin tourne autour du cône au
+	-- lieu de traverser l'anneau) : un anneau de remparts, un lac de lave, une cheminée, le panache. L'arrivée (fin du
+	-- jeu), au bout de la spirale, domine le cratère : les remparts finissent quelques studs sous elle ; au-dessus du
+	-- lac, la bannière de fin, tournée vers elle.
+	local gueule = res.etages[#res.etages]
+	assert(gueule.forme == "spirale" and gueule.centre, "le défi final du Volcan tourne autour du cône (spirale)")
+	local C = Vector3.new(gueule.centre.X, 0, gueule.centre.Z)
 	local xa, za, ya = arrivee.x, arrivee.z, arrivee.haut
-	local C = Vector3.new(xa, 0, za) + dirFin * 50
-	local hautAnneau = ya - 2.6
-	local fondCratere = ya - 12
-	local lac = laveMortelle(dLave, "LacDuCratere", C.X - 24, C.X + 24, C.Z - 24, C.Z + 24, fondCratere, 2, LAVE)
-	lumiere(lac, Palette.lave[2], 70, 2.2)
-	for q = 0, 27 do
-		local a = q / 28 * 2 * math.pi
-		local px, pz = C.X + math.cos(a) * 36, C.Z + math.sin(a) * 36
-		local haut = hautAnneau + entre(-1.5, 5)
-		local sousArrivee = math.abs(px - xa) < arrivee.hx + 6 and math.abs(pz - za) < arrivee.hz + 6
-		if sousArrivee then
-			haut = ya - 1.4 - 1.2
+	local versCratere = (C - Vector3.new(xa, 0, za)).Unit
+	-- Les remparts (10 studs de large, 36 de haut) restent à 6 studs au moins des pièces du chemin à leur hauteur.
+	local hautAnneau = ya - 5
+	local fondCratere = ya - 14
+	local RAYON_CRATERE = math.huge
+	for _, e in marches do
+		if e.hautMax > hautAnneau - 40 then
+			local gx = math.max(0, e.x1 - C.X, C.X - e.x2)
+			local gz = math.max(0, e.z1 - C.Z, C.Z - e.z2)
+			RAYON_CRATERE = math.min(RAYON_CRATERE, math.sqrt(gx * gx + gz * gz) - 6 - 5)
 		end
-		if sousArrivee or loinDuChemin(px, haut, pz, 6, 40, 12) then
+	end
+	local demiLac = (RAYON_CRATERE - 5) / math.sqrt(2) -- le lac (carré) tient dans l'anneau
+	local lac = laveMortelle(
+		dLave,
+		"LacDuCratere",
+		C.X - demiLac,
+		C.X + demiLac,
+		C.Z - demiLac,
+		C.Z + demiLac,
+		fondCratere,
+		2,
+		LAVE
+	)
+	lumiere(lac, Palette.lave[2], 70, 2.2)
+	local nbRemparts = math.floor(2 * math.pi * RAYON_CRATERE / 8)
+	for q = 0, nbRemparts - 1 do
+		local a = q / nbRemparts * 2 * math.pi
+		local px, pz = C.X + math.cos(a) * RAYON_CRATERE, C.Z + math.sin(a) * RAYON_CRATERE
+		local haut = hautAnneau + entre(-1.5, 3)
+		if loinDuChemin(px, haut, pz, 6, 40, 12) then
 			local bord = piece(
 				dCratere,
 				"Rempart",
@@ -1493,15 +1521,15 @@ return function(R, biblio)
 	fumee.Acceleration = Vector3.new(1, 0.5, 0)
 	fumee.EmissionDirection = Enum.NormalId.Top
 	fumee.Parent = panache
-	-- Fin du jeu : la bannière au-dessus du cratère, tournée vers l'arrivée.
-	local posBanniere = Vector3.new(xa, ya + 22, za) + dirFin * 30
+	-- Fin du jeu : la bannière au-dessus du lac, tournée vers l'arrivée.
+	local posBanniere = C + Vector3.new(0, ya + 22, 0)
 	local banniere = piece(
 		dCratere,
 		"Banniere",
 		34,
 		7,
 		0.6,
-		CFrame.lookAt(posBanniere, posBanniere + dirFin),
+		CFrame.lookAt(posBanniere, posBanniere + versCratere),
 		Palette.croute,
 		Enum.Material.Slate
 	)
@@ -1510,20 +1538,23 @@ return function(R, biblio)
 	lumiere(banniere, OR, 24, 1)
 
 	---------------------------------------------------------------------------------------------------------------
-	-- Le cône du volcan : des couronnes de basalte autour du cratère, de la mer jusque sous le cratère, chacune aussi
-	-- large que le permettent le chemin (18 studs à plat de toute pièce qui n'est pas 14 studs au moins au-dessus d'elle)
-	-- et les grandes formes (cheminée, orgue).
+	-- Le cône du volcan, au milieu de l'anneau : des couronnes de basalte de la mer jusque sous les remparts du cratère,
+	-- de RAYON_BASE à la base au rayon du cratère au sommet ; chacune aussi large que le permettent le chemin (18 studs à
+	-- plat de toute pièce qui n'est pas 14 studs au moins au-dessus d'elle : les étages 8 et 9 en font le tour) et les
+	-- grandes formes (cheminée, orgue). Couronnes droites (sans rotation) : leur boîte est leur emprise.
 	local obstaclesCone = table.clone(marches)
 	local rayonsCone = {}
 	do
-		local sommet = hautAnneau - 30
+		local RAYON_BASE, COUCHE = 200, 14
+		local sommet = hautAnneau - 20 -- les remparts (36 studs de haut) le coiffent
+		local pente = (RAYON_BASE - RAYON_CRATERE) / (sommet - MER)
 		local ECART = 18
 		local precR = math.huge
 		local y = MER - 4
 		local couche = 0
 		while y < sommet do
-			local hautCouche = math.min(y + 20, sommet)
-			local r = 70 + (sommet - y) * 1.5
+			local hautCouche = math.min(y + COUCHE, sommet)
+			local r = RAYON_CRATERE + (sommet - hautCouche) * pente
 			for _, e in obstaclesCone do
 				if e.haut < hautCouche + 14 then
 					local gx = math.max(0, e.x1 - C.X, C.X - e.x2)
@@ -1545,15 +1576,15 @@ return function(R, biblio)
 					"Couronne",
 					hautCouche - y + 2,
 					r * 2,
-					CFrame.new(C.X, (y + hautCouche) / 2, C.Z) * biblio.DEBOUT * CFrame.Angles(couche * 0.7, 0, 0),
+					CFrame.new(C.X, (y + hautCouche) / 2, C.Z) * biblio.DEBOUT,
 					nuance(BASALTE:Lerp(if couche % 2 == 0 then OBSIDIENNE else ROUILLE, 0.25), 0.04),
 					if couche % 3 == 0 then Enum.Material.Rock else Enum.Material.Basalt
 				)
 				couronne.CastShadow = true
 				-- Sur la marche de la couronne : coulées figées, fumerolles, arbres calcinés, fissures ambrées.
-				for _ = 1, math.floor(r / 22) do
+				for _ = 1, math.floor(r / 30) do
 					local a = entre(0, 2 * math.pi)
-					local rr = r - entre(2, 8)
+					local rr = r - entre(2, 6)
 					local px, pz = C.X + math.cos(a) * rr, C.Z + math.sin(a) * rr
 					if loinDuChemin(px, hautCouche, pz, 16, 40, 30) then
 						if math.random() < 0.3 then
@@ -1760,12 +1791,15 @@ return function(R, biblio)
 	end
 	print(
 		string.format(
-			"Volcan : %d pièces, %d nappes de garde, %d pièces surplombantes sans garde%s, %d ornements retirés ; cône %s",
+			"Volcan : %d pièces, %d nappes de garde, %d pièces surplombantes sans garde%s, %d ornements retirés ; cône en (%.0f, %.0f), cratère de %.0f studs de rayon, couronnes %s",
 			parties,
 			gardes,
 			#sansGarde,
 			if #sansGarde > 0 then ` ({table.concat(sansGarde, ", ")})` else "",
 			retires,
+			C.X,
+			C.Z,
+			RAYON_CRATERE,
 			table.concat(rayonsCone, " ")
 		)
 	)

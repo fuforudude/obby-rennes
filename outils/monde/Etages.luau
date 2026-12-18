@@ -32,7 +32,8 @@
 --   bifurcation  plan, longueur, corde (de la fourche à la jonction), ampleur (écart du chemin sûr), sens ; le chemin
 --                « Pas » (sûr et long) contourne, le chemin court et risqué (`risque`) va tout droit : pièces « Bis<rang> »
 --                dans un dossier « Bifurcation » (attributs Depart et Retour : rangs des pièces Pas où il part et
---                revient, sans checkpoint entre les deux)
+--                revient, sans checkpoint entre les deux) ; son premier saut, depuis la fourche, d'au plus VIDE_FOURCHE
+--                (10) studs de vide : au double saut seul
 -- Plan des étages longs (couloir, îlots, bifurcation ; spec vague 2c, critères 17 et 18 : obligatoire pour un monde
 -- refait, verifier-mondes refuse une ligne droite de plus de 200 studs ou un étage étiré) : le corps de l'étage est
 -- une suite de tronçons droits de TRONCON_MIN (50) à Etages.TRONCON_MAX (130) studs, reliés par des virages (arcs de
@@ -95,6 +96,9 @@ return function(R, biblio)
 	local TRONCON_S = 120 -- longueur visée d'un tronçon du serpentin
 	local VIRAGE_PLAN = 16 -- rayon des virages d'un plan
 	local CORDE_MAX = 180 -- le chemin risqué d'une bifurcation va droit de la fourche à la jonction
+	-- Le premier saut du chemin risqué, depuis la fourche, se fait au double saut seul (sans dash) : la fourche de la
+	-- Jungle (10 studs, 1,7 de montée) passe ainsi en jeu, celle de l'Usine (11,8) non (QA du 2026-12-18).
+	local VIDE_FOURCHE = 10
 	-- Par forme : montée max d'un saut, facteur des vides, demi-taille des dalles simples (le long, en travers).
 	local STYLE = {
 		couloir = { montee = 1.5, serre = 1, long = { 3.8, 6.5 }, large = { 3.4, 4.6 } },
@@ -616,8 +620,9 @@ return function(R, biblio)
 			end
 
 			-- Des pièces posées de `depuis` à la boîte `vers` (exclue), vides réguliers au rythme près : chemin risqué
-			-- d'une bifurcation, ou fin du chemin sûr jusqu'à la jonction. Rend la liste des pièces à construire.
-			local function planifier(depuis, vers, lettres: { string }, d: number)
+			-- d'une bifurcation, ou fin du chemin sûr jusqu'à la jonction. Le premier vide est plafonné à `premierMax`
+			-- s'il est donné. Rend la liste des pièces à construire.
+			local function planifier(depuis, vers, lettres: { string }, d: number, premierMax: number?)
 				local lettresVar = table.clone(lettres)
 				local rythmes = {}
 				for k = 1, 40 do
@@ -642,7 +647,11 @@ return function(R, biblio)
 						for k = 1, n do
 							local f = formes[k]
 							local dir = unite(Vector3.new(vers.x - prec.x, 0, vers.z - prec.z))
-							local x, z = chaine.placer(dir.X, dir.Z, g * rythmes[k], f.hx, f.hz, prec)
+							local v = g * rythmes[k]
+							if k == 1 and premierMax then
+								v = math.min(v, premierMax)
+							end
+							local x, z = chaine.placer(dir.X, dir.Z, v, f.hx, f.hz, prec)
 							local haut = depuis.haut + (vers.haut - depuis.haut) * k / (n + 1)
 							local b =
 								{ x = x, z = z, haut = haut, hx = f.hx, hz = f.hz, dir = dir, lettre = lettresVar[k] }
@@ -779,7 +788,7 @@ return function(R, biblio)
 						table.insert(lettres, lettre)
 					end
 					local dRisque = math.clamp(d + 0.3, 0, 1)
-					local planRisque = planifier(fourche, jonction, lettres, dRisque)
+					local planRisque = planifier(fourche, jonction, lettres, dRisque, VIDE_FOURCHE)
 					local rangBis = 0
 					construirePlan(planRisque, dRisque, branche, function(part, b)
 						rangBis += 1

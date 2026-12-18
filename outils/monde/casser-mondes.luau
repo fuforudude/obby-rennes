@@ -46,6 +46,9 @@
 --   entre-etages       les 130 derniers studs de l'étage 1 et les 200 premiers de l'étage 2 remis en file (la fin de
 --                      l'un et le début de l'autre alignés, chacun sous 200 studs) -> verifier-mondes :
 --                      « chemin entier : segment droit de »
+-- Décor principal (QA en jeu du 2026-12-18, décision de Titouan « Déplacer E8-E9 »), sur monde/Volcan.rbxm :
+--   massif-vide        le cône (Decor.Massif) vidé, comme à la vague 2c avant correction -> verifier-mondes :
+--                      « Volcan.Decor.Massif : décor principal vide »
 -- Le fichier écrit est jetable ; on le passe en premier argument au contrôle.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -89,6 +92,7 @@ local SOURCES = {
 	["etage-etire"] = "monde/Jungle.rbxm",
 	["obstacles-pauvres"] = "monde/Jungle.rbxm",
 	["entre-etages"] = "monde/Usine.rbxm",
+	["massif-vide"] = "monde/Volcan.rbxm",
 }
 local source = SOURCES[panne]
 assert(source, `panne « {panne} » inconnue (voir l'en-tête de ce fichier)`)
@@ -512,6 +516,14 @@ local pannes: { [string]: () -> string } = {
 			end
 		end
 		return `{n} roues et pierres qui disparaissent devenues fixes`
+	end,
+	["massif-vide"] = function()
+		local massif = trouver(function(d)
+			return d.Name == "Massif" and d.Parent and d.Parent.Name == "Decor"
+		end, "Decor.Massif")
+		local n = #massif:GetChildren()
+		massif:ClearAllChildren()
+		return `Decor.Massif vidé ({n} enfants retirés)`
 	end,
 	["entre-etages"] = function()
 		-- Le virage du passage effacé : les pièces de part et d'autre de la frontière posées sur la corde de leurs deux

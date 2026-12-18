@@ -58,6 +58,8 @@
 --   (tolérance plafonnée à SEGMENT_ECART_MAX), aucun étage étiré au-delà d'ETIREMENT_MAX, au moins
 --   TYPES_MIN types d'obstacles du kit sur le chemin. Dans un monde refait, les étages du zigzag sont ses dossiers
 --   d'étage (un étage qui tourne fait des demi-tours sans changer d'étage).
+-- - Décor principal (QA du 2026-12-18) : l'élément principal du décor de chaque monde (DECOR_PRINCIPAL : île, halle,
+--   gouffre, cirque, cône) existe et porte au moins une pièce.
 -- Code de sortie 1 au moindre défaut.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -130,6 +132,16 @@ local SEGMENT_ECART_MAX = 20
 -- escalier de plus de trois tronçons, ou une file, dépasse 4.
 local ETIREMENT_MAX = 4
 local TYPES_MIN = 7 -- types d'obstacles du kit sur le chemin d'un monde (critère 19)
+-- Le décor principal de chaque monde, chemin depuis sa racine (QA en jeu du 2026-12-18 : le cône du Volcan,
+-- Decor.Massif, était vide, et le chemin flottait sur une mer de lave plate). Il doit exister et porter au moins une
+-- pièce. Un monde « parcours » absent de cette table est refusé : nouveau monde = son décor principal ici.
+local DECOR_PRINCIPAL = {
+	ciel = "Decor.IleCentrale", -- l'île du château
+	usine = "Decor.Halle", -- la halle de l'aciérie
+	jungle = "Decor.Gouffre", -- le cénote
+	glace = "Decor.Cirque", -- les falaises du fjord
+	volcan = "Decor.Massif", -- le cône
+}
 local TYPES_KIT = {
 	OM.TAG_HELICE,
 	OM.TAG_PLATEFORME,
@@ -560,6 +572,29 @@ local function verifierCarte(fichier: string)
 	if not monde or monde.type ~= "parcours" then
 		defaut(`{fichier} : la racine doit porter l'attribut Monde d'un monde « parcours » de Mondes.luau`)
 		return
+	end
+
+	-- Le décor principal : présent, et pas vide.
+	local cheminDecor = DECOR_PRINCIPAL[idMonde]
+	if not cheminDecor then
+		defaut(`monde {idMonde} : décor principal non déclaré (DECOR_PRINCIPAL de verifier-mondes.luau)`)
+	else
+		local objet = racine
+		for nom in string.gmatch(cheminDecor, "[^%.]+") do
+			objet = objet and objet:FindFirstChild(nom)
+		end
+		local nbDecor = 0
+		for _, d in if objet then objet:GetDescendants() else {} do
+			if d:IsA("BasePart") then
+				nbDecor += 1
+			end
+		end
+		print(`décor principal {racine.Name}.{cheminDecor} : {nbDecor} pièces`)
+		if nbDecor == 0 then
+			defaut(
+				`{racine.Name}.{cheminDecor} : décor principal {if objet then "vide" else "absent"} (aucune pièce)`
+			)
+		end
 	end
 
 	local parRang: { [number]: any } = {}
