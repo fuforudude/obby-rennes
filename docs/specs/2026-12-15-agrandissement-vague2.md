@@ -153,6 +153,8 @@ Décisions de la vague 2c
 | Ligne droite qui continue d'un étage au suivant (relecture : 242 à 272 studs) | contrôle sur tout le chemin, juger sur les captures | D'abord jugé sur les vues d'ensemble de la QA ; faute de captures, jugé sur les plans vus de haut (QA du 2026-12-18 : 3 à 5 passages de 200 à 334 studs par monde) : contrôle de ligne droite sur le chemin entier (tolérance plafonnée) et chaque passage cassé par un virage | Choix de Titouan |
 | Pointes en arrière après une pièce qui force la direction dans un virage (`capForce`, ex. Glace Pas290 à Pas292) | corriger maintenant, plus tard | Plus tard (prochaine vague) : sans danger, aucun checkpoint sautable | Choix de Titouan |
 | Critère 5 « zigzag » pour les mondes refaits | aller-retour dans chaque étage, étages qui montent | Au moins 6 étages (`Etage<n>`) qui montent ; les étages en anneau ne font pas d'aller-retour | Choix de Titouan |
+| Cône du Volcan absent (QA en jeu du 2026-12-18 : `Decor.Massif` vide, E8 et E9 traversent le centre de l'anneau) | déplacer E8-E9, cône étroit entre les étages, sans cône | E8 et E9 contournent le cône, qui revient au milieu de l'anneau ; le défi final monte vers le cratère ; un contrôle refuse un massif vide | Choix de Titouan |
+| Fourche de l'Usine (`Pas141` → `Bis001`, 11 studs en biais, double saut seul insuffisant) | rapprocher la dalle, garder (tiret exigé) | Dalle rapprochée à ~10 studs, franchissable au double saut comme la Jungle | Choix de Titouan |
 
 Découpage de la vague 2c
 1. **Catalogue et contrôles** (World, opus) : formes qui tournent dans `outils/monde/Etages.luau`, contrôles 17 à 19
