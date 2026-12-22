@@ -156,6 +156,7 @@ Décisions de la vague 2c
 | Cône du Volcan absent (QA en jeu du 2026-12-18 : `Decor.Massif` vide, E8 et E9 traversent le centre de l'anneau) | déplacer E8-E9, cône étroit entre les étages, sans cône | E8 et E9 contournent le cône, qui revient au milieu de l'anneau ; le défi final monte vers le cratère ; un contrôle refuse un massif vide | Choix de Titouan |
 | Fourche de l'Usine (`Pas141` → `Bis001`, 11 studs en biais, double saut seul insuffisant) | rapprocher la dalle, garder (tiret exigé) | Dalle rapprochée à ~10 studs, franchissable au double saut comme la Jungle | Choix de Titouan |
 | Collision du cône du Volcan (QA du 2026-12-22 : les pièces de `Decor.Massif` sont en `CanCollide=false`, un joueur qui tombe de E8 ou E9 traverse le cône) | cône solide, laisser traversable | Cône solide : la chute rebondit sur la pente et reste mortelle si elle finit dans la lave ; aucune pièce du chemin ne doit être bloquée | Choix de Titouan |
+| Chute sur le cône solide (marches de 14 studs gravissables au double saut, chemin à portée) | peau mortelle, cône où l'on survit | Peau mortelle invisible sur chaque marche et rempart : toucher le cône renvoie au checkpoint | Choix de Titouan |
 
 Découpage de la vague 2c
 1. **Catalogue et contrôles** (World, opus) : formes qui tournent dans `outils/monde/Etages.luau`, contrôles 17 à 19
