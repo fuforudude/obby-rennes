@@ -49,8 +49,9 @@
 -- d'une étape déjà franchie, une nappe de garde (« Mortel ») qui renvoie au checkpoint au lieu de laisser tomber le
 -- joueur sur l'étage d'en dessous (spec, « Forme d'un monde »). Elle se tient assez haut au-dessus de ce qu'elle
 -- couvre pour qu'aucun saut d'en dessous ne l'atteigne.
--- Tout le décor se traverse (aucune prise hors du chemin) ; rien de ce qui se traverse ne touche une pièce du chemin
--- (1,2 stud de vide au moins, outils/monde/verifier-bords.luau).
+-- Tout le décor se traverse (aucune prise hors du chemin), sauf le cône et les remparts du cratère, solides (QA du
+-- 2026-12-22) sous une peau mortelle invisible : on ne s'y tient pas. Rien de ce qui se traverse ne touche une pièce du
+-- chemin (1,2 stud de vide au moins, outils/monde/verifier-bords.luau).
 return function(R, biblio)
 	local Instance, Vector3, Color3, CFrame, Enum = R.Instance, R.Vector3, R.Color3, R.CFrame, R.Enum
 	local NumberRange, NumberSequence, ColorSequence, Vector2 =
@@ -1484,6 +1485,7 @@ return function(R, biblio)
 	)
 	lumiere(lac, Palette.lave[2], 70, 2.2)
 	local nbRemparts = math.floor(2 * math.pi * RAYON_CRATERE / 8)
+	local remparts = {} -- rendus solides à la fin, sous leur peau mortelle
 	for q = 0, nbRemparts - 1 do
 		local a = q / nbRemparts * 2 * math.pi
 		local px, pz = C.X + math.cos(a) * RAYON_CRATERE, C.Z + math.sin(a) * RAYON_CRATERE
@@ -1502,6 +1504,7 @@ return function(R, biblio)
 				Enum.Material.Basalt
 			)
 			bord.CastShadow = q % 2 == 0
+			table.insert(remparts, bord)
 		end
 	end
 	poserDecor("ChemineeMagma", dCratere, CFrame.new(C.X + 6, fondCratere, C.Z - 5), 2, 1)
@@ -1543,6 +1546,7 @@ return function(R, biblio)
 	-- plat de toute pièce qui n'est pas 14 studs au moins au-dessus d'elle : les étages 8 et 9 en font le tour) et les
 	-- grandes formes (cheminée, orgue). Couronnes droites (sans rotation) : leur boîte est leur emprise.
 	local obstaclesCone = table.clone(marches)
+	local couronnes = {} -- de la base au sommet, rendues solides à la fin, sous leur peau mortelle
 	local rayonsCone = {}
 	do
 		local RAYON_BASE, COUCHE = 200, 14
@@ -1581,6 +1585,7 @@ return function(R, biblio)
 					if couche % 3 == 0 then Enum.Material.Rock else Enum.Material.Basalt
 				)
 				couronne.CastShadow = true
+				table.insert(couronnes, couronne)
 				-- Sur la marche de la couronne : coulées figées, fumerolles, arbres calcinés, fissures ambrées.
 				for _ = 1, math.floor(r / 30) do
 					local a = entre(0, 2 * math.pi)
@@ -1748,8 +1753,15 @@ return function(R, biblio)
 	-- empilées (spirale, tour, épingles) rapprochent des pièces qui ne se suivent pas, d'où ce contrôle d'ensemble.
 	local retires = 0
 	local degages = {}
+	-- Couronnes du cône et remparts : solides (plus bas), pas des ornements, et déjà loin du chemin par construction.
+	-- Leur boîte englobante (un carré pour une couronne) frôlait les pièces de la spirale finale : une couronne entière
+	-- était retirée, un trou de 14 studs dans le cône (QA du 2026-12-22, y 425 à 437). Reconnues à leur nom et à leur
+	-- dossier : une instance relue n'est pas la même clé de table.
 	for _, c in dDecor:GetDescendants() do
 		if not c:IsA("BasePart") or c.Transparency >= 0.95 then
+			continue
+		end
+		if (c.Name == "Couronne" and c.Parent == dMassif) or (c.Name == "Rempart" and c.Parent == dCratere) then
 			continue
 		end
 		local mn, mx = boite(c)
@@ -1775,12 +1787,57 @@ return function(R, biblio)
 			retires += 1
 		end
 	end
-	-- Tout le décor se traverse : rien ne sert de marchepied (verifier-mondes compte le décor fixe horizontal).
+	-- Tout le décor se traverse : rien ne sert de marchepied (verifier-mondes compte le décor fixe horizontal) ; le cône
+	-- et les remparts redeviennent solides plus bas, sous leur peau mortelle.
 	inerte(dDecor)
 
 	-- Nappes de garde communes là où les protections du monde ne couvrent pas une chute sur un tronçon déjà
 	-- franchi (Etages.garder, même règle que verifier-mondes.luau).
 	print(`Volcan : {Etages.garder(volcan, dGarde, { geysers = geysers })} nappes de garde communes`)
+
+	-- Le cône et les remparts du cratère sont solides (QA du 2026-12-22, choix de Titouan : une chute de E8 ou E9 ne
+	-- traverse plus la montagne) : décor solide comme ailleurs (ni toucher ni requête, biblio.decor). On ne s'y tient
+	-- pourtant pas : une couronne (14 studs) se gravit au double saut (14,4) et le chemin est à portée de saut (18 studs
+	-- à plat), le cône serait un escalier hors du chemin, d'un étage à l'autre et jusqu'au cratère. Une peau mortelle
+	-- invisible sur la marche de chaque couronne et sur chaque rempart renvoie au checkpoint qui s'y pose : la chute
+	-- reste mortelle, elle s'arrête sur la pente au lieu de la traverser. Posée après Etages.garder : le cône reste à
+	-- 18 studs du chemin à sa hauteur, il n'arrête aucune chute d'une pièce du chemin sur une autre.
+	local dPeaux = dossier("Peaux", dLave)
+	local function peau(nom: string, taille, cf, forme)
+		local p = Instance.new("Part")
+		p.Name = nom
+		p.Anchored, p.CanCollide, p.CanQuery, p.CastShadow = true, false, false, false
+		p.Transparency = 1
+		if forme then
+			p.Shape = forme
+		end
+		p.Size = taille
+		p.CFrame = cf
+		etiqueter(p, "Mortel")
+		p.Parent = dPeaux
+		return p
+	end
+	for i, c in couronnes do
+		c.CanCollide = true
+		local r, dessus = c.Size.Y / 2, c.CFrame.Position.Y + c.Size.X / 2
+		local suivante = couronnes[i + 1]
+		if not suivante or suivante.Size.Y / 2 < r then -- une marche dépasse de la couronne du dessus
+			peau(
+				"PeauDuCone",
+				Vector3.new(0.8, 2 * r + 1, 2 * r + 1),
+				CFrame.new(C.X, dessus + 0.3, C.Z) * biblio.DEBOUT,
+				Enum.PartType.Cylinder
+			)
+		end
+	end
+	for _, bord in remparts do
+		bord.CanCollide = true
+		peau(
+			"PeauDuRempart",
+			Vector3.new(bord.Size.X, 0.8, bord.Size.Z),
+			bord.CFrame * CFrame.new(0, bord.Size.Y / 2 + 0.3, 0)
+		)
+	end
 
 	-- Statistiques de construction (lues dans la sortie de generer.luau).
 	local parties = 0

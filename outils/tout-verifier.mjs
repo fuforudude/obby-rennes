@@ -262,6 +262,16 @@ const cassees = [
   ["casser-mondes", "entre-etages", "verifier-mondes", ["chemin entier : segment droit de"]],
   // Décor principal (QA en jeu du 2026-12-18 : le cône du Volcan était vide), sur le Volcan.
   ["casser-mondes", "massif-vide", "verifier-mondes", ["Volcan.Decor.Massif : décor principal vide"], "seul"],
+  // Cône solide (QA du 2026-12-22) : aucun décor solide ne monte dans le volume du joueur au-dessus du chemin.
+  [
+    "casser-mondes",
+    "cone-sur-chemin",
+    "verifier-mondes",
+    ["solide dans le volume du joueur : Volcan.Decor.Massif.Couronne monte à 3.0 studs au-dessus de"],
+    "seul",
+  ],
+  // Une couronne du cône manquait (QA du 2026-12-22) : aucune couche ne manque dans la pile.
+  ["casser-mondes", "cone-troue", "verifier-mondes", ["Volcan.Decor.Massif : couche manquante, vide de y"], "seul"],
   // Contrôle null : c'est la fabrique elle-même (la génération trafiquée) qui doit échouer avec le message.
   ["casser-ascension", "famille-inconnue", null, ["famille d'obstacle inconnue « Ascenseur »"]],
 ];

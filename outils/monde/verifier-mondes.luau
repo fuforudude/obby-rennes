@@ -25,7 +25,8 @@
 --   passage libre par cycle sur chaque pièce du chemin qu'ils menacent, le marteau ne rentre pas dans la pièce qu'il
 --   survole ; un bloc qui disparaît reste au moins PRESENCE_MIN secondes ; un tapis remonté à contre-sens laisse le
 --   joueur avancer ; un vent sur le chemin se remonte à la marche ; deux pièces qui s'effondrent ne se suivent pas.
--- - Pas de plafond bas (CONTROLE_HAUTEUR_LIBRE) au-dessus du chemin, et une zone mortelle sous tout le chemin
+-- - Pas de plafond bas (CONTROLE_HAUTEUR_LIBRE) au-dessus du chemin, ni de décor solide qui monte d'en dessous dans le
+--   volume du joueur (QA du 2026-12-22 : le cône du Volcan devenu solide), et une zone mortelle sous tout le chemin
 --   (une chute ramène vite au checkpoint ; une nappe de lave `NiveauLave` en est une).
 -- - Mécaniques des thèmes du kit (kit/docs/contrats-kit.md), par leurs fonctions pures : attributs acceptés par la
 --   lecture du kit (préavis d'au moins PREAVIS_MIN compris) ; zones mortelles (Chute, NiveauLave, Projectile) et
@@ -59,7 +60,8 @@
 --   TYPES_MIN types d'obstacles du kit sur le chemin. Dans un monde refait, les étages du zigzag sont ses dossiers
 --   d'étage (un étage qui tourne fait des demi-tours sans changer d'étage).
 -- - Décor principal (QA du 2026-12-18) : l'élément principal du décor de chaque monde (DECOR_PRINCIPAL : île, halle,
---   gouffre, cirque, cône) existe et porte au moins une pièce.
+--   gouffre, cirque, cône) existe et porte au moins une pièce ; s'il est empilé en couches (COUCHES_DECOR : les
+--   couronnes du cône), aucune ne manque (QA du 2026-12-22).
 -- Code de sortie 1 au moindre défaut.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -106,6 +108,10 @@ local FORMES_MIN = 4
 local SAUTS_IDENTIQUES_MAX, ECART_IDENTIQUE = 3, 0.1
 local MARGE_CHUTE = 6 -- studs à plat autour d'une pièce d'où l'on tombe (un saut debout manqué : CONTROLE_VIDE 6,5)
 local CORPS_CHUTE = 1 -- demi-largeur du tronc qui tombe (HumanoidRootPart, 2 studs) : il touche ce qui est à 1 stud
+-- Volume du joueur au-dessus d'une pièce du chemin : un solide qui y monte de plus de MARCHE studs (au-delà, il se heurte,
+-- comme SAILLIE de verifier-bords.luau) et y rentre de plus de BORD_VOLUME studs à plat (un mur qui affleure le bord ne
+-- gêne pas).
+local MARCHE, BORD_VOLUME = 0.5, 0.5
 local FORMES = require("./Etages")(roblox, require("./biblio")(roblox)).FORMES
 
 -- Étages qui tournent (spec vague 2c, critères 17 à 19 ; règle écrite dans docs/contrats-mondes.md). Mesures des
@@ -141,6 +147,12 @@ local DECOR_PRINCIPAL = {
 	jungle = "Decor.Gouffre", -- le cénote
 	glace = "Decor.Cirque", -- les falaises du fjord
 	volcan = "Decor.Massif", -- le cône
+}
+-- Décor principal empilé en couches (QA en jeu du 2026-12-22 : une couronne du cône du Volcan manquait, on voyait le
+-- ciel au travers) : nom des couches dans le décor principal ; de la plus basse à la plus haute, chacune commence au
+-- plus haut au dessus de la précédente (aucun vide entre deux couches).
+local COUCHES_DECOR = {
+	volcan = "Couronne",
 }
 local TYPES_KIT = {
 	OM.TAG_HELICE,
@@ -590,6 +602,37 @@ local function verifierCarte(fichier: string)
 			end
 		end
 		print(`décor principal {racine.Name}.{cheminDecor} : {nbDecor} pièces`)
+		local nomCouche = COUCHES_DECOR[idMonde]
+		if nomCouche and nbDecor > 0 then -- un décor vide est déjà refusé
+			local couches = {}
+			for _, d in objet:GetChildren() do
+				if d:IsA("BasePart") and d.Name == nomCouche then
+					local mn, mx = aabb(d.CFrame, d.Size)
+					table.insert(couches, { bas = mn.Y, haut = mx.Y })
+				end
+			end
+			table.sort(couches, function(a, b)
+				return a.bas < b.bas
+			end)
+			if #couches == 0 then
+				defaut(`{racine.Name}.{cheminDecor} : aucune couche « {nomCouche} »`)
+			end
+			for k = 2, #couches do
+				if couches[k].bas > couches[k - 1].haut + 0.01 then
+					defaut(
+						string.format(
+							"%s.%s : couche manquante, vide de y %.0f à %.0f entre deux « %s »",
+							racine.Name,
+							cheminDecor,
+							couches[k - 1].haut,
+							couches[k].bas,
+							nomCouche
+						)
+					)
+				end
+			end
+			print(`décor principal : {#couches} couches « {nomCouche} » empilées`)
+		end
 		if nbDecor == 0 then
 			defaut(
 				`{racine.Name}.{cheminDecor} : décor principal {if objet then "vide" else "absent"} (aucune pièce)`
@@ -1590,6 +1633,67 @@ local function verifierCarte(fichier: string)
 			end
 		end
 	end
+	-- Décor solide dans le volume du joueur (QA du 2026-12-22, cône du Volcan solide) : ce que le plafond bas ne voit
+	-- pas, un solide fixe hors du chemin qui part de plus bas que le dessus de la pièce et monte dans la colonne de
+	-- HAUTEUR_LIBRE studs au-dessus d'elle (cône, rocher, mur). Points d'un stud de son emprise (BORD_VOLUME en retrait),
+	-- volume réel du solide (cylindre, coin : Formes.distance), de MARCHE à HAUTEUR_LIBRE au-dessus d'elle.
+	for _, piece in toutes do
+		local f = piece.a(0)
+		local c1, c2, c4 = f.coins[1], f.coins[2], f.coins[4]
+		local lu, lv = (c2 - c1).Magnitude, (c4 - c1).Magnitude
+		local x1, x2 = projeter(f.coins, Vector3.new(1, 0, 0))
+		local z1, z2 = projeter(f.coins, Vector3.new(0, 0, 1))
+		local y1, y2 = f.haut + MARCHE, f.haut + hauteurLibre
+		for _, b in barrages do
+			if
+				b.part == piece.part
+				or b.part.Name:match("^Pas%d+$")
+				or b.part.Name:match("^Bis%d+$")
+				or b.mn.Y > f.haut + 0.01
+				or b.mx.Y < y1
+				or b.mn.X > x2
+				or b.mx.X < x1
+				or b.mn.Z > z2
+				or b.mx.Z < z1
+			then
+				continue
+			end
+			local trouve: Vector3? = nil
+			local nu, nv = math.max(1, math.ceil(lu)), math.max(1, math.ceil(lv))
+			for i = 0, nu do
+				for j = 0, nv do
+					local u = math.clamp(i / nu, BORD_VOLUME / lu, 1 - BORD_VOLUME / lu)
+					local v = math.clamp(j / nv, BORD_VOLUME / lv, 1 - BORD_VOLUME / lv)
+					local p = c1 + (c2 - c1) * u + (c4 - c1) * v
+					for y = y1, y2, 0.5 do
+						if Formes.distance(b, p.X, y, p.Z) == 0 then
+							trouve = Vector3.new(p.X, y, p.Z)
+							break
+						end
+					end
+					if trouve then
+						break
+					end
+				end
+				if trouve then
+					break
+				end
+			end
+			if trouve then
+				defaut(
+					string.format(
+						"solide dans le volume du joueur : %s monte à %.1f studs au-dessus de %s (en %.0f, %.0f)",
+						b.nom,
+						b.mx.Y - f.haut,
+						piece.nom,
+						trouve.X,
+						trouve.Z
+					)
+				)
+			end
+		end
+	end
+
 	local plusBas = math.huge
 	for _, piece in toutes do
 		plusBas = math.min(plusBas, piece.a(0).haut)
@@ -1804,7 +1908,14 @@ local function verifierCarte(fichier: string)
 		end
 		local fonds = {}
 		for _, m in mortels do
-			table.insert(fonds, { f = forme(m.CFrame, m.Size), haut = m.CFrame.Position.Y + m.Size.Y / 2 })
+			local cf, taille = m.CFrame, m.Size
+			if m:IsA("Part") and m.Shape.Name == "Cylinder" and math.abs(cf.XVector.Y) > 0.999 then
+				-- Disque à plat (peau du cône du Volcan) : son carré inscrit ; sa boîte entière couvrirait des chutes
+				-- que le disque ne couvre pas.
+				local cote = math.min(taille.Y, taille.Z) / math.sqrt(2)
+				cf, taille = CFrame.new(cf.Position), Vector3.new(cote, taille.X, cote)
+			end
+			table.insert(fonds, { f = forme(cf, taille), haut = cf.Position.Y + taille.Y / 2 })
 		end
 		local function boite(poses: { Forme }, marge: number)
 			local x1, x2, z1, z2 = math.huge, -math.huge, math.huge, -math.huge

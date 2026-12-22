@@ -183,5 +183,10 @@ l'annonce en avertissement et n'y place personne (`Parcours.lireCheckpoints`), r
    la Jungle, le cirque de la Glace, le cône du Volcan) est déclaré dans `DECOR_PRINCIPAL` de `verifier-mondes.luau`
    (chemin depuis la racine, ex. `Decor.Massif`) ; il doit exister et porter au moins une pièce (QA en jeu du
    2026-12-18 : le cône du Volcan était vide). Un monde « parcours » absent de la table est refusé.
+   **Décor solide** (QA du 2026-12-22 : le cône du Volcan est solide) : aucun solide hors du chemin ne monte d'en
+   dessous dans le volume du joueur au-dessus d'une pièce `Pas` ou `Bis` (`CONTROLE_HAUTEUR_LIBRE` studs, au-delà d'une
+   marche de 0,5 ; `verifier-mondes.luau`, « solide dans le volume du joueur »). Un décor solide où l'on pourrait se
+   poser hors du chemin (marches du cône, remparts du cratère) porte une peau mortelle invisible (`Mortel`) : on ne s'y
+   tient pas, la chute renvoie au checkpoint.
 10. `lune run outils/monde/generer.luau <Nom>`, puis `lourd node outils/tout-verifier.mjs` (contrats, sauts,
     planchers, cartes cassées), et commiter le `.rbxm` avec le générateur.
