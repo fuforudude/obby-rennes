@@ -155,6 +155,7 @@ Décisions de la vague 2c
 | Critère 5 « zigzag » pour les mondes refaits | aller-retour dans chaque étage, étages qui montent | Au moins 6 étages (`Etage<n>`) qui montent ; les étages en anneau ne font pas d'aller-retour | Choix de Titouan |
 | Cône du Volcan absent (QA en jeu du 2026-12-18 : `Decor.Massif` vide, E8 et E9 traversent le centre de l'anneau) | déplacer E8-E9, cône étroit entre les étages, sans cône | E8 et E9 contournent le cône, qui revient au milieu de l'anneau ; le défi final monte vers le cratère ; un contrôle refuse un massif vide | Choix de Titouan |
 | Fourche de l'Usine (`Pas141` → `Bis001`, 11 studs en biais, double saut seul insuffisant) | rapprocher la dalle, garder (tiret exigé) | Dalle rapprochée à ~10 studs, franchissable au double saut comme la Jungle | Choix de Titouan |
+| Collision du cône du Volcan (QA du 2026-12-22 : les pièces de `Decor.Massif` sont en `CanCollide=false`, un joueur qui tombe de E8 ou E9 traverse le cône) | cône solide, laisser traversable | Cône solide : la chute rebondit sur la pente et reste mortelle si elle finit dans la lave ; aucune pièce du chemin ne doit être bloquée | Choix de Titouan |
 
 Découpage de la vague 2c
 1. **Catalogue et contrôles** (World, opus) : formes qui tournent dans `outils/monde/Etages.luau`, contrôles 17 à 19
