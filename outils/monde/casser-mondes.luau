@@ -49,6 +49,10 @@
 -- Décor principal (QA en jeu du 2026-12-18, décision de Titouan « Déplacer E8-E9 »), sur monde/Volcan.rbxm :
 --   massif-vide        le cône (Decor.Massif) vidé, comme à la vague 2c avant correction -> verifier-mondes :
 --                      « Volcan.Decor.Massif : décor principal vide »
+--   cone-sur-chemin    une couronne solide du cône (QA du 2026-12-22 : le cône est solide) qui monte 3 studs au-dessus
+--                      de la pièce du checkpoint 3 -> verifier-mondes : « solide dans le volume du joueur »
+--   cone-troue         la dixième couronne du cône retirée (QA du 2026-12-22 : une couche manquait) -> verifier-mondes :
+--                      « couche manquante »
 -- Le fichier écrit est jetable ; on le passe en premier argument au contrôle.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -93,6 +97,8 @@ local SOURCES = {
 	["obstacles-pauvres"] = "monde/Jungle.rbxm",
 	["entre-etages"] = "monde/Usine.rbxm",
 	["massif-vide"] = "monde/Volcan.rbxm",
+	["cone-sur-chemin"] = "monde/Volcan.rbxm",
+	["cone-troue"] = "monde/Volcan.rbxm",
 }
 local source = SOURCES[panne]
 assert(source, `panne « {panne} » inconnue (voir l'en-tête de ce fichier)`)
@@ -524,6 +530,36 @@ local pannes: { [string]: () -> string } = {
 		local n = #massif:GetChildren()
 		massif:ClearAllChildren()
 		return `Decor.Massif vidé ({n} enfants retirés)`
+	end,
+	["cone-sur-chemin"] = function()
+		local couronne = trouver(function(d)
+			return d.Name == "Couronne" and d.CanCollide and d.Parent and d.Parent.Name == "Massif"
+		end, "Decor.Massif.Couronne solide")
+		local cp = checkpoint(3)
+		local dessus = cp.CFrame.Position.Y + cp.Size.Y / 2
+		local rocher = couronne:Clone()
+		rocher.Size = Vector3.new(13, 6, 6) -- cylindre debout : 13 de haut, 6 de diamètre
+		rocher.CFrame = CFrame.new(cp.CFrame.Position.X, dessus + 3 - 6.5, cp.CFrame.Position.Z)
+			* couronne.CFrame.Rotation
+		rocher.Parent = couronne.Parent
+		return `une couronne solide de 6 studs de diamètre monte 3 studs au-dessus de {cp.Name} (checkpoint 3)`
+	end,
+	["cone-troue"] = function()
+		local massif = trouver(function(d)
+			return d.Name == "Massif" and d.Parent and d.Parent.Name == "Decor"
+		end, "Decor.Massif")
+		local couches = {}
+		for _, d in massif:GetChildren() do
+			if d.Name == "Couronne" then
+				table.insert(couches, d)
+			end
+		end
+		table.sort(couches, function(a, b)
+			return a.CFrame.Position.Y < b.CFrame.Position.Y
+		end)
+		local c = assert(couches[10], "moins de 10 couronnes")
+		c.Parent = nil
+		return string.format("la couronne à y %.0f retirée", c.CFrame.Position.Y)
 	end,
 	["entre-etages"] = function()
 		-- Le virage du passage effacé : les pièces de part et d'autre de la frontière posées sur la corde de leurs deux
