@@ -267,11 +267,57 @@ const cassees = [
     "casser-mondes",
     "cone-sur-chemin",
     "verifier-mondes",
-    ["solide dans le volume du joueur : Volcan.Decor.Massif.Couronne monte à 3.0 studs au-dessus de"],
+    ["solide dans le volume du joueur : Volcan.Decor.Massif.RocherDuCone monte à 3.0 studs au-dessus de"],
     "seul",
   ],
   // Une couronne du cône manquait (QA du 2026-12-22) : aucune couche ne manque dans la pile.
   ["casser-mondes", "cone-troue", "verifier-mondes", ["Volcan.Decor.Massif : couche manquante, vide de y"], "seul"],
+  // Relecture du 2026-12-22 (diff 8f23470..94d5cb4) : contrôles complétés.
+  // Premier saut du chemin risqué d'une bifurcation au double saut seul (Etages.VIDE_FOURCHE), sur la Jungle.
+  [
+    "casser-mondes",
+    "fourche-loin",
+    "verifier-mondes",
+    ["premier saut du chemin risqué (Pas178 -> Bis001) de", "studs de vide, 10 au plus (double saut seul, sans tiret)"],
+    "seul",
+  ],
+  // Cône du Volcan solide et couvert de sa peau mortelle, pile complète du bas au haut.
+  [
+    "casser-mondes",
+    "cone-traversable",
+    "verifier-mondes",
+    [
+      "Volcan.Decor.Massif.Couronne (y 255) : se traverse (CanCollide=false)",
+      "Volcan.Decor.Cratere.Rempart : se traverse (CanCollide=false)",
+    ],
+  ],
+  [
+    "casser-mondes",
+    "cone-sans-peau",
+    "verifier-mondes",
+    [
+      "Volcan.Decor.Massif.Couronne (y",
+      ") : marche sans peau mortelle en",
+      "Volcan.Decor.Cratere.Rempart : dessus sans peau mortelle en",
+    ],
+  ],
+  [
+    "casser-mondes",
+    "cone-sans-bouts",
+    "verifier-mondes",
+    [
+      "Volcan.Decor.Massif : couche manquante tout en bas, la pile commence à y 143 au lieu de 129",
+      "Volcan.Decor.Massif : couche manquante tout en haut, la pile finit à y 467 au lieu de 475",
+    ],
+  ],
+  // Volume du joueur jugé par intersection exacte : un mur de 0,2 stud, entre deux points de l'ancien échantillonnage.
+  [
+    "casser-mondes",
+    "mur-fin",
+    "verifier-mondes",
+    ["solide dans le volume du joueur : Jungle.MurFin monte à 3.0 studs au-dessus de"],
+    "seul",
+  ],
   // Contrôle null : c'est la fabrique elle-même (la génération trafiquée) qui doit échouer avec le message.
   ["casser-ascension", "famille-inconnue", null, ["famille d'obstacle inconnue « Ascenseur »"]],
 ];

@@ -128,7 +128,10 @@ l'annonce en avertissement et n'y place personne (`Parcours.lireCheckpoints`), r
    `Bis<rang>` (1..m sans trou), jugées comme le chemin (sauts, menaces, zone mortelle, plafonds) ; aucun checkpoint
    entre `Depart` et `Retour` ni sur une pièce `Bis`, et le chemin court l'est vraiment. Le premier saut du chemin
    court, de la fourche à `Bis001`, a au plus 10 studs de vide (`VIDE_FOURCHE` d'`Etages.luau`) : il se fait au double
-   saut seul, sans le tiret (QA en jeu du 2026-12-18 : 10 studs passent à la Jungle, 11,8 non à l'Usine).
+   saut seul, sans le tiret (QA en jeu du 2026-12-18 : 10 studs passent à la Jungle, 11,8 non à l'Usine) ;
+   `verifier-mondes.luau` le mesure bord à bord, de la pièce `Pas<Depart>` (la fourche, dernière pièce sûre commune) à
+   `Bis001`, et le refuse au-delà de `VIDE_FOURCHE` (à 0,01 près ; vague 2c : Usine 10,00, Volcan 8,99, Ciel 9,24,
+   Glace 8,17, Jungle 10,00).
    **Chemin replié** (tous les
    mondes) : deux pièces `Pas` qui ne se suivent pas ne se superposent pas, même presque (le centre de l'une à 1 stud
    ou moins de l'emprise de l'autre, dessus à moins de 5 studs l'un de l'autre). **Chutes** : d'une pièce `Pas`
@@ -185,8 +188,17 @@ l'annonce en avertissement et n'y place personne (`Parcours.lireCheckpoints`), r
    2026-12-18 : le cône du Volcan était vide). Un monde « parcours » absent de la table est refusé.
    **Décor solide** (QA du 2026-12-22 : le cône du Volcan est solide) : aucun solide hors du chemin ne monte d'en
    dessous dans le volume du joueur au-dessus d'une pièce `Pas` ou `Bis` (`CONTROLE_HAUTEUR_LIBRE` studs, au-delà d'une
-   marche de 0,5 ; `verifier-mondes.luau`, « solide dans le volume du joueur »). Un décor solide où l'on pourrait se
+   marche de 0,5 ; `verifier-mondes.luau`, « solide dans le volume du joueur »). Le volume du joueur est l'emprise de la
+   pièce en retrait de 0,5 stud (jamais plus de la moitié de la pièce) ; un bloc s'y juge par intersection exacte des
+   boîtes, une autre forme (cylindre, boule, coin) par points au pas de la moitié de sa plus petite dimension (relecture
+   du 2026-12-22 : au pas d'un stud, un mur de moins d'un stud d'épaisseur passait). Un décor solide où l'on pourrait se
    poser hors du chemin (marches du cône, remparts du cratère) porte une peau mortelle invisible (`Mortel`) : on ne s'y
    tient pas, la chute renvoie au checkpoint.
+   **Décor en couches** (`COUCHES_DECOR` de `verifier-mondes.luau`, le cône du Volcan) : les couches (`Couronne`) se
+   suivent sans vide de la plus basse à la plus haute, et la pile va de l'attribut `CouchesBas` à l'attribut
+   `CouchesHaut` du décor principal (hauteurs voulues, posées par le générateur : une couche manquante tout en bas ou
+   tout en haut se voit). Chaque couche et chaque pièce de la coiffe (`Decor.Cratere`, les `Rempart`) est solide
+   (`CanCollide`), et chaque surface où l'on se poserait (marche d'une couche que la suivante ne recouvre pas, dessus
+   d'un rempart) est couverte, 0,2 stud au-dessus, par une peau mortelle (tag `Mortel`) du dossier `Lave.Peaux`.
 10. `lune run outils/monde/generer.luau <Nom>`, puis `lourd node outils/tout-verifier.mjs` (contrats, sauts,
     planchers, cartes cassées), et commiter le `.rbxm` avec le générateur.

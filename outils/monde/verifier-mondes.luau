@@ -40,7 +40,8 @@
 --   chemin court part et revient) contient les pièces « Bis<rang> » (1..m sans trou) ; aucun checkpoint entre Depart
 --   et Retour (les deux chemins mènent au même checkpoint), aucun sur une pièce Bis, et le chemin court l'est
 --   vraiment. Chaque chemin est jugé comme le chemin principal (sauts, obstacles, zone mortelle, plafonds) ; les
---   pièces Bis comptent dans le graphe des balises qu'on saute.
+--   pièces Bis comptent dans le graphe des balises qu'on saute. Le premier saut du chemin risqué, bord à bord de la
+--   fourche (Pas<Depart>) à Bis001, a au plus VIDE_FOURCHE studs de vide (double saut seul).
 -- - Longueur du chemin (somme des distances à plat entre les centres des Pas successifs, méthode de la QA) : affichée
 --   pour chaque monde, au moins LONGUEUR_MIN pour un monde refait avec le catalogue des étages (une pièce Pas dans un
 --   dossier à l'attribut Forme).
@@ -61,7 +62,8 @@
 --   d'étage (un étage qui tourne fait des demi-tours sans changer d'étage).
 -- - Décor principal (QA du 2026-12-18) : l'élément principal du décor de chaque monde (DECOR_PRINCIPAL : île, halle,
 --   gouffre, cirque, cône) existe et porte au moins une pièce ; s'il est empilé en couches (COUCHES_DECOR : les
---   couronnes du cône), aucune ne manque (QA du 2026-12-22).
+--   couronnes du cône), aucune ne manque, ni entre deux ni tout en bas ou tout en haut (QA du 2026-12-22), couches et
+--   coiffe (remparts du cratère) sont solides et chaque surface où l'on se poserait est sous une peau mortelle.
 -- Code de sortie 1 au moindre défaut.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -112,7 +114,11 @@ local CORPS_CHUTE = 1 -- demi-largeur du tronc qui tombe (HumanoidRootPart, 2 st
 -- comme SAILLIE de verifier-bords.luau) et y rentre de plus de BORD_VOLUME studs à plat (un mur qui affleure le bord ne
 -- gêne pas).
 local MARCHE, BORD_VOLUME = 0.5, 0.5
-local FORMES = require("./Etages")(roblox, require("./biblio")(roblox)).FORMES
+local Etages = require("./Etages")(roblox, require("./biblio")(roblox))
+local FORMES = Etages.FORMES
+-- Premier saut du chemin risqué d'une bifurcation, bord à bord depuis la fourche (dernière pièce sûre commune) : au plus
+-- Etages.VIDE_FOURCHE studs, à l'arrondi près (QA en jeu du 2026-12-18 : il se fait au double saut seul, sans tiret).
+local VIDE_FOURCHE = Etages.VIDE_FOURCHE + 0.01
 
 -- Étages qui tournent (spec vague 2c, critères 17 à 19 ; règle écrite dans docs/contrats-mondes.md). Mesures des
 -- cartes de la vague 2b (outils/monde/Etages.luau sans plan) : les formes compactes réussies (spirale, tour, épingles)
@@ -149,11 +155,18 @@ local DECOR_PRINCIPAL = {
 	volcan = "Decor.Massif", -- le cône
 }
 -- Décor principal empilé en couches (QA en jeu du 2026-12-22 : une couronne du cône du Volcan manquait, on voyait le
--- ciel au travers) : nom des couches dans le décor principal ; de la plus basse à la plus haute, chacune commence au
--- plus haut au dessus de la précédente (aucun vide entre deux couches).
+-- ciel au travers ; puis le cône devenu solide sous une peau mortelle) : `couche`, nom des couches dans le décor
+-- principal ; de la plus basse à la plus haute, chacune commence au plus haut au dessus de la précédente (aucun vide
+-- entre deux couches), la pile va des attributs `CouchesBas` à `CouchesHaut` du décor principal (hauteurs voulues par le
+-- générateur : une couche manquante tout en bas ou tout en haut se voit). `coiffe` (chemin depuis la racine) et
+-- `pieceCoiffe` : les pièces qui la coiffent (remparts du cratère). Couches et coiffe sont solides (CanCollide), et
+-- chaque surface où l'on se poserait (marche d'une couche non recouverte par la suivante, dessus d'un rempart) est sous
+-- une peau mortelle (tag Mortel) du dossier `peaux` : toucher le cône renvoie au checkpoint.
 local COUCHES_DECOR = {
-	volcan = "Couronne",
+	volcan = { couche = "Couronne", coiffe = "Decor.Cratere", pieceCoiffe = "Rempart", peaux = "Lave.Peaux" },
 }
+-- Une peau mortelle couvre un point posé à PEAU_SONDE au-dessus de la surface (le pied du joueur qui s'y pose).
+local PEAU_SONDE = 0.2
 local TYPES_KIT = {
 	OM.TAG_HELICE,
 	OM.TAG_PLATEFORME,
@@ -602,13 +615,21 @@ local function verifierCarte(fichier: string)
 			end
 		end
 		print(`décor principal {racine.Name}.{cheminDecor} : {nbDecor} pièces`)
-		local nomCouche = COUCHES_DECOR[idMonde]
-		if nomCouche and nbDecor > 0 then -- un décor vide est déjà refusé
+		local regle = COUCHES_DECOR[idMonde]
+		if regle and nbDecor > 0 then -- un décor vide est déjà refusé
+			local function sous(chemin: string)
+				local o = racine
+				for n in string.gmatch(chemin, "[^%.]+") do
+					o = o and o:FindFirstChild(n)
+				end
+				return o
+			end
+			local nomCouche = regle.couche
 			local couches = {}
 			for _, d in objet:GetChildren() do
 				if d:IsA("BasePart") and d.Name == nomCouche then
 					local mn, mx = aabb(d.CFrame, d.Size)
-					table.insert(couches, { bas = mn.Y, haut = mx.Y })
+					table.insert(couches, { part = d, f = Formes.lire(d), bas = mn.Y, haut = mx.Y })
 				end
 			end
 			table.sort(couches, function(a, b)
@@ -631,7 +652,138 @@ local function verifierCarte(fichier: string)
 					)
 				end
 			end
+			local bas, haut = objet:GetAttribute("CouchesBas"), objet:GetAttribute("CouchesHaut")
+			if typeof(bas) ~= "number" or typeof(haut) ~= "number" then
+				defaut(
+					`{racine.Name}.{cheminDecor} : attributs CouchesBas et CouchesHaut attendus (hauteurs de la pile)`
+				)
+			elseif #couches > 0 then
+				if couches[1].bas > bas + 0.01 then
+					defaut(
+						string.format(
+							"%s.%s : couche manquante tout en bas, la pile commence à y %.0f au lieu de %.0f",
+							racine.Name,
+							cheminDecor,
+							couches[1].bas,
+							bas
+						)
+					)
+				end
+				local sommet = -math.huge
+				for _, c in couches do
+					sommet = math.max(sommet, c.haut)
+				end
+				if sommet < haut - 0.01 then
+					defaut(
+						string.format(
+							"%s.%s : couche manquante tout en haut, la pile finit à y %.0f au lieu de %.0f",
+							racine.Name,
+							cheminDecor,
+							sommet,
+							haut
+						)
+					)
+				end
+			end
 			print(`décor principal : {#couches} couches « {nomCouche} » empilées`)
+			-- Solides, et sous leur peau mortelle.
+			local peaux = {}
+			local dossierPeaux = sous(regle.peaux)
+			for _, d in if dossierPeaux then dossierPeaux:GetDescendants() else {} do
+				if d:IsA("BasePart") and d:HasTag("Mortel") then
+					table.insert(peaux, Formes.lire(d))
+				end
+			end
+			local function couvert(p): boolean
+				for _, f in peaux do
+					if Formes.distance(f, p.X, p.Y, p.Z) == 0 then
+						return true
+					end
+				end
+				return false
+			end
+			local coiffe = {}
+			local dossierCoiffe = sous(regle.coiffe)
+			for _, d in if dossierCoiffe then dossierCoiffe:GetChildren() else {} do
+				if d:IsA("BasePart") and d.Name == regle.pieceCoiffe then
+					table.insert(coiffe, d)
+				end
+			end
+			if #coiffe == 0 then
+				defaut(
+					`{racine.Name}.{regle.coiffe} : aucune pièce « {regle.pieceCoiffe} » (coiffe du décor principal)`
+				)
+			end
+			-- Une pièce dont un point de surface n'est pas couvert : un défaut, au premier point trouvé.
+			local function sansPeau(quoi: string, surface: string, points: { Vector3 })
+				for _, p in points do
+					if not couvert(p) then
+						defaut(
+							string.format(
+								"%s : %s sans peau mortelle en (%.0f, %.0f, %.0f) (%s)",
+								quoi,
+								surface,
+								p.X,
+								p.Y,
+								p.Z,
+								regle.peaux
+							)
+						)
+						return
+					end
+				end
+			end
+			for _, c in couches do
+				local d = c.part
+				local quoi = string.format("%s (y %.0f)", d:GetFullName(), c.bas)
+				if not d.CanCollide then
+					defaut(`{quoi} : se traverse (CanCollide=false), le décor principal est solide`)
+				end
+				-- Marche : le dessus de la couche (cylindre debout), là où aucune autre couche ne le recouvre.
+				local r, centre = c.f.hy, c.f.c
+				local points = {}
+				for _, part in { 0.98, 0.75, 0.5, 0.25 } do
+					for k = 0, 23 do
+						local a = k / 24 * 2 * math.pi
+						local p = Vector3.new(
+							centre.X + math.cos(a) * r * part,
+							c.haut + PEAU_SONDE,
+							centre.Z + math.sin(a) * r * part
+						)
+						local recouvert = false
+						for _, autre in couches do
+							if autre ~= c and Formes.distance(autre.f, p.X, p.Y, p.Z) == 0 then
+								recouvert = true
+								break
+							end
+						end
+						if not recouvert then
+							table.insert(points, p)
+						end
+					end
+				end
+				sansPeau(quoi, "marche", points)
+			end
+			for _, d in coiffe do
+				if not d.CanCollide then
+					defaut(
+						`{d:GetFullName()} : se traverse (CanCollide=false), la coiffe du décor principal est solide`
+					)
+				end
+				local points = {}
+				for _, u in { -0.45, 0, 0.45 } do
+					for _, v in { -0.45, 0, 0.45 } do
+						table.insert(
+							points,
+							d.CFrame * Vector3.new(u * d.Size.X, d.Size.Y / 2 + PEAU_SONDE, v * d.Size.Z)
+						)
+					end
+				end
+				sansPeau(d:GetFullName(), "dessus", points)
+			end
+			print(
+				`décor principal : {#couches} couches et {#coiffe} « {regle.pieceCoiffe} » solides, {#peaux} peaux mortelles`
+			)
 		end
 		if nbDecor == 0 then
 			defaut(
@@ -969,6 +1121,28 @@ local function verifierCarte(fichier: string)
 			continue
 		end
 		table.insert(liste, chemin[retour])
+		local videFourche = vide(liste[1].a(0), liste[2].a(0))
+		print(
+			string.format(
+				"%s : premier saut du chemin risqué %s -> %s, %.2f studs de vide",
+				nom,
+				liste[1].part.Name,
+				liste[2].part.Name,
+				videFourche
+			)
+		)
+		if videFourche > VIDE_FOURCHE then
+			defaut(
+				string.format(
+					"%s : premier saut du chemin risqué (%s -> %s) de %.2f studs de vide, %d au plus (double saut seul, sans tiret)",
+					nom,
+					liste[1].part.Name,
+					liste[2].part.Name,
+					videFourche,
+					Etages.VIDE_FOURCHE
+				)
+			)
+		end
 		for rang = depart + 1, retour - 1 do
 			if chemin[rang].part:HasTag("Checkpoint") then
 				defaut(
@@ -1635,8 +1809,10 @@ local function verifierCarte(fichier: string)
 	end
 	-- Décor solide dans le volume du joueur (QA du 2026-12-22, cône du Volcan solide) : ce que le plafond bas ne voit
 	-- pas, un solide fixe hors du chemin qui part de plus bas que le dessus de la pièce et monte dans la colonne de
-	-- HAUTEUR_LIBRE studs au-dessus d'elle (cône, rocher, mur). Points d'un stud de son emprise (BORD_VOLUME en retrait),
-	-- volume réel du solide (cylindre, coin : Formes.distance), de MARCHE à HAUTEUR_LIBRE au-dessus d'elle.
+	-- HAUTEUR_LIBRE studs au-dessus d'elle (cône, rocher, mur). Volume du joueur : son emprise (BORD_VOLUME en retrait), de
+	-- MARCHE à HAUTEUR_LIBRE au-dessus d'elle ; un bloc s'y juge par intersection exacte des boîtes, une autre forme
+	-- (cylindre, boule, coin : Formes.distance) par points, au pas de la moitié de sa plus petite dimension (relecture
+	-- du 2026-12-22 : au pas d'un stud, un solide de moins d'un stud d'épaisseur passait entre les points).
 	for _, piece in toutes do
 		local f = piece.a(0)
 		local c1, c2, c4 = f.coins[1], f.coins[2], f.coins[4]
@@ -1659,24 +1835,62 @@ local function verifierCarte(fichier: string)
 				continue
 			end
 			local trouve: Vector3? = nil
-			local nu, nv = math.max(1, math.ceil(lu)), math.max(1, math.ceil(lv))
-			for i = 0, nu do
-				for j = 0, nv do
-					local u = math.clamp(i / nu, BORD_VOLUME / lu, 1 - BORD_VOLUME / lu)
-					local v = math.clamp(j / nv, BORD_VOLUME / lv, 1 - BORD_VOLUME / lv)
-					local p = c1 + (c2 - c1) * u + (c4 - c1) * v
-					for y = y1, y2, 0.5 do
-						if Formes.distance(b, p.X, y, p.Z) == 0 then
-							trouve = Vector3.new(p.X, y, p.Z)
+			-- Retrait de BORD_VOLUME, jamais plus de la moitié de la pièce (une pièce de moins d'un stud de large).
+			local bu, bv = math.min(BORD_VOLUME, lu / 2), math.min(BORD_VOLUME, lv / 2)
+			if b.forme == "Bloc" then
+				-- Bloc : intersection exacte de deux boîtes orientées (un mur plus fin que tout pas d'échantillonnage est vu).
+				local eu, ev, haut = (c2 - c1).Unit, (c4 - c1).Unit, Vector3.new(0, 1, 0)
+				local milieu = c1 + (c2 - c1) / 2 + (c4 - c1) / 2
+				local volume = {
+					c = Vector3.new(milieu.X, (y1 + y2) / 2, milieu.Z),
+					axes = { eu, haut, ev },
+					h = { lu / 2 - bu, (y2 - y1) / 2, lv / 2 - bv },
+				}
+				if Formes.obbSeCroisent(volume, { c = b.c, axes = { b.r, b.u, b.l }, h = { b.hx, b.hy, b.hz } }) then
+					local d = b.c - volume.c
+					trouve = volume.c
+						+ eu * math.clamp(d:Dot(eu), -volume.h[1], volume.h[1])
+						+ ev * math.clamp(d:Dot(ev), -volume.h[3], volume.h[3])
+				end
+			else
+				-- Boule, cylindre, coin : points de l'emprise et de la colonne, à un pas d'au plus la moitié de la plus
+				-- petite dimension du solide (0,1 stud au moins, un stud et un demi-stud au plus), sur la seule part du
+				-- volume du joueur que couvre la boîte englobante du solide (le pas fin ne coûte que là).
+				local pas = math.clamp(math.min(b.hx, b.hy, b.hz), 0.1, 1)
+				local eu, ev = (c2 - c1).Unit, (c4 - c1).Unit
+				local u1, u2, v1, v2 = math.huge, -math.huge, math.huge, -math.huge
+				for _, x in { b.mn.X, b.mx.X } do
+					for _, z in { b.mn.Z, b.mx.Z } do
+						local d = Vector3.new(x - c1.X, 0, z - c1.Z)
+						u1, u2 = math.min(u1, d:Dot(eu)), math.max(u2, d:Dot(eu))
+						v1, v2 = math.min(v1, d:Dot(ev)), math.max(v2, d:Dot(ev))
+					end
+				end
+				u1, u2 = math.max(u1, bu), math.min(u2, lu - bu)
+				v1, v2 = math.max(v1, bv), math.min(v2, lv - bv)
+				local ya, yb = math.max(y1, b.mn.Y), math.min(y2, b.mx.Y)
+				if u1 <= u2 and v1 <= v2 and ya <= yb then
+					local nu, nv = math.max(1, math.ceil((u2 - u1) / pas)), math.max(1, math.ceil((v2 - v1) / pas))
+					local pasY = math.min(0.5, pas)
+					local ny = math.max(1, math.ceil((yb - ya) / pasY))
+					for i = 0, nu do
+						for j = 0, nv do
+							local p = c1 + eu * (u1 + (u2 - u1) * i / nu) + ev * (v1 + (v2 - v1) * j / nv)
+							for k = 0, ny do
+								local y = ya + (yb - ya) * k / ny
+								if Formes.distance(b, p.X, y, p.Z) == 0 then
+									trouve = Vector3.new(p.X, y, p.Z)
+									break
+								end
+							end
+							if trouve then
+								break
+							end
+						end
+						if trouve then
 							break
 						end
 					end
-					if trouve then
-						break
-					end
-				end
-				if trouve then
-					break
 				end
 			end
 			if trouve then

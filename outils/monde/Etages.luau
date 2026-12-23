@@ -98,7 +98,8 @@ return function(R, biblio)
 	local CORDE_MAX = 180 -- le chemin risqué d'une bifurcation va droit de la fourche à la jonction
 	-- Le premier saut du chemin risqué, depuis la fourche, se fait au double saut seul (sans dash) : la fourche de la
 	-- Jungle (10 studs, 1,7 de montée) passe ainsi en jeu, celle de l'Usine (11,8) non (QA du 2026-12-18).
-	local VIDE_FOURCHE = 10
+	Etages.VIDE_FOURCHE = 10 -- lu aussi par verifier-mondes.luau
+	local VIDE_FOURCHE = Etages.VIDE_FOURCHE
 	-- Par forme : montée max d'un saut, facteur des vides, demi-taille des dalles simples (le long, en travers).
 	local STYLE = {
 		couloir = { montee = 1.5, serre = 1, long = { 3.8, 6.5 }, large = { 3.4, 4.6 } },

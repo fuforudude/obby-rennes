@@ -49,10 +49,21 @@
 -- Décor principal (QA en jeu du 2026-12-18, décision de Titouan « Déplacer E8-E9 »), sur monde/Volcan.rbxm :
 --   massif-vide        le cône (Decor.Massif) vidé, comme à la vague 2c avant correction -> verifier-mondes :
 --                      « Volcan.Decor.Massif : décor principal vide »
---   cone-sur-chemin    une couronne solide du cône (QA du 2026-12-22 : le cône est solide) qui monte 3 studs au-dessus
---                      de la pièce du checkpoint 3 -> verifier-mondes : « solide dans le volume du joueur »
+--   cone-sur-chemin    un rocher solide du cône (copie d'une couronne ; QA du 2026-12-22 : le cône est solide) qui
+--                      monte 3 studs au-dessus de la pièce du checkpoint 3 -> verifier-mondes : « solide dans le volume
+--                      du joueur »
 --   cone-troue         la dixième couronne du cône retirée (QA du 2026-12-22 : une couche manquait) -> verifier-mondes :
 --                      « couche manquante »
+-- Relecture du 2026-12-22 (diff 8f23470..94d5cb4), contrôles complétés :
+--   fourche-loin       Jungle : Bis001 de la première bifurcation reculée de 2 studs -> verifier-mondes :
+--                      « studs de vide, 10 au plus (double saut seul, sans tiret) »
+--   cone-traversable   Volcan : la dixième couronne et un rempart en CanCollide=false -> verifier-mondes : « se traverse »
+--   cone-sans-peau     Volcan : une peau du cône et une peau de rempart retirées -> verifier-mondes :
+--                      « marche sans peau mortelle », « dessus sans peau mortelle »
+--   cone-sans-bouts    Volcan : la plus basse et la plus haute couronne retirées -> verifier-mondes :
+--                      « couche manquante tout en bas », « couche manquante tout en haut »
+--   mur-fin            Jungle : un mur de 0,2 stud d'épaisseur sur la pièce du checkpoint 3, entre deux points de l'ancien
+--                      échantillonnage d'un stud -> verifier-mondes : « solide dans le volume du joueur : Jungle.MurFin »
 -- Le fichier écrit est jetable ; on le passe en premier argument au contrôle.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -99,6 +110,11 @@ local SOURCES = {
 	["massif-vide"] = "monde/Volcan.rbxm",
 	["cone-sur-chemin"] = "monde/Volcan.rbxm",
 	["cone-troue"] = "monde/Volcan.rbxm",
+	["fourche-loin"] = "monde/Jungle.rbxm",
+	["cone-traversable"] = "monde/Volcan.rbxm",
+	["cone-sans-peau"] = "monde/Volcan.rbxm",
+	["cone-sans-bouts"] = "monde/Volcan.rbxm",
+	["mur-fin"] = "monde/Jungle.rbxm",
 }
 local source = SOURCES[panne]
 assert(source, `panne « {panne} » inconnue (voir l'en-tête de ce fichier)`)
@@ -173,6 +189,24 @@ local function pasDeLEtage(n: number)
 		return a.Name < b.Name
 	end)
 	return liste
+end
+
+-- Les couronnes du cône du Volcan, de la plus basse à la plus haute.
+local function couronnesDuCone()
+	local massif = trouver(function(d)
+		return d.Name == "Massif" and d.Parent and d.Parent.Name == "Decor"
+	end, "Decor.Massif")
+	local couches = {}
+	for _, d in massif:GetChildren() do
+		if d.Name == "Couronne" then
+			table.insert(couches, d)
+		end
+	end
+	table.sort(couches, function(a, b)
+		return a.CFrame.Position.Y < b.CFrame.Position.Y
+	end)
+	assert(#couches >= 10, "moins de 10 couronnes")
+	return couches
 end
 
 local pannes: { [string]: () -> string } = {
@@ -538,11 +572,13 @@ local pannes: { [string]: () -> string } = {
 		local cp = checkpoint(3)
 		local dessus = cp.CFrame.Position.Y + cp.Size.Y / 2
 		local rocher = couronne:Clone()
+		-- Pas une couche du cône (« Couronne ») : celle-ci n'aurait pas de peau mortelle, un second défaut.
+		rocher.Name = "RocherDuCone"
 		rocher.Size = Vector3.new(13, 6, 6) -- cylindre debout : 13 de haut, 6 de diamètre
 		rocher.CFrame = CFrame.new(cp.CFrame.Position.X, dessus + 3 - 6.5, cp.CFrame.Position.Z)
 			* couronne.CFrame.Rotation
 		rocher.Parent = couronne.Parent
-		return `une couronne solide de 6 studs de diamètre monte 3 studs au-dessus de {cp.Name} (checkpoint 3)`
+		return `un rocher solide du cône, 6 studs de diamètre, monte 3 studs au-dessus de {cp.Name} (checkpoint 3)`
 	end,
 	["cone-troue"] = function()
 		local massif = trouver(function(d)
@@ -560,6 +596,56 @@ local pannes: { [string]: () -> string } = {
 		local c = assert(couches[10], "moins de 10 couronnes")
 		c.Parent = nil
 		return string.format("la couronne à y %.0f retirée", c.CFrame.Position.Y)
+	end,
+	["fourche-loin"] = function()
+		local f = trouver(function(d)
+			return d.Name == "Bifurcation" and d:GetAttribute("Depart") ~= nil
+		end, "dossier Bifurcation")
+		local nomFourche = string.format("Pas%03d", f:GetAttribute("Depart"))
+		local fourche = trouver(function(d)
+			return d.Name == nomFourche
+		end, nomFourche)
+		local bis = trouver(function(d)
+			return d.Name == "Bis001" and d:IsDescendantOf(f)
+		end, "Bis001")
+		local d = bis.CFrame.Position - fourche.CFrame.Position
+		deplacer(bis, Vector3.new(d.X, 0, d.Z).Unit * 2)
+		return `{bis:GetFullName()} reculée de 2 studs (fourche {nomFourche})`
+	end,
+	["cone-traversable"] = function()
+		local c = couronnesDuCone()[10]
+		c.CanCollide = false
+		local r = trouver(function(d)
+			return d.Name == "Rempart" and d.Parent and d.Parent.Name == "Cratere"
+		end, "Rempart")
+		r.CanCollide = false
+		return string.format("la couronne à y %.0f et %s traversables", c.CFrame.Position.Y, r:GetFullName())
+	end,
+	["cone-sans-peau"] = function()
+		local n = 0
+		for _, nom in { "PeauDuCone", "PeauDuRempart" } do
+			local p = trouver(function(d)
+				return d.Name == nom and d.Parent and d.Parent.Name == "Peaux"
+			end, nom)
+			p.Parent = nil
+			n += 1
+		end
+		return `{n} peaux mortelles retirées (une du cône, une d'un rempart)`
+	end,
+	["cone-sans-bouts"] = function()
+		local couches = couronnesDuCone()
+		couches[1].Parent = nil
+		couches[#couches].Parent = nil
+		return `la plus basse et la plus haute des {#couches} couronnes retirées`
+	end,
+	["mur-fin"] = function()
+		-- Entre deux colonnes de l'ancien échantillonnage (un point par stud de l'emprise, au plus) : il passait.
+		local cp = checkpoint(3)
+		local t = cp.Size
+		local nu = math.max(1, math.ceil(t.X))
+		local x = -t.X / 2 + t.X * (math.floor(nu / 2) + 0.5) / nu
+		local mur = bloc("MurFin", cp.CFrame * CFrame.new(x, t.Y / 2 + 1, 0), Vector3.new(0.2, 4, t.Z * 0.6))
+		return `{mur:GetFullName()} : 0,2 stud d'épaisseur, monte 3 studs au-dessus de {cp.Name} (checkpoint 3)`
 	end,
 	["entre-etages"] = function()
 		-- Le virage du passage effacé : les pièces de part et d'autre de la frontière posées sur la corde de leurs deux

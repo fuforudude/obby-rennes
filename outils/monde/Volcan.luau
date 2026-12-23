@@ -1460,7 +1460,10 @@ return function(R, biblio)
 	local C = Vector3.new(gueule.centre.X, 0, gueule.centre.Z)
 	local xa, za, ya = arrivee.x, arrivee.z, arrivee.haut
 	local versCratere = (C - Vector3.new(xa, 0, za)).Unit
-	-- Les remparts (10 studs de large, 36 de haut) restent à 6 studs au moins des pièces du chemin à leur hauteur.
+	-- Les remparts (10 studs de large, 9 d'épaisseur, 36 de haut) sont centrés 11 studs en deçà des boîtes des pièces du
+	-- chemin à leur hauteur (course des hélices et des plateformes comprise) : bord à bord, 6,3 studs au moins de ces
+	-- boîtes (coins du rempart compris), soit, sur la carte de la vague 2c, 8 studs de la pointe d'une hélice et 10 d'une
+	-- pièce fixe.
 	local hautAnneau = ya - 5
 	local fondCratere = ya - 14
 	local RAYON_CRATERE = math.huge
@@ -1556,6 +1559,10 @@ return function(R, biblio)
 		local precR = math.huge
 		local y = MER - 4
 		local couche = 0
+		-- Hauteurs voulues de la pile (verifier-mondes : aucune couronne ne manque, ni tout en bas ni tout en haut) ;
+		-- chaque couronne déborde d'un stud sous et sur sa couche.
+		dMassif:SetAttribute("CouchesBas", y - 1)
+		dMassif:SetAttribute("CouchesHaut", sommet + 1)
 		while y < sommet do
 			local hautCouche = math.min(y + COUCHE, sommet)
 			local r = RAYON_CRATERE + (sommet - hautCouche) * pente
